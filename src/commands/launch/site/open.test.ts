@@ -220,7 +220,7 @@ describe('launch:site:open', () => {
       {
         type: 'list',
         name: 'value',
-        message: 'Which domain do you want to open?',
+        message: 'Choose a domain to open',
         default: LIVE_URL,
         choices: [
           { name: 'my-site.contentstackapps.com (default)', value: LIVE_URL },

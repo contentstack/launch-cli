@@ -1,4 +1,3 @@
-import { MAX_PAGES } from '../core/constants';
 import { scanPages } from '../core/paging';
 import { UsageError } from '../core/errors';
 import { isRecord } from '../core/values';
@@ -79,8 +78,7 @@ function suppliedFields(update: ProjectUpdate): ProjectUpdate {
 export class ProjectScanLimitError extends UsageError {
   constructor() {
     super(
-      `Stopped after scanning ${MAX_PAGES} pages of projects without reaching the end of the organization. ` +
-        'Pass --project with the project uid instead of its name.',
+      'This organization has too many projects to search by name. Pass --project with the project UID instead.',
     );
     this.name = 'ProjectScanLimitError';
   }
@@ -148,7 +146,7 @@ export class ProjectsApi {
     const project = unwrap<Project>(response, 'project', 'project response');
 
     if (!hasUid(project)) {
-      throw malformed('The Launch API returned a project response without a project uid.');
+      throw malformed('Unexpected response: a project response without a project uid.');
     }
 
     return project;
@@ -181,7 +179,7 @@ export class ProjectsApi {
     const response = await this.request<DetectedFramework>(req);
 
     if (!isRecord(response)) {
-      throw malformed('The Launch API returned a framework response that was not an object.');
+      throw malformed('Unexpected response: a framework response that was not an object.');
     }
 
     return response;

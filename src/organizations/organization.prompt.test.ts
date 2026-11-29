@@ -80,7 +80,7 @@ describe('promptForOrganization', () => {
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as UsageError).exitCode).toBe(2);
     expect((failure as Error).message).toBe(
-      'No organization named "Acme" is available to you. Choose one from the list, or pass --org.',
+      'No organization named "Acme" was found. Choose one from the list, or pass --org.',
     );
   });
 
@@ -115,7 +115,7 @@ describe('promptForOrganization', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      'Your account belongs to no organization, so there is none to choose from.',
+      'This account does not belong to any organization.',
     );
     expect(asked).toEqual([]);
   });

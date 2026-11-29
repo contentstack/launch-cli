@@ -191,7 +191,7 @@ export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Com
     }
 
     if (!this.services.isTTY) {
-      throw new UsageError(`${message} Pass --yes to confirm without an interactive terminal.`);
+      throw new UsageError(`${message} Pass --yes to confirm.`);
     }
 
     const confirmed = await this.ux.inquire<boolean>({

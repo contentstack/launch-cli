@@ -56,13 +56,13 @@ function pruneUndefined(query: Record<string, string | number | undefined>): Rec
   return pruned;
 }
 
-function scopeHeader(headers: Record<string, string>, name: string, value: string | undefined): void {
+function scopeHeader(headers: Record<string, string>, name: string, flag: string, value: string | undefined): void {
   if (value === undefined) {
     return;
   }
 
   if (value.trim() === '') {
-    throw new Error(`${name} was given a blank value; an unscoped Launch API request is never correct.`);
+    throw new Error(`--${flag} cannot be blank.`);
   }
 
   headers[name] = value;
@@ -88,8 +88,8 @@ export async function buildRequestHeaders(
     ...(await identity.auth.headers()),
   };
 
-  scopeHeader(headers, 'x-organization-uid', scope.orgUid);
-  scopeHeader(headers, 'x-project-uid', scope.projectUid);
+  scopeHeader(headers, 'x-organization-uid', 'org', scope.orgUid);
+  scopeHeader(headers, 'x-project-uid', 'project', scope.projectUid);
 
   return headers;
 }

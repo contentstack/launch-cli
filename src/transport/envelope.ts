@@ -3,8 +3,13 @@ import { LaunchApiError } from './errors';
 
 export const MALFORMED_CODE = 'launch.RESPONSE.MALFORMED';
 
-export function malformed(message: string): LaunchApiError {
-  return new LaunchApiError(200, [{ code: MALFORMED_CODE, message }]);
+export const UNEXPECTED_RESPONSE_MESSAGE =
+  'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.';
+
+export function malformed(detail: string): LaunchApiError {
+  return new LaunchApiError(200, [{ code: MALFORMED_CODE, message: detail }], {
+    [MALFORMED_CODE]: UNEXPECTED_RESPONSE_MESSAGE,
+  });
 }
 
 export function hasUid<T extends { uid?: unknown }>(entity: T): entity is T & { uid: string } {
@@ -17,7 +22,7 @@ function withArticle(noun: string): string {
 
 export function unwrap<T>(response: unknown, member: string, subject: string): T {
   if (!isRecord(response) || !isRecord(response[member])) {
-    throw malformed(`The Launch API returned ${withArticle(subject)} without ${withArticle(member)}.`);
+    throw malformed(`Unexpected response: ${withArticle(subject)} without ${withArticle(member)}.`);
   }
 
   return response[member] as T;
@@ -25,7 +30,7 @@ export function unwrap<T>(response: unknown, member: string, subject: string): T
 
 export function assertArray(response: unknown, member: string, subject: string): void {
   if (!isRecord(response) || !Array.isArray(response[member])) {
-    throw malformed(`The Launch API returned ${withArticle(subject)} without ${withArticle(member)} array.`);
+    throw malformed(`Unexpected response: ${withArticle(subject)} without ${withArticle(member)} array.`);
   }
 }
 
@@ -33,6 +38,6 @@ export function assertPage(response: unknown, member: string, subject: string): 
   assertArray(response, member, subject);
 
   if (!isRecord((response as Record<string, unknown>).pagination)) {
-    throw malformed(`The Launch API returned ${withArticle(subject)} without a pagination block.`);
+    throw malformed(`Unexpected response: ${withArticle(subject)} without a pagination block.`);
   }
 }

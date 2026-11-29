@@ -122,9 +122,7 @@ describe('environment inputs', () => {
 
     await expect(normalize('env-name', atLimit)).resolves.toBe(atLimit);
     await expect(normalize('env-name', `${atLimit}e`)).rejects.toThrow(
-      `--env-name must be ${ENVIRONMENT_NAME_MAX_LENGTH} characters or fewer; that value is ${
-        ENVIRONMENT_NAME_MAX_LENGTH + 1
-      } characters.`,
+      `--env-name is too long. Provide ${ENVIRONMENT_NAME_MAX_LENGTH} characters or fewer.`,
     );
   });
 
@@ -138,8 +136,7 @@ describe('environment inputs', () => {
     expect(SERVER_COMMAND_FRAMEWORKS).toEqual(['ANALOG', 'ANGULAR', 'NUXT', 'ASTRO', 'REMIX', 'OTHER']);
     expect(() => serverCommandFrameworkGate({ 'server-cmd': 'npm start', framework: 'REMIX' }, FROM_FLAGS)).not.toThrow();
     expect(() => serverCommandFrameworkGate({ 'server-cmd': 'npm start', framework: 'GATSBY' }, FROM_FLAGS)).toThrow(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is GATSBY.',
+      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
   });
 });

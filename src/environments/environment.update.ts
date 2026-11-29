@@ -41,10 +41,10 @@ export interface EnvironmentUpdateRequest {
 export type Confirm = (question: string) => Promise<boolean>;
 
 const PIPE_THE_PASSWORD =
-  'Without a terminal, --password-protection enable reads the password from standard input: pass -p and pipe it in, ' +
-  'e.g. printf \'%s\' "$PASSWORD" | csdx launch:env:update ... -u <username> -p';
+  '--password-protection enable needs a password.\nTo pipe it in, run:\n' +
+  '  printf \'%s\' "$PASSWORD" | csdx launch:env:update <flags> -u <username> -p';
 
-const USERNAME_WITHOUT_A_TERMINAL = 'Without a terminal, --password-protection enable needs --username (-u).';
+const USERNAME_WITHOUT_A_TERMINAL = '--username is required with --password-protection enable.';
 
 const EMPTY_PIPED_PASSWORD = 'No password was read from standard input; pipe a non-empty password into -p.';
 
@@ -210,7 +210,7 @@ export class EnvironmentUpdater {
         'server-cmd',
         'framework',
         SERVER_COMMAND_FRAMEWORKS,
-        supported.framework ?? existing.frameworkPreset ?? 'not set',
+        supported.framework ?? existing.frameworkPreset,
       );
     }
 

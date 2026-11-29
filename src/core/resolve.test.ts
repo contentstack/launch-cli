@@ -113,7 +113,7 @@ describe('resolveInputs', () => {
 
     await expect(promise).rejects.toBeInstanceOf(MissingInputError);
     await expect(promise).rejects.toThrow(
-      'Missing required value for --org. Pass --org, set it in .cs-launch.json, or run in an interactive terminal.',
+      'Missing required value for --org. Pass --org or set it in .cs-launch.json.',
     );
   });
 
@@ -125,7 +125,7 @@ describe('resolveInputs', () => {
     });
 
     await expect(promise).rejects.toBeInstanceOf(MissingInputError);
-    await expect(promise).rejects.toThrow(new MissingInputError('name', { config: false, prompt: false }));
+    await expect(promise).rejects.toThrow(new MissingInputError('name', { config: false }));
     await expect(promise).rejects.toThrow('Missing required value for --name. Pass --name.');
   });
 
@@ -852,7 +852,7 @@ describe('resolveInputs cross-flag rules and where a value came from', () => {
 
 describe('MissingInputError', () => {
   it('is a UsageError so it maps to the usage exit code with every other usage failure', () => {
-    const error = new MissingInputError('org', { config: true, prompt: true });
+    const error = new MissingInputError('org', { config: true });
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.name).toBe('MissingInputError');

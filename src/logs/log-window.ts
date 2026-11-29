@@ -22,7 +22,7 @@ const RELATIVE = /^(\d+)(s|min|m|hr|h|d)$/i;
 
 const ABSOLUTE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
-const MIXED_PAIR = '--since and --until must both be relative (like 12hr) or both absolute (ISO 8601) timestamps.';
+const MIXED_PAIR = '--since and --until must both be durations in s, m or h, or both ISO 8601 timestamps.';
 
 export interface LogWindowInput {
   since?: string | null;
@@ -43,14 +43,9 @@ interface Reading {
   value: number;
 }
 
-const UNITS_BY_FLAG: Record<string, string> = { since: 's, m, h, d', until: 's, m, h' };
-
 function badValue(flag: string, value: string): UsageError {
-  const units = UNITS_BY_FLAG[flag] ?? 's, m, h, d';
-
   return new UsageError(
-    `--${flag} must be a relative time like 12hr (units ${units}) or an ISO 8601 timestamp ` +
-      `with an offset like 2025-01-15T10:00:00Z; "${value}" is not.`,
+    `Invalid --${flag} value "${value}". Provide a duration in s, m or h, or an ISO 8601 timestamp.`,
   );
 }
 

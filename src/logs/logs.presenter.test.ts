@@ -75,7 +75,7 @@ describe('logs presenter', () => {
     });
 
     expect(line).toBe(
-      'Resume with: csdx launch:logs:get --org o1 --project p1 --env e1 --deployment d1 --type server ' +
+      'To resume, run:\n  csdx launch:logs:get --org o1 --project p1 --env e1 --deployment d1 --type server ' +
         '--since 2026-10-28T00:00:00.000Z --until 2026-10-28T12:00:00.250Z --cursor \'[1761652800000,"AZr3kQ"]\'',
     );
   });
@@ -115,8 +115,8 @@ describe('logs presenter', () => {
   });
 
   it('words the interrupt line in yellow on a terminal and plain on a pipe', () => {
-    expect(stoppedFollowingLine(true)).toBe(yellow('Stopped following the logs.'));
-    expect(stoppedFollowingLine(false)).toBe('Stopped following the logs.');
+    expect(stoppedFollowingLine(true)).toBe(yellow('Ctrl-C pressed. Log session ended.'));
+    expect(stoppedFollowingLine(false)).toBe('Ctrl-C pressed. Log session ended.');
   });
 
   it.each([
@@ -133,8 +133,8 @@ describe('logs presenter', () => {
     expect(
       logsWaitTimedOutMessage('DEPLOYING', { org: 'o1', project: 'p1', environment: 'e1' }, 'd1'),
     ).toBe(
-      'Stopped waiting after 20 minutes; the deployment was still DEPLOYING. ' +
-        'Run csdx launch:logs:get --org o1 --project p1 --env e1 --deployment d1 again to keep following it.',
+      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+        'To keep following it, run:\n  csdx launch:logs:get --org o1 --project p1 --env e1 --deployment d1',
     );
   });
 
@@ -183,7 +183,7 @@ describe('logs presenter', () => {
   });
 
   it('T88: words the server-limit end of a live session exactly', () => {
-    expect(liveSessionEndedLine()).toBe('The live session ended (server limit). Run the command again to keep following.');
+    expect(liveSessionEndedLine()).toBe('The live session reached its time limit. Run the command again to keep following.');
   });
 
   it('words the live session that printed nothing in yellow on a terminal and plain on a pipe', () => {

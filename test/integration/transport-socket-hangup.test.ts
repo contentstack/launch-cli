@@ -76,7 +76,7 @@ describe('integration: a real socket hang up over the wire', () => {
 
       expect(rejection).toBeInstanceOf(LaunchNetworkError);
       expect((rejection as LaunchNetworkError).message).toBe(
-        'Could not reach the Launch API (ECONNRESET). Check your network connection and try again.',
+        'Could not reach Launch. Check your network connection and try again.',
       );
       expect(server.wire).toEqual([{ method, url: '/manage/projects' }]);
     },

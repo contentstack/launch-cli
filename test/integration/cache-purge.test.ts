@@ -24,8 +24,8 @@ const FOREIGN_ENV_UID = randomBytes(12).toString('hex');
 const OTHER_ORG_UID = `blt${randomBytes(8).toString('hex')}`;
 const DATA_DIR = tmpdir();
 const QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
-const QUOTA_MESSAGE = "You have reached today's cache revalidation limit for this organization. It resets at 00:00 UTC.";
-const FAILED_MESSAGE = 'Failed to start cache revalidation. Try again.';
+const QUOTA_MESSAGE = "Today's cache purge limit for this organization is reached. It resets at 00:00 UTC.";
+const FAILED_MESSAGE = 'The cache purge could not be started. Try again.';
 const CRITERIA = ['--path', '--tags', '--hosts'];
 const ONE_OF = `Pass exactly one of ${CRITERIA.join(', ')}`;
 const INITIATED = { message: 'The CDN cache revalidation task has been initiated.' };
@@ -271,7 +271,7 @@ describe('integration: launch:cache:purge on the wire', () => {
     const { purge } = lookupAndPurge({ cacheTags: ['a', 'b'] });
     const prompts = answerPrompts({
       'Choose an environment': ENV_UID,
-      'What do you want to purge?': 'tags',
+      'Choose what to purge': 'tags',
       'Cache tags to purge (comma-separated)': 'a, b',
     });
 
@@ -280,7 +280,7 @@ describe('integration: launch:cache:purge on the wire', () => {
     expect(error).toBeUndefined();
     expect(prompts.messages).toEqual([
       'Choose an environment',
-      'What do you want to purge?',
+      'Choose what to purge',
       'Cache tags to purge (comma-separated)',
     ]);
     expect(prompts.payloads[1]).toMatchObject({
@@ -303,7 +303,7 @@ describe('integration: launch:cache:purge on the wire', () => {
   ])('asks the path, then the prefix question, and sends isPrefix for the answer %s', async (_label, answer) => {
     const { purge } = lookupAndPurge({ cachePath: { path: '/blog', isPrefix: answer } });
     const prompts = answerPrompts({
-      'What do you want to purge?': 'path',
+      'Choose what to purge': 'path',
       'Path to purge (for example /blog)': '/blog',
       'Purge everything under this path? (prefix match)': answer,
     });
@@ -312,7 +312,7 @@ describe('integration: launch:cache:purge on the wire', () => {
 
     expect(error).toBeUndefined();
     expect(prompts.messages).toEqual([
-      'What do you want to purge?',
+      'Choose what to purge',
       'Path to purge (for example /blog)',
       'Purge everything under this path? (prefix match)',
     ]);
@@ -324,7 +324,7 @@ describe('integration: launch:cache:purge on the wire', () => {
   it('sends the root path with the prefix answer, and skips the prefix question for a typed /* or /blog/*', async () => {
     const root = lookupAndPurge({ cachePath: { path: '/', isPrefix: true } });
     const asked = answerPrompts({
-      'What do you want to purge?': 'path',
+      'Choose what to purge': 'path',
       'Path to purge (for example /blog)': '/',
       'Purge everything under this path? (prefix match)': true,
     });
@@ -345,14 +345,14 @@ describe('integration: launch:cache:purge on the wire', () => {
     ] as const) {
       const { purge } = lookupAndPurge(body);
       const prompts = answerPrompts({
-        'What do you want to purge?': 'path',
+        'Choose what to purge': 'path',
         'Path to purge (for example /blog)': typed,
       });
 
       const { error } = await onTerminal(() => runCommand(purgeArgs('--env', ENV_UID), config));
 
       expect(error).toBeUndefined();
-      expect(prompts.messages).toEqual(['What do you want to purge?', 'Path to purge (for example /blog)']);
+      expect(prompts.messages).toEqual(['Choose what to purge', 'Path to purge (for example /blog)']);
       expect(purge.isDone()).toBe(true);
       nock.cleanAll();
     }
@@ -361,7 +361,7 @@ describe('integration: launch:cache:purge on the wire', () => {
   it('cleans the typed tags, and asks again for an answer that is empty once cleaned', async () => {
     const { purge } = lookupAndPurge({ cacheTags: ['b', 'a'] });
     const prompts = answerPrompts({
-      'What do you want to purge?': 'tags',
+      'Choose what to purge': 'tags',
       'Cache tags to purge (comma-separated)': ' b , a ,, b ',
     });
 
@@ -378,8 +378,8 @@ describe('integration: launch:cache:purge on the wire', () => {
   it("offers the environment's domains as bare hostnames from the one environment read and sends the picks", async () => {
     const { lookup, purge } = lookupAndPurge({ hostnames: ['example.com', 'www.example.com'] }, TWO_DOMAINS);
     const prompts = answerPrompts({
-      'What do you want to purge?': 'hosts',
-      'Which hostnames do you want to purge?': ['example.com', 'www.example.com'],
+      'Choose what to purge': 'hosts',
+      'Choose the hostnames to purge': ['example.com', 'www.example.com'],
     });
 
     const { error, stdout } = await onTerminal(() => runCommand(purgeArgs('--env', ENV_UID), config));
@@ -408,7 +408,7 @@ describe('integration: launch:cache:purge on the wire', () => {
     const withoutDomains = { environment: { ...getFixture.environment, domains: [] } };
     const { purge } = lookupAndPurge({ cacheTags: ['a'] }, withoutDomains);
     const prompts = answerPrompts({
-      'What do you want to purge?': 'tags',
+      'Choose what to purge': 'tags',
       'Cache tags to purge (comma-separated)': 'a',
     });
 
@@ -424,7 +424,7 @@ describe('integration: launch:cache:purge on the wire', () => {
 
   it('exits 3 with no POST and no success line when Ctrl-C answers the criterion prompt', async () => {
     const { lookup, purge } = lookupAndPurge({});
-    answerPrompts({ 'What do you want to purge?': CTRL_C });
+    answerPrompts({ 'Choose what to purge': CTRL_C });
 
     const { error, stdout } = await onTerminal(() => runCommand(purgeArgs('--env', ENV_UID), config));
 

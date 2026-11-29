@@ -43,7 +43,7 @@ export function projectNotDeletedLine(outputIsTTY: boolean): string {
 export const RENAME_PROJECT_QUESTION = 'Would you like to change the project\'s name and try again?';
 
 const V1_PROJECT_LIMIT_CAUSE = 'Launch project limit reached!';
-const V1_FILE_SIZE_CAUSE = 'Please use a file over the size of 1KB and under the size of 100MB.';
+const FILE_SIZE_CAUSE = 'The file must be between 1 KB and 100 MB.';
 const FILE_SIZE_CODES: readonly string[] = [
   'launch.DEPLOYMENT.INVALID_FILE_SIZE',
   'launch.DEPLOYMENT.FILE_UPLOAD_FAILED',
@@ -78,7 +78,7 @@ function createFailureCause(failure: LaunchError): string {
   }
 
   if (code !== undefined && FILE_SIZE_CODES.includes(code)) {
-    return V1_FILE_SIZE_CAUSE;
+    return FILE_SIZE_CAUSE;
   }
 
   return failure.message;
@@ -109,6 +109,7 @@ export function deploymentFailureMessage(failure: PartialCreateFailure): string 
     created:
       `The project "${failure.projectName}" (${failure.projectUid}) ` +
       `and its environment "${failure.environmentName}"`,
+    createdBrief: `Project "${failure.projectName}" and environment "${failure.environmentName}"`,
     plural: true,
     org: failure.org,
     project: failure.projectUid,

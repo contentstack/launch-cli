@@ -30,7 +30,7 @@ export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
     const keys = this.resolved.key ?? [];
 
     if (keys.length === 0) {
-      throw new MissingInputError('key', { config: false, prompt: false });
+      throw new MissingInputError('key', { config: false });
     }
 
     const removed = await new VariableRemover(this.services, (question) => this.confirm(question)).remove({

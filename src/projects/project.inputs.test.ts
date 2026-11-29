@@ -40,7 +40,7 @@ describe('projectResolution name', () => {
 
     await expect(projectResolution.name.normalize(value)).rejects.toThrow(UsageError);
     await expect(projectResolution.name.normalize(value)).rejects.toThrow(
-      '--name must be 200 characters or fewer; that value is 201 characters.',
+      '--name is too long. Provide 200 characters or fewer.',
     );
   });
 
@@ -61,7 +61,7 @@ describe('projectResolution description', () => {
 
     await expect(projectResolution.description.normalize(value)).rejects.toThrow(UsageError);
     await expect(projectResolution.description.normalize(value)).rejects.toThrow(
-      '--description must be 255 characters or fewer; that value is 256 characters.',
+      '--description is too long. Provide 255 characters or fewer.',
     );
   });
 

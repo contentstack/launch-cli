@@ -127,7 +127,7 @@ describe('ProjectsApi', () => {
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(200);
     expect(error.code).toBe('launch.RESPONSE.MALFORMED');
-    expect(error.message).toBe('The Launch API returned a project response without a project.');
+    expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it.each([[null], [undefined], [{ project: null }]])(
@@ -147,7 +147,7 @@ describe('ProjectsApi', () => {
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(200);
     expect(error.code).toBe('launch.RESPONSE.MALFORMED');
-    expect(error.message).toBe('The Launch API returned a project list without a projects array.');
+    expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it('raises a LaunchApiError when the list response carries no pagination block', async () => {
@@ -250,8 +250,7 @@ describe('ProjectsApi', () => {
 
     expect(rejection).toBeInstanceOf(ProjectScanLimitError);
     expect((rejection as Error).message).toBe(
-      `Stopped after scanning ${MAX_PAGES} pages of projects without reaching the end of the organization. ` +
-        'Pass --project with the project uid instead of its name.',
+      'This organization has too many projects to search by name. Pass --project with the project UID instead.',
     );
     expect(requests).toHaveLength(MAX_PAGES);
     expect(MAX_PAGES).toBe(100);
@@ -355,9 +354,9 @@ describe('PROJECT_ERROR_MESSAGES', () => {
       'launch.PROJECT.DUPLICATE_NAME': 'A project with that name already exists in this organization.',
       'launch.PROJECT.LIMIT_REACHED': 'This organization has reached its project limit.',
       'launch.PROJECT.NOT_FOUND': 'No project found with that name or UID.',
-      'launch.PROJECT.DELETE_FAILED': 'The Launch API could not delete that project.',
-      'launch.PROJECT.UPDATE_FAILED': 'The Launch API could not update that project.',
-      'launch.PROJECT.CREATE_FAILED': 'The Launch API could not create that project.',
+      'launch.PROJECT.DELETE_FAILED': 'The project could not be deleted. Try again.',
+      'launch.PROJECT.UPDATE_FAILED': 'The project could not be updated. Try again.',
+      'launch.PROJECT.CREATE_FAILED': 'The project could not be created. Try again.',
       'launch.PROJECT.NAME.TOO_LONG': 'Project name must be 200 characters or fewer.',
       'launch.PROJECT.UPLOADED_FILE_NOT_FOUND_ERROR':
         'Your uploaded project files could not be found; the upload may have expired. Run the command again.',
@@ -450,7 +449,7 @@ describe('ProjectsApi.update', () => {
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.code).toBe('launch.RESPONSE.MALFORMED');
-    expect(error.message).toBe('The Launch API returned a project response without a project.');
+    expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it.each([[null], [undefined], ['text']])('raises a malformed-response error for the body %p', async (body) => {
@@ -511,7 +510,7 @@ describe('ProjectsApi create and detection endpoints', () => {
     const { client } = fakeRestClient({ uid: 'p1' });
 
     await expect(new ProjectsApi(client).create({ org: 'org1', input: CREATE_INPUT })).rejects.toThrow(
-      'The Launch API returned a project response without a project.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -526,7 +525,7 @@ describe('ProjectsApi create and detection endpoints', () => {
 
       expect(failure).toBeInstanceOf(LaunchApiError);
       expect((failure as LaunchApiError).exitCode).toBe(1);
-      expect((failure as Error).message).toBe('The Launch API returned a project response without a project uid.');
+      expect((failure as Error).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -578,7 +577,7 @@ describe('ProjectsApi create and detection endpoints', () => {
     const { client } = fakeRestClient(body);
 
     await expect(new ProjectsApi(client).fileFramework({ org: 'org1', uploadUid: 'u' })).rejects.toThrow(
-      'The Launch API returned a framework response that was not an object.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 

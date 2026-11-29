@@ -35,7 +35,7 @@ function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
     .slice(0, FIELDS_NAMED)
     .map((entry) => `${entry.field}: ${isGeneric(entry.message) ? entry.code : entry.message}`);
 
-  return details.length === 0 ? undefined : `The Launch API rejected the request: ${details.join('; ')}`;
+  return details.length === 0 ? undefined : `The request was not accepted: ${details.join('; ')}`;
 }
 
 export class LaunchApiError extends LaunchError {
@@ -57,7 +57,7 @@ export class LaunchApiError extends LaunchError {
       messageForCode(messages, primary?.code) ??
         rejectedFields(errors) ??
         primary?.message ??
-        `Launch API request failed with status ${status}.`,
+        'The request failed. Try again; if it keeps happening, contact support.',
     );
     this.name = 'LaunchApiError';
     this.status = status;
@@ -175,12 +175,7 @@ function looksLikeNetworkFailure(error: unknown): boolean {
   return typeof message === 'string' && NETWORK_ERROR_MESSAGES.some((fragment) => message.includes(fragment));
 }
 
-function unreachableMessage(error: unknown): string {
-  const code = errorCode(error);
-  const detail = code === undefined ? '' : ` (${code})`;
-
-  return `Could not reach the Launch API${detail}. Check your network connection and try again.`;
-}
+const UNREACHABLE_MESSAGE = 'Could not reach Launch. Check your network connection and try again.';
 
 export function diagnoseTransportError(error: unknown): unknown {
   if (error instanceof LaunchError) {
@@ -196,7 +191,7 @@ export function diagnoseTransportError(error: unknown): unknown {
   }
 
   if (looksLikeNetworkFailure(error)) {
-    return new LaunchNetworkError(unreachableMessage(error), error, true);
+    return new LaunchNetworkError(UNREACHABLE_MESSAGE, error, true);
   }
 
   return error;

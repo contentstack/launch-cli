@@ -3,9 +3,9 @@ import { LaunchApiError, parseErrorEnvelope } from '../transport/errors';
 import { CACHE_ERROR_MESSAGES, asPurgeFailure } from './cache.errors';
 
 const QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
-const QUOTA_MESSAGE = "You have reached today's cache revalidation limit for this organization. It resets at 00:00 UTC.";
-const FAILED_MESSAGE = 'Failed to start cache revalidation. Try again.';
-const CLI_BUG_MESSAGE = 'The CLI sent a purge request the Launch API could not accept. This is a bug in the CLI.';
+const QUOTA_MESSAGE = "Today's cache purge limit for this organization is reached. It resets at 00:00 UTC.";
+const FAILED_MESSAGE = 'The cache purge could not be started. Try again.';
+const CLI_BUG_MESSAGE = 'The cache purge request could not be sent correctly. This is a bug in the CLI.';
 const BUG_CODE = 'launch.ENVIRONMENT.REVALIDATE_CDN_CACHE.INVALID_INPUT.ONLY_ONE_OF_CACHEPATH_CACHETAGS_HOSTNAMES_ALLOWED';
 
 describe('CACHE_ERROR_MESSAGES', () => {

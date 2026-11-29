@@ -318,8 +318,8 @@ describe('integration: launch:env:create on the wire', () => {
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toContain('✔ Environment created successfully.');
     expect(error?.message).toContain(
-      `The environment "production" (${ENV_UID}) was created. ` +
-        `Run csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID}`,
+      'Environment "production" was created.\n' +
+        `To see the cause, run:\n  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID}`,
     );
   });
 });

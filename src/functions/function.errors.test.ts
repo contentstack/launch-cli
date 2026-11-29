@@ -13,7 +13,7 @@ describe('cloud function errors', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('TopLevelDynamicRouteError');
     expect(error.message).toBe(
-      'Top level dynamic route keys are not supported. Please move them to a sub directory Example: /[id] -> /api/[id]',
+      'A [param] is not supported at the top level: /[id]. Move it into a sub-folder, for example /api/[id].',
     );
   });
 
@@ -23,7 +23,7 @@ describe('cloud function errors', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('InvalidFilepathNamingError');
     expect(error.message).toBe(
-      'Rename: /api/we!rd. Only alphanumeric characters, hyphens, underscores and [param] should be used in the naming of function and its parent directory.',
+      'The function path /api/we!rd has an invalid name. Use only letters, numbers, hyphens, underscores and [param].',
     );
   });
 
@@ -32,7 +32,7 @@ describe('cloud function errors', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('IndistinctDynamicRouteNamesInPathError');
-    expect(error.message).toBe('Error while parsing: /api/[id]/[id]. Param keys should be unique within a function path.');
+    expect(error.message).toBe('The function path /api/[id]/[id] uses the same parameter name more than once. Give each [param] a unique name.');
   });
 
   it('names and describes a conflicting dynamic route at the same level', () => {
@@ -53,7 +53,7 @@ describe('cloud function errors', () => {
 
   it('keeps an empty filepath in the rendered message', () => {
     expect(new TopLevelDynamicRouteError('').message).toBe(
-      'Top level dynamic route keys are not supported. Please move them to a sub directory Example:  -> /api',
+      'A [param] is not supported at the top level: . Move it into a sub-folder, for example /api.',
     );
     expect(new FunctionsDirectoryNotFoundError('').message).toBe('No functions directory found at \'\'.');
   });

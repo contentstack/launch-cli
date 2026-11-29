@@ -216,7 +216,7 @@ describe('integration: launch:deployments:rollback on the wire', () => {
     const { error } = await runCommand(args('--deployment', DEPLOYMENT_UID), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm without an interactive terminal.`);
+    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
     expect(onWire).toEqual([]);
     expect(found.isDone()).toBe(true);
     expect(rollback.isDone()).toBe(false);
@@ -283,9 +283,10 @@ describe('integration: launch:deployments:rollback on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      `Deployment "${DEPLOYMENT_UID}" was still ARCHIVED when the CLI stopped waiting. ` +
-        `Run csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
-        `--deployment ${DEPLOYMENT_UID} to check whether the rollback completed.`,
+      `Deployment "${DEPLOYMENT_UID}" is still ARCHIVED after 20 minutes.\n` +
+        'To check whether the rollback completed, run:\n' +
+        `  csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+        `--deployment ${DEPLOYMENT_UID}`,
     );
     expect(stdout).toBe(STARTED(DEPLOYMENT_UID));
     expect(stdout).not.toContain('successfully');
@@ -328,9 +329,10 @@ describe('integration: launch:deployments:rollback on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(3);
     expect(error?.message).toBe(
-      `Stopped waiting. The rollback to deployment "${DEPLOYMENT_UID}" was not cancelled and continues on Launch. ` +
-        `Check it with csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
-        `--deployment ${DEPLOYMENT_UID}.`,
+      `Stopped waiting. The rollback to deployment "${DEPLOYMENT_UID}" was not cancelled and continues on Launch.\n` +
+        'To check its status, run:\n' +
+        `  csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+        `--deployment ${DEPLOYMENT_UID}`,
     );
     expect(first.isDone()).toBe(true);
     expect(second.isDone()).toBe(false);

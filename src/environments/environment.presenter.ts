@@ -109,6 +109,7 @@ export interface EnvironmentDeploymentFailure {
 export function environmentDeploymentFailureMessage(failure: EnvironmentDeploymentFailure): string {
   return firstDeploymentFailureMessage({
     created: `The environment "${failure.environmentName}" (${failure.environmentUid})`,
+    createdBrief: `Environment "${failure.environmentName}"`,
     plural: false,
     org: failure.org,
     project: failure.project,

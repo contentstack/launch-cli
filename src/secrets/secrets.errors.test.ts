@@ -47,7 +47,7 @@ describe('asReadFailure', () => {
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(403);
-    expect(error.message).toBe('You do not have permission to view the secrets of this environment.');
+    expect(error.message).toBe('Permission is needed to view the secrets of this environment.');
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 
@@ -74,7 +74,7 @@ describe('asReadFailure', () => {
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(400);
-    expect(error.message).toBe('The Launch API rejected the request to list the secrets of this environment.');
+    expect(error.message).toBe('The secrets of this environment could not be listed. Try again.');
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 
@@ -114,7 +114,7 @@ describe('asWriteFailure', () => {
     const error = asWriteFailure(failure(403, body), randomUUID()) as LaunchApiError;
 
     expect(error.status).toBe(403);
-    expect(error.message).toBe('You do not have permission to change the secrets of this environment.');
+    expect(error.message).toBe('Permission is needed to change the secrets of this environment.');
     expect(error.message).not.toContain('view');
   });
 
@@ -145,7 +145,7 @@ describe('asWriteFailure', () => {
       randomUUID(),
     ) as LaunchApiError;
 
-    expect(error.message).toBe('The Launch API rejected the request: value: launch.ENVIRONMENT.VALUE.TOO_LONG');
+    expect(error.message).toBe('The request was not accepted: value: launch.ENVIRONMENT.VALUE.TOO_LONG');
   });
 
   it('strips the value, and its trimmed form, from every API text an error carries', () => {

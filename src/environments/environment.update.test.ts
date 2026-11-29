@@ -225,8 +225,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ current: { frameworkPreset: 'GATSBY', serverCommand: 'npm start' } });
 
     await expect(updater.update(request({ serverCmd: 'npm start' }))).rejects.toThrow(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is GATSBY.',
+      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(calls).not.toContain('update');
   });
@@ -285,8 +284,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ frameworkPreset: 'GATSBY' });
 
     await expect(updater.update(request({ framework: 'GATSBY', serverCmd: 'node server' }))).rejects.toThrow(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is GATSBY.',
+      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(calls).not.toContain('update');
   });
@@ -328,8 +326,7 @@ describe('EnvironmentUpdater', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is GATSBY.',
+      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(calls).not.toContain('update');
   });
@@ -338,8 +335,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ frameworkPreset: undefined });
 
     await expect(updater.update(request({ serverCmd: 'npm start' }))).rejects.toThrow(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is not set.',
+      '--server-cmd cannot be used without --framework. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(calls).not.toContain('update');
   });
@@ -469,10 +465,10 @@ describe('EnvironmentUpdater', () => {
   it.each([
     [
       { username: 'admin' },
-      'Without a terminal, --password-protection enable reads the password from standard input: pass -p and pipe it in, ' +
-        'e.g. printf \'%s\' "$PASSWORD" | csdx launch:env:update ... -u <username> -p',
+      '--password-protection enable needs a password.\nTo pipe it in, run:\n' +
+        '  printf \'%s\' "$PASSWORD" | csdx launch:env:update <flags> -u <username> -p',
     ],
-    [{ password: true }, 'Without a terminal, --password-protection enable needs --username (-u).'],
+    [{ password: true }, '--username is required with --password-protection enable.'],
   ])('refuses %p off a terminal before reading or sending anything', async (fields, message) => {
     const { updater, calls } = updaterUnderTest({ isTTY: false, piped: PIPED_PASSWORD });
 

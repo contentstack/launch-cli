@@ -42,7 +42,7 @@ export class UnauthenticatedError extends LaunchError {
   readonly exitCode = EXIT_RUNTIME;
 
   constructor() {
-    super('This session carries no Contentstack authorisation type. Run csdx auth:login to continue.');
+    super('You are not logged in. Run csdx auth:login to continue.');
     this.name = 'UnauthenticatedError';
   }
 }
@@ -51,32 +51,17 @@ export class SessionExpiredError extends LaunchError {
   readonly exitCode = EXIT_RUNTIME;
 
   constructor() {
-    super('Your session has timed out. Run csdx auth:login to continue.');
+    super('The session has timed out. Run csdx auth:login to continue.');
     this.name = 'SessionExpiredError';
   }
 }
 
 export interface InputRemedies {
   config: boolean;
-  prompt: boolean;
 }
 
 function advice(flag: string, remedies: InputRemedies): string {
-  const steps = [`Pass --${flag}`];
-
-  if (remedies.config) {
-    steps.push(`set it in ${PROJECT_CONFIG_FILE}`);
-  }
-
-  if (remedies.prompt) {
-    steps.push('run in an interactive terminal');
-  }
-
-  if (steps.length < 3) {
-    return `${steps.join(' or ')}.`;
-  }
-
-  return `${steps.slice(0, -1).join(', ')}, or ${steps[steps.length - 1]}.`;
+  return remedies.config ? `Pass --${flag} or set it in ${PROJECT_CONFIG_FILE}.` : `Pass --${flag}.`;
 }
 
 export class MissingInputError extends UsageError {

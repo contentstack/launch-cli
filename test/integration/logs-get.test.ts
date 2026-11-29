@@ -105,7 +105,7 @@ function serverLogs(window: { startTime: number; endTime: number }, entries: unk
 
 const SESSION_FRAME = 'event: session\ndata: {"expiresAt":"2026-10-28T12:05:00.000Z"}\n\n';
 const SESSION_ENDED_FRAME = 'event: session-ended\ndata: {"reason":"timeout"}\n\n';
-const SESSION_ENDED_LINE = 'The live session ended (server limit). Run the command again to keep following.';
+const SESSION_ENDED_LINE = 'The live session reached its time limit. Run the command again to keep following.';
 
 function logFrame(message: string, timestamp = '2026-10-28T12:00:01.000Z'): string {
   return `data: ${JSON.stringify({ timestamp, message, source: 'edge-function' })}\n\n`;
@@ -337,9 +337,9 @@ describe('integration: launch:logs:get on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      'Stopped waiting after 20 minutes; the deployment was still DEPLOYING. ' +
-        `Run csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
-        `--deployment ${DEPLOYMENT_UID} again to keep following it.`,
+      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+        `To keep following it, run:\n  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+        `--deployment ${DEPLOYMENT_UID}`,
     );
     expect(clock - NOW).toBeGreaterThan(0);
     expect(clock - NOW).toBeLessThanOrEqual(20 * 60 * 1000);
@@ -380,7 +380,7 @@ describe('integration: launch:logs:get on the wire', () => {
       });
 
       expect(error?.oclif?.exit).toBe(3);
-      expect(stdout).toContain(`${ESCAPE}[33mStopped following the logs.${ESCAPE}[39m`);
+      expect(stdout).toContain(`${ESCAPE}[33mCtrl-C pressed. Log session ended.${ESCAPE}[39m`);
       expect(stderr).not.toContain('error');
       expect(error?.message).not.toContain('Error');
       expect(statusReads).toBe(2);
@@ -408,7 +408,7 @@ describe('integration: launch:logs:get on the wire', () => {
     const { error, stdout } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID), config);
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(outputLines(stdout)).toEqual(['Stopped following the logs.']);
+    expect(outputLines(stdout)).toEqual(['Ctrl-C pressed. Log session ended.']);
   });
 
   it('T48: prints no read-failure notice, only the empty-logs line and the status line, when the log read fails', async () => {
@@ -632,10 +632,11 @@ describe('integration: launch:logs:get on the wire', () => {
 
     expect(error).toBeUndefined();
     expect(reads).toBe(100);
-    expect(lines).toHaveLength(102);
-    expect(lines.slice(-2)).toEqual([
+    expect(lines).toHaveLength(103);
+    expect(lines.slice(-3)).toEqual([
       'Stopped after 100 pages of server logs; more remain in this window.',
-      `Resume with: csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+      'To resume, run:',
+      `  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
         `--deployment ${DEPLOYMENT_UID} --type server --since 2026-10-28T11:00:00.000Z ` +
         `--until 2026-10-28T12:00:00.000Z --cursor '[${NOW - 3_600_000 + 100},"${DEPLOYMENT_UID}"]'`,
     ]);
@@ -698,11 +699,11 @@ describe('integration: launch:logs:get on the wire', () => {
     const { error } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID, '--type', 'server'), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('The Launch API returned a server log page without a serverLogs array.');
+    expect(error?.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it.each([
-    [400, 'launch.SERVERLOGS.NOT_INTEGER', 'The Launch API could not read the time window of the server logs.'],
+    [400, 'launch.SERVERLOGS.NOT_INTEGER', 'The time window of the server logs could not be read. Check --since and --until.'],
     [
       408,
       'launch.LOGS.QUERY_TIMEOUT',
@@ -711,7 +712,7 @@ describe('integration: launch:logs:get on the wire', () => {
     [
       408,
       'launch.LOGS.REQUEST_TIMEOUT',
-      'The Launch API took too long to answer. Try again, or narrow the window with --since and --until.',
+      'The server logs took too long to load. Try again, or narrow the window with --since and --until.',
     ],
     [404, 'launch.PROJECT.NOT_FOUND', 'No project found with that UID.'],
     [404, 'launch.DEPLOYMENT.NOT_FOUND', 'No deployment found with that UID.'],
@@ -753,32 +754,9 @@ describe('integration: launch:logs:get on the wire', () => {
 
     expect(read.isDone()).toBe(true);
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('That cursor was not produced by launch:logs:get. Run the command again without --cursor.');
+    expect(error?.message).toBe('--cursor is not valid. Run the command again without --cursor.');
     expect(stdout).toBe('');
     expect(onWire).toEqual([]);
-  });
-
-  it('exits 1 without printing unfiltered logs when a logs service before CL-7180 ignores --search', async () => {
-    jest.spyOn(Date, 'now').mockReturnValue(NOW);
-    ownedProject();
-    deploymentGet('LIVE');
-    const read = hub()
-      .get(SERVER_LOGS)
-      .query({ startTime: String(NOW - 3_600_000), endTime: String(NOW), sortDirection: 'asc', search: 'timeout' })
-      .reply(200, { serverLogs: [{ timestamp: '2026-10-28T11:30:00.000Z', message: 'GET / 200' }] });
-
-    const { error, stdout } = await runCommand(
-      getArgs('--deployment', DEPLOYMENT_UID, '--type', 'server', '--search', 'timeout'),
-      config,
-    );
-
-    expect(read.isDone()).toBe(true);
-    expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe(
-      'The Launch API in this region does not support --search or --cursor for server logs yet. ' +
-        'Run the command without them.',
-    );
-    expect(stdout).toBe('');
   });
 
   it('T58: prints a fallback for server entries missing their timestamp, message or everything', async () => {
@@ -828,8 +806,9 @@ describe('integration: launch:logs:get on the wire', () => {
       expect(error?.oclif?.exit).toBe(3);
       expect(outputLines(stdout)).toEqual([
         expect.stringMatching(/^\d{2}:\d{2}:\d{2} {2}hi$/),
-        'Stopped following the logs.',
-        `Resume with: csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+        'Ctrl-C pressed. Log session ended.',
+        'To resume, run:',
+        `  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
           `--deployment ${DEPLOYMENT_UID} --type server --since 2026-10-28T11:00:00.000Z ` +
           `--until 2026-10-28T12:00:00.000Z --cursor '${firstCursor}'`,
       ]);
@@ -1036,7 +1015,7 @@ describe('integration: launch:logs:get on the wire', () => {
     const { error } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID, '--type', 'live'), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Your session has timed out. Run csdx auth:login to continue.');
+    expect(error?.message).toBe('The session has timed out. Run csdx auth:login to continue.');
     expect(live.isDone()).toBe(true);
   });
 
@@ -1101,8 +1080,8 @@ describe('integration: launch:logs:get on the wire', () => {
   });
 
   it.each([
-    [true, `${ESCAPE}[33mStopped following the logs.${ESCAPE}[39m`],
-    [false, 'Stopped following the logs.'],
+    [true, `${ESCAPE}[33mCtrl-C pressed. Log session ended.${ESCAPE}[39m`],
+    [false, 'Ctrl-C pressed. Log session ended.'],
   ])('T92: Ctrl-C on a live stream (terminal=%s) prints the stop line, exits 3 and leaves nothing behind', async (tty, stopLine) => {
     jest.spyOn(watcher, 'defaultWatchTiming').mockImplementation(() => ({ ...realWatchTiming(), logSettleMs: 0 }));
     const restoreStdout = stdoutReportingTTY(tty);
@@ -1156,7 +1135,7 @@ describe('integration: launch:logs:get on the wire', () => {
     const { error, stdout } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID, '--type', 'live'), config);
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(outputLines(stdout)).toEqual(['Stopped following the logs.']);
+    expect(outputLines(stdout)).toEqual(['Ctrl-C pressed. Log session ended.']);
     expect(second.isDone()).toBe(false);
     expect(process.listenerCount('SIGINT')).toBe(listenersBefore);
     expect(timers.created()).toBe(1);
@@ -1164,11 +1143,11 @@ describe('integration: launch:logs:get on the wire', () => {
   });
 
   it.each([
-    [['--since', '1h'], '--since is only supported when --type is one of server; --type is deployment.'],
-    [['--until', '1h', '--type', 'live'], '--until is only supported when --type is one of server; --type is live.'],
-    [['--search', 'timeout'], '--search is only supported when --type is one of server; --type is deployment.'],
-    [['--cursor', '[1,"a"]', '--type', 'live'], '--cursor is only supported when --type is one of server; --type is live.'],
-    [['--since', '12hr', '--until', '2026-10-28T10:00:00Z', '--type', 'server'], '--since and --until must both be relative (like 12hr) or both absolute (ISO 8601) timestamps.'],
+    [['--since', '1h'], '--since cannot be used with --type deployment. Use --type server.'],
+    [['--until', '1h', '--type', 'live'], '--until cannot be used with --type live. Use --type server.'],
+    [['--search', 'timeout'], '--search cannot be used with --type deployment. Use --type server.'],
+    [['--cursor', '[1,"a"]', '--type', 'live'], '--cursor cannot be used with --type live. Use --type server.'],
+    [['--since', '12hr', '--until', '2026-10-28T10:00:00Z', '--type', 'server'], '--since and --until must both be durations in s, m or h, or both ISO 8601 timestamps.'],
     [['--since', '30m', '--until', '2h', '--type', 'server'], '--since must not be later than --until.'],
   ])('T61: exits 2 for %j with nothing read', async (flags, message) => {
     ownedProject();

@@ -187,7 +187,7 @@ describe('integration: launch:projects:update on the wire', () => {
     );
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe('--name must be 200 characters or fewer; that value is 201 characters.');
+    expect(error?.message).toBe('--name is too long. Provide 200 characters or fewer.');
     expect(onWire).toEqual([]);
     expect(scope.isDone()).toBe(false);
   });
@@ -212,7 +212,7 @@ describe('integration: launch:projects:update on the wire', () => {
     );
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe('--description must be 255 characters or fewer; that value is 256 characters.');
+    expect(error?.message).toBe('--description is too long. Provide 255 characters or fewer.');
     expect(onWire).toEqual([]);
     expect(scope.isDone()).toBe(false);
   });

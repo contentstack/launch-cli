@@ -77,9 +77,8 @@ describe('project create presentation', () => {
     });
 
     expect(message).toBe(
-      'Deployment "d1" ended with status FAILED. ' +
-        'The project "My Site" (p1) and its environment "Default" were created. ' +
-        'Run csdx launch:logs:get --org org1 --project p1 --env e1 --deployment d1 to see the cause.',
+      'Deployment "d1" failed. Project "My Site" and environment "Default" were created.\n' +
+        'To see the cause, run:\n  csdx launch:logs:get --org org1 --project p1 --env e1 --deployment d1',
     );
   });
 
@@ -96,9 +95,9 @@ describe('project create presentation', () => {
     });
 
     expect(message).toBe(
-      'Deployment "d1" was still DEPLOYING when the CLI stopped waiting. ' +
-        'The project "My Site" (p1) and its environment "Default" were created. ' +
-        'Run csdx launch:deployments:get --org org1 --project p1 --env e1 --deployment d1 to check its status.',
+      'Deployment "d1" is still DEPLOYING after 20 minutes. ' +
+        'Project "My Site" and environment "Default" were created.\n' +
+        'To check its status, run:\n  csdx launch:deployments:get --org org1 --project p1 --env e1 --deployment d1',
     );
     expect(message).not.toContain('deployments:create');
   });
@@ -113,6 +112,6 @@ describe('project create presentation', () => {
     });
 
     expect(message).not.toContain('undefined');
-    expect(message).toContain('Run csdx launch:deployments:list --org org1 --project p1 to check.');
+    expect(message).toContain('To check, run:\n  csdx launch:deployments:list --org org1 --project p1');
   });
 });

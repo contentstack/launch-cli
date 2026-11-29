@@ -94,7 +94,7 @@ describe('launch:projects:create', () => {
   });
 
   it('propagates a failure from the creator rather than swallowing it', async () => {
-    const boom = new Error('The Launch API could not create that project.');
+    const boom = new Error('The project could not be created. Try again.');
     jest.spyOn(ProjectCreator.prototype, 'create').mockRejectedValue(boom);
 
     await expect(commandUnderTest({}).run()).rejects.toBe(boom);

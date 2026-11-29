@@ -138,7 +138,7 @@ describe('launch:deployments:rollback', () => {
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe(`${QUESTION} Pass --yes to confirm without an interactive terminal.`);
+    expect(error.message).toBe(`${QUESTION} Pass --yes to confirm.`);
     expect(inquired).toEqual([]);
     expect(calls).toEqual(['get']);
     expect(rolledBack).toEqual([]);

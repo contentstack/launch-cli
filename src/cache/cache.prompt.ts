@@ -8,7 +8,7 @@ type Mode = 'path' | 'tags' | 'hosts';
 const PATH_QUESTION = 'Path to purge (for example /blog)';
 const PREFIX_QUESTION = 'Purge everything under this path? (prefix match)';
 const TAGS_QUESTION = 'Cache tags to purge (comma-separated)';
-const HOSTS_QUESTION = 'Which hostnames do you want to purge?';
+const HOSTS_QUESTION = 'Choose the hostnames to purge';
 const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 const TRAILING_SLASHES = /\/+$/;
 
@@ -70,7 +70,7 @@ export async function promptForCriterion(ux: UxLike, hostnames: string[]): Promi
     { name: 'Cache tags', value: 'tags' },
     ...(hostnames.length > 0 ? [{ name: 'Hostnames', value: 'hosts' as const }] : []),
   ];
-  const mode = await askOption(ux, 'What do you want to purge?', choices);
+  const mode = await askOption(ux, 'Choose what to purge', choices);
 
   if (mode === 'path') {
     return askPath(ux);

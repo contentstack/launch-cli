@@ -160,7 +160,7 @@ export function uploadArchive(target: SignedUploadUrl, archive: Buffer, options:
         return;
       }
 
-      reject(new UploadFailedError(`The upload of your project files was refused with HTTP ${status}.`));
+      reject(new UploadFailedError('The upload of your project files was refused. Try again.'));
     });
 
     request.on('error', (error: NodeJS.ErrnoException) => {
@@ -169,7 +169,11 @@ export function uploadArchive(target: SignedUploadUrl, archive: Buffer, options:
         return;
       }
 
-      reject(new UploadFailedError(`The upload of your project files failed: ${error.message}`));
+      reject(
+        new UploadFailedError(
+          'Your project files could not be uploaded. Check your network connection and try again.',
+        ),
+      );
     });
 
     request.setTimeout(idleTimeoutMs, () => {

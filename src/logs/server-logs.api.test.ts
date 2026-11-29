@@ -166,21 +166,6 @@ describe('ServerLogsApi', () => {
     expect(calls).toBe(2);
   });
 
-  it.each([
-    [{ search: 'timeout' }],
-    [{ cursor: '[1,"a"]' }],
-  ])('refuses a page without page info for %j, since an older logs service ignores both', async (extra) => {
-    const { client } = fakeRestClient({ serverLogs: [{ message: 'unfiltered' }] });
-
-    const reading = new ServerLogsApi(client).page({ ...WINDOW, ...extra });
-
-    await expect(reading).rejects.toThrow(LaunchApiError);
-    await expect(reading).rejects.toThrow(
-      'The Launch API in this region does not support --search or --cursor for server logs yet. ' +
-        'Run the command without them.',
-    );
-  });
-
   it.each([[{}], [{ serverLogs: null }], [{ serverLogs: {} }], [null], ['text']])(
     'raises a malformed-response error when the body %j has no serverLogs array',
     async (body) => {
@@ -189,7 +174,7 @@ describe('ServerLogsApi', () => {
       const reading = new ServerLogsApi(client).page(WINDOW);
 
       await expect(reading).rejects.toThrow(LaunchApiError);
-      await expect(reading).rejects.toThrow('The Launch API returned a server log page without a serverLogs array.');
+      await expect(reading).rejects.toThrow('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 

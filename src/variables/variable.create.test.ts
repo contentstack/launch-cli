@@ -292,7 +292,7 @@ describe('variable create', () => {
 
     await expect(
       variablesForCreate({ vars: undefined, envFiles: undefined, dataDir: '/work', org: 'org1', fromStack: true }, services, io),
-    ).rejects.toThrow("--from-stack requires --alias when there's no TTY.");
+    ).rejects.toThrow('--alias is required with --from-stack.');
     expect(asked).toEqual([]);
   });
 

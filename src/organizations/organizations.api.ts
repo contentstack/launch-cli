@@ -1,7 +1,8 @@
 import { MAX_PAGES } from '../core/constants';
+import { LaunchError } from '../core/errors';
 import { isRecord } from '../core/values';
 import type { CmaCollection, CmaSession } from '../transport/cma-client';
-import { OrganizationLookupError } from './organization.errors';
+import { OrganizationLookupError, organizationsNotListed, TOO_MANY_ORGANIZATIONS } from './organization.errors';
 
 export interface Organization {
   uid: string;
@@ -29,16 +30,8 @@ function organizationOf(value: unknown): Organization[] {
   return uid === undefined ? [] : [{ uid, name: textOf(value.name) }];
 }
 
-function cmaFailureReason(error: unknown): string {
-  if (isRecord(error)) {
-    const reason = textOf(error.errorMessage) ?? textOf(error.message);
-
-    if (reason !== undefined) {
-      return reason;
-    }
-  }
-
-  return textOf(error) ?? 'the Contentstack Management API gave no reason';
+function contentstackReason(error: unknown): string | undefined {
+  return isRecord(error) ? textOf(error.errorMessage) : undefined;
 }
 
 export class OrganizationsApi {
@@ -76,16 +69,18 @@ export class OrganizationsApi {
       }
     }
 
-    throw new OrganizationLookupError(
-      `stopped after ${MAX_PAGES * ORGANIZATION_PAGE_SIZE} organizations without reaching the end of the list`,
-    );
+    throw new OrganizationLookupError(TOO_MANY_ORGANIZATIONS);
   }
 
   private async lookup<T>(call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (error) {
-      throw new OrganizationLookupError(cmaFailureReason(error));
+      if (error instanceof LaunchError) {
+        throw error;
+      }
+
+      throw new OrganizationLookupError(organizationsNotListed(contentstackReason(error)));
     }
   }
 }

@@ -14,8 +14,8 @@ enum CloudFunctionErrorTypes {
 export class TopLevelDynamicRouteError extends Error {
   constructor(filepath: string) {
     super(
-      'Top level dynamic route keys are not supported. ' +
-        `Please move them to a sub directory Example: ${filepath} -> /api${filepath}`,
+      `A [param] is not supported at the top level: ${filepath}. ` +
+        `Move it into a sub-folder, for example /api${filepath}.`,
     );
     this.name = CloudFunctionErrorTypes.TOP_LEVEL_DYNAMIC_ROUTE_ERROR;
   }
@@ -24,8 +24,8 @@ export class TopLevelDynamicRouteError extends Error {
 export class InvalidFilepathNamingError extends Error {
   constructor(filepath: string) {
     super(
-      `Rename: ${filepath}. Only alphanumeric characters, hyphens, underscores and [param] ` +
-        'should be used in the naming of function and its parent directory.',
+      `The function path ${filepath} has an invalid name. ` +
+        'Use only letters, numbers, hyphens, underscores and [param].',
     );
     this.name = CloudFunctionErrorTypes.INVALID_FILEPATH_NAMING_ERROR;
   }
@@ -33,7 +33,10 @@ export class InvalidFilepathNamingError extends Error {
 
 export class IndistinctDynamicRouteNamesInPathError extends Error {
   constructor(filepath: string) {
-    super(`Error while parsing: ${filepath}. Param keys should be unique within a function path.`);
+    super(
+      `The function path ${filepath} uses the same parameter name more than once. ` +
+        'Give each [param] a unique name.',
+    );
     this.name = CloudFunctionErrorTypes.INDISTINCT_DYNAMIC_ROUTE_NAMES_IN_PATH_ERROR;
   }
 }

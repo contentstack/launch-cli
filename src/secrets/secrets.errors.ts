@@ -21,8 +21,8 @@ export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
     'Run the command again.',
   [SCOPE_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
   'launch.PROJECT.NOT_FOUND': SCOPE_NOT_FOUND_MESSAGE,
-  [READ_FORBIDDEN_CODE]: 'You do not have permission to view the secrets of this environment.',
-  [READ_REJECTED_CODE]: 'The Launch API rejected the request to list the secrets of this environment.',
+  [READ_FORBIDDEN_CODE]: 'Permission is needed to view the secrets of this environment.',
+  [READ_REJECTED_CODE]: 'The secrets of this environment could not be listed. Try again.',
 };
 
 export function asReadFailure(error: unknown): unknown {
@@ -50,7 +50,7 @@ const WRITE_NOT_FOUND_CODE = `${ERROR_CODE_NAMESPACE}.WRITE_NOT_FOUND`;
 
 const WRITE_MESSAGES: ErrorMessages = {
   ...SECRETS_ERROR_MESSAGES,
-  [WRITE_FORBIDDEN_CODE]: 'You do not have permission to change the secrets of this environment.',
+  [WRITE_FORBIDDEN_CODE]: 'Permission is needed to change the secrets of this environment.',
   [WRITE_NOT_FOUND_CODE]: 'The project, the environment or the secret was not found.',
 };
 

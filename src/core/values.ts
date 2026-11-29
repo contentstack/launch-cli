@@ -55,7 +55,7 @@ export async function withinLength(flag: string, value: string, max: number): Pr
   const trimmed = value.trim();
 
   if (trimmed.length > max) {
-    throw new UsageError(`--${flag} must be ${max} characters or fewer; that value is ${trimmed.length} characters.`);
+    throw new UsageError(`--${flag} is too long. Provide ${max} characters or fewer.`);
   }
 
   return trimmed;

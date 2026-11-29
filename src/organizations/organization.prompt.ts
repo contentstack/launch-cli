@@ -20,7 +20,7 @@ export async function promptForOrganization(deps: PromptDeps): Promise<string> {
   }
 
   if (organizations.length === 0) {
-    throw new UsageError('Your account belongs to no organization, so there is none to choose from.');
+    throw new UsageError('This account does not belong to any organization.');
   }
 
   const chosen = answered(
@@ -36,7 +36,7 @@ export async function promptForOrganization(deps: PromptDeps): Promise<string> {
 
   if (match === undefined) {
     throw new UsageError(
-      `No organization named "${chosen}" is available to you. Choose one from the list, or pass --org.`,
+      `No organization named "${chosen}" was found. Choose one from the list, or pass --org.`,
     );
   }
 

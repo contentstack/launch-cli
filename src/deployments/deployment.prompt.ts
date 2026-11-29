@@ -88,7 +88,11 @@ export async function promptForDeployment(
   }
 
   if (!inFlightOnly) {
-    noteTruncation(deps.ux, page.pagination.count, page.deployments.length, 'deployments', '--deployment');
+    noteTruncation(deps.ux, page.pagination.count, page.deployments.length, {
+      plural: 'deployments',
+      singular: 'deployment',
+      flag: '--deployment <uid>',
+    });
   }
 
   const question = QUESTIONS[inFlightOnly ? IN_FLIGHT_DEPLOYMENTS : ALL_DEPLOYMENTS];

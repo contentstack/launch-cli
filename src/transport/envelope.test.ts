@@ -13,13 +13,13 @@ function failureFrom(act: () => unknown): LaunchApiError {
 
 describe('response envelope', () => {
   it('reports a malformed body as an http 200 LaunchApiError carrying the wire code', () => {
-    const error = malformed('The Launch API returned nonsense.');
+    const error = malformed('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(200);
     expect(error.code).toBe(MALFORMED_CODE);
     expect(MALFORMED_CODE).toBe('launch.RESPONSE.MALFORMED');
-    expect(error.message).toBe('The Launch API returned nonsense.');
+    expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it('returns the member the envelope carries', () => {
@@ -38,30 +38,30 @@ describe('response envelope', () => {
     const error = failureFrom(() => unwrap(response, 'project', 'project response'));
 
     expect(error.code).toBe(MALFORMED_CODE);
-    expect(error.message).toBe('The Launch API returned a project response without a project.');
+    expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it('chooses the article from the member so the wording reads correctly', () => {
     expect(failureFrom(() => unwrap({}, 'environment', 'environment response')).message).toBe(
-      'The Launch API returned an environment response without an environment.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
     expect(failureFrom(() => assertArray({}, 'environments', 'environment list')).message).toBe(
-      'The Launch API returned an environment list without an environments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
     expect(failureFrom(() => assertArray({}, 'deployments', 'deployment list')).message).toBe(
-      'The Launch API returned a deployment list without a deployments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
   it('chooses each article on its own, so a vowel-initial array name reads correctly', () => {
     expect(failureFrom(() => assertArray({}, 'environments', 'environments response')).message).toBe(
-      'The Launch API returned an environments response without an environments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
     expect(failureFrom(() => assertArray({}, 'environments', 'deployment list')).message).toBe(
-      'The Launch API returned a deployment list without an environments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
     expect(failureFrom(() => assertPage({ uploads: [] }, 'uploads', 'upload list')).message).toBe(
-      'The Launch API returned an upload list without a pagination block.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -75,7 +75,7 @@ describe('response envelope', () => {
       const error = failureFrom(() => assertPage(response, 'projects', 'project list'));
 
       expect(error.code).toBe(MALFORMED_CODE);
-      expect(error.message).toBe('The Launch API returned a project list without a projects array.');
+      expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -84,7 +84,7 @@ describe('response envelope', () => {
     (response) => {
       const error = failureFrom(() => assertPage(response, 'projects', 'project list'));
 
-      expect(error.message).toBe('The Launch API returned a project list without a pagination block.');
+      expect(error.message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 

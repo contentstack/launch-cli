@@ -542,8 +542,8 @@ describe('ProjectCreator on the GitHub path', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      `No GitHub repository was found in ${notAClone} or any folder above it. Run this command inside a ` +
-      'working copy of a GitHub repository, or pass --data-dir with one.',
+      `No GitHub repository was found in ${notAClone}.\n` +
+      'Run the command inside a GitHub repository, or pass --data-dir with one.',
     );
     expect(asked).toEqual([]);
   });
@@ -557,9 +557,8 @@ describe('ProjectCreator on the GitHub path', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      `The GitHub repository "my-org/my-repo" checked out in ${dataDir} is not available to this ` +
-      'organization\'s connected GitHub account: Something went wrong. ' +
-      'Connect it in the Launch app, or pass --data-dir with a folder whose repository is connected.',
+      'The GitHub repository "my-org/my-repo" is not connected to this organization: Something went wrong.\n' +
+      'Connect it in the Launch app, or pass --data-dir with a connected repository.',
     );
   });
 
@@ -865,9 +864,9 @@ describe('ProjectCreator on the GitHub path', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      `The GitHub repository "my-org/missing-repo" checked out in ${dataDir} is not available to this ` +
-      'organization\'s connected GitHub account: no repository with that name was found. ' +
-      'Connect it in the Launch app, or pass --data-dir with a folder whose repository is connected.',
+      'The GitHub repository "my-org/missing-repo" is not connected to this organization: ' +
+      'no repository with that name was found.\n' +
+      'Connect it in the Launch app, or pass --data-dir with a connected repository.',
     );
   });
 
@@ -1412,7 +1411,7 @@ describe('ProjectCreator on the FileUpload path', () => {
 
   it('propagates an upload that fails midway rather than creating a project from it', async () => {
     (uploadArchive as jest.Mock).mockImplementation(async () => {
-      throw new UploadFailedError('The upload of your project files failed: socket hang up');
+      throw new UploadFailedError('Your project files could not be uploaded. Check your network connection and try again.');
     });
     const { creator, created } = harness();
 
@@ -1504,9 +1503,8 @@ describe('ProjectCreator waiting on the first deployment', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as DeploymentUnsuccessfulError).exitCode).toBe(1);
     expect((failure as Error).message).toBe(
-      'Deployment "d1" ended with status FAILED. ' +
-      'The project "My Site" (p1) and its environment "Default" were created. ' +
-      'Run csdx launch:logs:get --org org1 --project p1 --env e1 --deployment d1 to see the cause.',
+      'Deployment "d1" failed. Project "My Site" and environment "Default" were created.\n' +
+      'To see the cause, run:\n  csdx launch:logs:get --org org1 --project p1 --env e1 --deployment d1',
     );
   });
 
@@ -1516,7 +1514,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
-    expect((failure as Error).message).toContain('was still DEPLOYING when the CLI stopped waiting.');
+    expect((failure as Error).message).toContain('is still DEPLOYING after 20 minutes.');
     expect((failure as Error).message).not.toContain('deployments:create');
   });
 
@@ -1555,7 +1553,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as DeploymentUnsuccessfulError).exitCode).toBe(1);
-    expect((failure as Error).message).toContain('Launch API request failed with status 502.');
+    expect((failure as Error).message).toContain('The request failed. Try again; if it keeps happening, contact support.');
     expect((failure as Error).message).toContain('The project "My Site" (p1)');
     expect((failure as Error).message).toContain('were created.');
     expect((failure as Error).message).not.toContain('--environment');
@@ -1722,7 +1720,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
-    expect((failure as Error).message).toContain(`The project "${PROJECT_UID}" (${PROJECT_UID})`);
+    expect((failure as Error).message).toContain(`Project "${PROJECT_UID}" and environment`);
     expect((failure as Error).message).not.toContain('undefined');
   });
 
@@ -1731,7 +1729,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
-    expect((failure as Error).message).toContain('its environment "Default"');
+    expect((failure as Error).message).toContain('and environment "Default"');
     expect((failure as Error).message).not.toContain('undefined');
   });
 
@@ -1864,9 +1862,11 @@ describe('ProjectCreator writing the project config', () => {
     expect(readFileSync(configPathIn(dataDir), 'utf8')).toBe('{ not json ');
     expect(created).toHaveLength(1);
     expect(printed).toContain(
-      `Could not record this project in ${configPathIn(dataDir)}: ` +
-      `The config file at '${configPathIn(dataDir)}' is not valid JSON. It was left unchanged. ` +
-      `Pass --org ${ORG} --project ${PROJECT_UID} explicitly when you run Launch commands in this folder.`,
+      'Project created, but .cs-launch.json could not be saved: ' +
+      `The config file at '${configPathIn(dataDir)}' is not valid JSON. It was left unchanged.\n` +
+      'Replace the content of .cs-launch.json in the project folder with this, ' +
+      'or pass --org and --project in every command:\n\n' +
+      `{\n  "project": {\n    "uid": "${PROJECT_UID}",\n    "organizationUid": "${ORG}"\n  }\n}`,
     );
     expect(printed.some((line) => line.includes(PROJECT_UID))).toBe(true);
   });
@@ -1877,8 +1877,20 @@ describe('ProjectCreator writing the project config', () => {
 
     await expect(creator.create(gitRequest({ configPath: unwritable }))).resolves.toBeUndefined();
 
-    expect(printed.some((line) => line.startsWith(`Could not record this project in ${unwritable}:`))).toBe(true);
+    expect(printed.some((line) => line.startsWith('Project created, but .cs-launch.json could not be saved:'))).toBe(true);
     expect(printed.some((line) => line.includes(PROJECT_UID))).toBe(true);
+  });
+
+  it('names the --config file by its path, not the default file name, when it cannot be written', async () => {
+    const custom = join(dataDir, 'no-such-folder', 'site-a.json');
+    jest.spyOn(process, 'cwd').mockReturnValue(dataDir);
+    const { creator, printed } = harness();
+
+    await expect(creator.create(gitRequest({ configPath: custom }))).resolves.toBeUndefined();
+
+    const notice = printed.find((line) => line.startsWith('Project created, but site-a.json could not be saved:'));
+
+    expect(notice).toContain(`Create ${join('no-such-folder', 'site-a.json')} with this content, or pass --org and --project`);
   });
 
   it('omits the project name when the api returns a project without one', async () => {
@@ -1914,7 +1926,7 @@ describe('ProjectCreator name prompts', () => {
     const validate = askedPayloads[asked.indexOf(message)].validate as (value: string) => true | string;
     expect(validate('x'.repeat(max))).toBe(true);
     expect(validate('x'.repeat(max + 1))).toBe(
-      `${message} must be ${max} characters or fewer; that value is ${max + 1} characters.`,
+      `${message} is too long. Enter ${max} characters or fewer.`,
     );
   });
 });
@@ -2052,7 +2064,7 @@ describe('ProjectCreator when the project name is already taken', () => {
 
     const validate = askedPayloads[1].validate as (value: string) => true | string;
     expect(validate('x'.repeat(200))).toBe(true);
-    expect(validate('x'.repeat(201))).toBe('Project name must be 200 characters or fewer; that value is 201 characters.');
+    expect(validate('x'.repeat(201))).toBe('Project name is too long. Enter 200 characters or fewer.');
   });
 
   it('colours the error lines red and the rename hint green only when stdout is a terminal', async () => {
@@ -2069,9 +2081,9 @@ describe('ProjectCreator when the project name is already taken', () => {
 
   it.each([
     ['launch.PROJECT.LIMIT_REACHED', 'error: Launch project limit reached!'],
-    ['launch.DEPLOYMENT.INVALID_FILE_SIZE', 'error: Please use a file over the size of 1KB and under the size of 100MB.'],
-    ['launch.DEPLOYMENT.FILE_UPLOAD_FAILED', 'error: Please use a file over the size of 1KB and under the size of 100MB.'],
-    ['launch.PROJECT.CREATE_FAILED', 'error: The Launch API could not create that project.'],
+    ['launch.DEPLOYMENT.INVALID_FILE_SIZE', 'error: The file must be between 1 KB and 100 MB.'],
+    ['launch.DEPLOYMENT.FILE_UPLOAD_FAILED', 'error: The file must be between 1 KB and 100 MB.'],
+    ['launch.PROJECT.CREATE_FAILED', 'error: The project could not be created. Try again.'],
   ])('reports %s under V1\'s header in V1\'s words, exiting 1 without prompting', async (code, cause) => {
     const boom = new LaunchApiError(422, [{ code }], PROJECT_ERROR_MESSAGES);
     const { creator, asked, printed } = harness({ isTTY: true, createFailures: [boom] });
