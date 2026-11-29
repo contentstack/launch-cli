@@ -78,7 +78,7 @@ describe('EnvironmentsApi', () => {
 
     await expect(new EnvironmentsApi(client).list(SCOPE)).rejects.toThrow(LaunchApiError);
     await expect(new EnvironmentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned an environment list without an environments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -86,7 +86,7 @@ describe('EnvironmentsApi', () => {
     const { client } = fakeRestClient({ environments: [] });
 
     await expect(new EnvironmentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned an environment list without a pagination block.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -94,7 +94,7 @@ describe('EnvironmentsApi', () => {
     const { client } = fakeRestClient('');
 
     await expect(new EnvironmentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned an environment list without an environments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -119,7 +119,7 @@ describe('EnvironmentsApi', () => {
       const failure = await new EnvironmentsApi(client).first(SCOPE).catch((error: Error) => error);
 
       expect(failure).toBeInstanceOf(LaunchApiError);
-      expect((failure as Error).message).toBe('The Launch API returned an environment without an environment uid.');
+      expect((failure as Error).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -153,7 +153,7 @@ describe('EnvironmentsApi', () => {
 
       expect(failure).toBeInstanceOf(LaunchApiError);
       expect((failure as Error).message).toBe(
-        'The Launch API returned an environment response without an environment.',
+        'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
       );
     },
   );
@@ -245,8 +245,7 @@ describe('EnvironmentsApi', () => {
 
     expect(rejection).toBeInstanceOf(EnvironmentScanLimitError);
     expect((rejection as Error).message).toBe(
-      `Stopped after scanning ${MAX_PAGES} pages of environments without reaching the end of the project. ` +
-        'Pass --env with the environment uid instead of its name.',
+      'This project has too many environments to search by name. Pass --env with the environment UID instead.',
     );
     expect((rejection as EnvironmentScanLimitError).exitCode).toBe(EXIT_USAGE);
     expect((rejection as Error).name).toBe('EnvironmentScanLimitError');
@@ -319,7 +318,7 @@ describe('EnvironmentsApi', () => {
 
     await expect(
       new EnvironmentsApi(client).update({ ...SCOPE, environment: ENVIRONMENT, update: { name: 'x' } }),
-    ).rejects.toThrow('The Launch API returned an environment response without an environment.');
+    ).rejects.toThrow('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it.each([
@@ -461,7 +460,7 @@ describe('EnvironmentsApi', () => {
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(LaunchApiError);
-    expect((failure as Error).message).toContain('commit list');
+    expect((failure as Error).message).toContain('Launch returned an unexpected response.');
   });
 
   it('propagates a failed commits read unchanged', async () => {

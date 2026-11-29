@@ -206,7 +206,9 @@ export default class LogsGet extends LaunchCommand<typeof getInputs> {
     afterStopped: () => string[] = () => [],
   ): Promise<void> {
     const stop = new AbortController();
-    const release = onInterrupt(() => stop.abort(new DeploymentWaitInterruptedError('Stopped following the logs.')));
+    const release = onInterrupt(() =>
+      stop.abort(new DeploymentWaitInterruptedError('Ctrl-C pressed. Log session ended.')),
+    );
 
     try {
       await follow(stop.signal);

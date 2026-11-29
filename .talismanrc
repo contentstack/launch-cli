@@ -131,11 +131,11 @@ fileignoreconfig:
     - filename
   checksum: 8b7e3207630f19170dd08ca639ebca8af6bc0d70db633b98e66eedde6d2ea641
 - filename: src/environments/environment.update.ts
-  checksum: 3c667fee5d8c93de351ab117527acd9170dcb0444228022275fe12849fd70ede
+  checksum: eb5536ef1f2c4a21005ddefe2678ac4ad97ca09530d971e377a301c506a1dbe2
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.test.ts
-  checksum: 7e5aa33a6958e9141a2f7215df87dfc8111b9bba03edc5a84407f42601b7213d
+  checksum: 4e4d0980d6d23ca273d4205d00fade0f24758c95af6a95dcd8dcc416a507e2f3
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.ts
@@ -255,7 +255,7 @@ fileignoreconfig:
 - filename: src/core/project-config.test.ts
   checksum: 55746e82d59077579975cf306633a03e6c2471b89fe29ab549c2050113a82c60
 - filename: src/core/resolve.ts
-  checksum: a5608d22286efdd4915639faff6e05a588e60e205c74e0398e389822eb8c7292
+  checksum: 9034fd367a409bde09545b372e3dd1e7d0e69b83c7386870dabd7c9c2945344e
 - filename: src/core/resolve.test.ts
   checksum: 7491778e802793695ae6a63e0d0652dd36f1058d8a608f28c9991807adf1cfd2
 - filename: src/git/local-repository.ts
@@ -321,17 +321,17 @@ fileignoreconfig:
 - filename: src/commands/launch/env/get.test.ts
   checksum: 6b79822734553c7417c0a8774fae221609d008be22834113661c9925f17017b9
 - filename: test/integration/environments-delete.test.ts
-  checksum: a6f002256162971e5f4ace879153454c95199101d2acc853f2a54b39d1d48914
+  checksum: ac327ba497c0cafdff9735285f795cb73386d0a4c34eb67a0828261754654e71
 - filename: src/commands/launch/env/delete.test.ts
   checksum: 14116789eb5f9000f2a7d6f569cd15aabf2a1ec3b127ed4427afe13fd515f0c2
 - filename: src/environments/environment.errors.ts
-  checksum: 3e17db3577ba944633f97063d208bdec57c833d4b6c38e203796a9fea43baacc
+  checksum: 2cf9b4a951cb5f46d1f1603134c34ed722a77e442f07b0d5ec189850b41d053f
 - filename: src/core/prompt.ts
   checksum: e9154ec91c36f7a8e8c2f91ec13fa554cfbf5fe3b8506db44fb7c68bdef8efa8
 - filename: src/core/prompt.test.ts
   checksum: 7be5497acf4cee870667751d44aa230e309784df76dc9e95d5ec2c4e6e6a57e0
 - filename: test/integration/environments-update.test.ts
-  checksum: 312cbf02b41fd9fbfe2c20d78a92129f370753cc7172f0ecc244be3e3dd8eae7
+  checksum: 5963c085d1382716983027f918ad210febaa9bfd1e45f5ea9ad55ac8c5813bf2
 - filename: src/commands/launch/env/update.ts
   checksum: 981c3267005bca0453131b532c9b62ca501bc67cfd25511c261e99082677882a
 - filename: src/commands/launch/env/update.test.ts
@@ -343,7 +343,7 @@ fileignoreconfig:
     - "-p, --password"
     - "-u, --username"
 - filename: test/integration/environments-create.test.ts
-  checksum: 23d388585ff2f40f8a13bf068c50694fefe423ccf312922cf8887d9f2607af22
+  checksum: b2bae2f96095ceb5b345339550f0af5dcf9e30b3fce2f98aca51a6e791d710cb
 - filename: src/commands/launch/variables/list.test.ts
   checksum: 87ccb762f4931326fc50bca1c01aeb4a16d552e4dfa141d00370fdfafa4363be
 - filename: src/commands/launch/variables/set.test.ts
@@ -351,13 +351,13 @@ fileignoreconfig:
 - filename: src/commands/launch/variables/unset.test.ts
   checksum: e732a3f563dea1f788293d108f678fc80c9dad7af1d482f0fd50b35e9a6f51e8
 - filename: src/commands/launch/variables/unset.ts
-  checksum: b25c2b1547a1ed5b216c57b26bc18744ad04746e01efcc40e9469d1a5e472537
+  checksum: 233c50867eb28f61275ea58535f2839fda3d023b678cd38a9f9e853925de9719
 - filename: src/environments/environment.errors.test.ts
   checksum: 33ae71db0a46173c903659438a77d1d441797a8296e0591dbaa48512f32a4cab
 - filename: src/stacks/stacks.api.test.ts
-  checksum: c35b1dcb6560b9f525f3429b91b8ebd2c9c1b8bb654b125d57939351b981d470
+  checksum: 8366a24de9871db79249ff8163ce8d07437053f2eb7d3a2744e6fac09429999a
 - filename: src/stacks/stacks.api.ts
-  checksum: d59622ca6411b93d5469a1895b08ccde4b9cd83fbb909c82076ea70d74b5e1e4
+  checksum: be63328cb6df42a88a21e94fb0495b95db22950d17a1eea53241250afa149c73
 - filename: src/variables/variable.chooser.ts
   checksum: 7b286b31c49e7501fed220cc6d8c082a451bf8c81b0202242545cff7031e22bb
 - filename: src/variables/variable.create.test.ts
@@ -381,9 +381,9 @@ fileignoreconfig:
 - filename: src/variables/variable.page.test.ts
   checksum: 9a4e63c0dbfd35b499149a98ce5642787097e9491746b4b874b2eda88f1d2b50
 - filename: src/variables/variable.parse.test.ts
-  checksum: af1ca4483e3771a346d9e068ffd39cad3e297149c3327f26b5e5e9e8a6a921e0
+  checksum: 8cfcd7f3b0784f525238ab09d8cbe8b8d8fb3a90eb164cb5bd4cdf15a8740e86
 - filename: src/variables/variable.parse.ts
-  checksum: 87be9f454ce0ffb48ff5729ccd3c1b105ce9f1030b32278c3359555b983c2142
+  checksum: 912ef100eaec7e08ffef90100f8559a224aed709bd4527dcf15653f8b4131287
 - filename: src/variables/variable.presenter.test.ts
   checksum: 62e8b0eff16ed4408d929092ce6808aeabea001a6cc15780d46c4ac4226eec3d
 - filename: src/variables/variable.presenter.ts
@@ -423,7 +423,7 @@ fileignoreconfig:
 - filename: test/integration/variables-list.test.ts
   checksum: 5ea6a0fcd331496ca19773e90dab81e09eb5290b8f22a1880bffc7916f3778b2
 - filename: test/integration/variables-set-unset.test.ts
-  checksum: e2213a515b6137ef4b2759f3d906a8ab6a204c34523c7963c1453fbd1f3727ed
+  checksum: 1a9d7f10eda8eb44cf760f4c6279ca4fd51f048d0ca8e2a6712d8abcf346ec14
 - filename: test/fixtures/deployments-list.json
   checksum: 2f10f24dc0ceb8e85f5201b7c1530c0c540c044ef50b732cc29e07289112316e
 - filename: test/integration/deployments-get.test.ts
@@ -513,13 +513,13 @@ fileignoreconfig:
 - filename: src/secrets/secret.set.test.ts
   checksum: 80b6b9c56280b6f5cb4be03fffd05b0421ea558997d9295ddde50b773f22b05f
 - filename: test/integration/secrets-unset.test.ts
-  checksum: 431d7601ecb9d09d291bd271164da8da1bdd93329b217186db1de75ae185a2bb
+  checksum: fe9d08bfed918aef884862e380318b9a83ff265b9c609f5742c5b240787d943f
 - filename: src/secrets/secret.unset.ts
   checksum: 597d7797c24716f443092fd40d077232ec1d9b2118707ee3aca453bacf38fa86
 - filename: src/commands/launch/secrets/unset.ts
-  checksum: 03817a6970a81632927e0caa4896bc643b73377b6fd027b778fa71e840c3ca1d
+  checksum: 22fbc7fa2bab24f3ccce7762700bdb45aabb4777db90181e5a8891689db97d9a
 - filename: src/secrets/secret.unset.test.ts
-  checksum: 44ff11b9b4f3d7583d5faa4a2df45518c959eb4c29896cafe05ead19f215e4c7
+  checksum: 8f85e181d73f1d959c7a1d228dcec064334c5ff10e2d7aab014dc84abc4c36cd
 - filename: src/commands/launch/secrets/unset.test.ts
   checksum: b13e1559c9ca0a576b321da1c2c01b4196b0c831540f9f857c55afa284f2c42b
 - filename: src/core/password-argv.ts
@@ -530,4 +530,14 @@ fileignoreconfig:
   checksum: f712885cded1bef4d64a8e1d7532f95b6696e7d7522dfeba55edf211d07fb837
 - filename: test/integration/usage-errors.test.ts
   checksum: 6cbb2c552e3c9a08a91474ffe907c67926343c2f2cb9297125163b765ec53e60
+- filename: src/projects/project.create.ts
+  checksum: 2c905851ca1a5a4d5a5f74e5d0c9ceab043ae789e3fb4715f6040252b06283e8
+- filename: src/core/errors.ts
+  checksum: dee8ba2e978b65d5b16f915846b1adc5560a4bf2932b1a4482b451119bca7f41
+- filename: src/organizations/organization.errors.ts
+  checksum: d604dd4ebe28b8d6ba0b81d2b28c75dcf612457ac05820a6d5cd036c1b484bc8
+- filename: src/organizations/organizations.api.test.ts
+  checksum: 2553c0d5566d1d4dd62fe276769cced0e016d4e5d0f2976dde535fa857d1301b
+- filename: src/stacks/stack.errors.ts
+  checksum: b71ca5a072dc5a1ecc18ba9f2460fe33285404a7e10c19d454c0697d0fc91d3d
 version: "1.0"

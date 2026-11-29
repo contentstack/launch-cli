@@ -132,15 +132,15 @@ describe('SecretsApi.list', () => {
 
       expect(failure).toBeInstanceOf(LaunchApiError);
       expect((failure as LaunchApiError).message).toBe(
-        'The Launch API returned a secret list without a secrets array.',
+        'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
       );
     },
   );
 
   it.each([
-    [403, 'You do not have permission to view the secrets of this environment.'],
+    [403, 'Permission is needed to view the secrets of this environment.'],
     [404, 'The project or environment was not found.'],
-    [400, 'The Launch API rejected the request to list the secrets of this environment.'],
+    [400, 'The secrets of this environment could not be listed. Try again.'],
   ])('rewords a %i from the read in read-context wording', async (status, message) => {
     const { client } = fakeRestClient(async () => {
       throw parseErrorEnvelope(status, { errors: [{ code: 'launch.X', message: 'raw text' }] }, SECRETS_ERROR_MESSAGES);
@@ -212,7 +212,7 @@ describe('SecretsApi.add', () => {
     const first = await new SecretsApi(forbidden.client).add({ ...SCOPE, key: 'A', value }).catch((error: unknown) => error);
     const second = await new SecretsApi(rejected.client).add({ ...SCOPE, key: 'A', value }).catch((error: unknown) => error);
 
-    expect((first as LaunchApiError).message).toBe('You do not have permission to change the secrets of this environment.');
+    expect((first as LaunchApiError).message).toBe('Permission is needed to change the secrets of this environment.');
     expect((second as LaunchApiError).message).toBe('bad ••••••');
   });
 });
@@ -291,7 +291,7 @@ describe('SecretsApi.remove', () => {
   it.each([
     [404, 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.NOT_FOUND', 'No secret with that key exists in this environment.'],
     [404, 'launch.SOMETHING.ELSE', 'The project, the environment or the secret was not found.'],
-    [403, 'launch.RBAC.FORBIDDEN', 'You do not have permission to change the secrets of this environment.'],
+    [403, 'launch.RBAC.FORBIDDEN', 'Permission is needed to change the secrets of this environment.'],
     [
       409,
       'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE',

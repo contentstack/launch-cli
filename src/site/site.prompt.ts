@@ -3,7 +3,7 @@ import { askOption } from '../core/prompt';
 import { bareHost, webUrlOf } from '../core/url';
 import type { SiteDomain } from './site.url';
 
-export const DOMAIN_QUESTION = 'Which domain do you want to open?';
+export const DOMAIN_QUESTION = 'Choose a domain to open';
 
 export function domainChoices(defaultUrl: string, domains: readonly SiteDomain[] = []): Choice[] {
   const defaultHost = bareHost(defaultUrl);

@@ -12,7 +12,11 @@ export async function promptForEnvironment(deps: PromptDeps, scope: { org: strin
     throw new UsageError('No environments found in this project.');
   }
 
-  noteTruncation(deps.ux, page.pagination.count, page.environments.length, 'environments', '--env');
+  noteTruncation(deps.ux, page.pagination.count, page.environments.length, {
+    plural: 'environments',
+    singular: 'environment',
+    flag: '--env <name>',
+  });
 
   return askOption(
     deps.ux,

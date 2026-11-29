@@ -171,7 +171,7 @@ describe('EnvironmentBuilder', () => {
     );
 
     await expect(building).rejects.toThrow(UsageError);
-    await expect(building).rejects.toThrow('--server-cmd is only supported when --framework is one of');
+    await expect(building).rejects.toThrow('--server-cmd cannot be used with --framework');
   });
 
   it('asks for every unset value in a terminal, offering what was detected', async () => {

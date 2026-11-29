@@ -38,7 +38,7 @@ export default class SecretsUnset extends LaunchCommand<typeof unsetInputs> {
     const keys = (this.resolved.key ?? []).filter((key) => !isAbsent(key));
 
     if (keys.length === 0) {
-      throw new MissingInputError('key', { config: false, prompt: false });
+      throw new MissingInputError('key', { config: false });
     }
 
     const removed = await new SecretRemover(this.services, (question) => this.confirm(question)).remove({

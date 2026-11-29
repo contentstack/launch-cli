@@ -94,7 +94,7 @@ describe('createCmaSession', () => {
     const session = createCmaSession({ cma, analyticsInfo: 'cli/2.0.0' });
 
     await expect(session.fetchOrganizations({})).rejects.toThrow(
-      'No Contentstack Management API host is configured for this region.',
+      'Contentstack is not configured for this region. Set the region with csdx config:set:region.',
     );
     expect(sdkClient).not.toHaveBeenCalled();
     expect(sdkInit).not.toHaveBeenCalled();

@@ -46,7 +46,7 @@ export class VariablesApi {
     );
 
     if (!Array.isArray(response)) {
-      throw malformed('The Launch API returned a stack variable list that is not an array.');
+      throw malformed('Unexpected response: a stack variable list that is not an array.');
     }
 
     return response.flatMap(entryOf);

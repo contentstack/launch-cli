@@ -29,7 +29,7 @@ describe('CloudFunctionsValidator', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error?.name).toBe('TopLevelDynamicRouteError');
-    expect(error?.message).toContain('/[id] -> /api/[id]');
+    expect(error?.message).toContain('top level: /[id]. Move it into a sub-folder, for example /api/[id].');
   });
 
   it('rejects a top level dynamic route that has a nested remainder', () => {
@@ -42,7 +42,7 @@ describe('CloudFunctionsValidator', () => {
     const error = new CloudFunctionsValidator(resourcesFor('/api/we!rd')).validate();
 
     expect(error?.name).toBe('InvalidFilepathNamingError');
-    expect(error?.message).toContain('Rename: /api/we!rd.');
+    expect(error?.message).toContain('The function path /api/we!rd has an invalid name.');
   });
 
   it('rejects a dynamic route name holding a disallowed character', () => {
@@ -85,7 +85,7 @@ describe('CloudFunctionsValidator', () => {
 
     expect(Date.now() - started).toBeLessThan(1000);
     expect(error?.name).toBe('InvalidFilepathNamingError');
-    expect(error?.message).toContain(`Rename: /${longName}!.`);
+    expect(error?.message).toContain(`The function path /${longName}! has an invalid name.`);
   });
 
   it('rejects a long dynamic route name with a disallowed character in bounded time', () => {

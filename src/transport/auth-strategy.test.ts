@@ -39,7 +39,7 @@ describe('selectAuthStrategy', () => {
 
       expect(() => selectAuthStrategy()).toThrow(UnauthenticatedError);
       expect(() => selectAuthStrategy()).toThrow(
-        'This session carries no Contentstack authorisation type. Run csdx auth:login to continue.',
+        'You are not logged in. Run csdx auth:login to continue.',
       );
       spy.mockRestore();
     },
@@ -65,7 +65,7 @@ describe('BasicAuth', () => {
 
     await expect(strategy.refresh?.()).rejects.toBeInstanceOf(SessionExpiredError);
     await expect(strategy.refresh?.()).rejects.toThrow(
-      'Your session has timed out. Run csdx auth:login to continue.',
+      'The session has timed out. Run csdx auth:login to continue.',
     );
   });
 });

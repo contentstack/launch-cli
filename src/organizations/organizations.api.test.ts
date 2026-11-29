@@ -1,4 +1,5 @@
 import { EXIT_RUNTIME, MAX_PAGES } from '../core/constants';
+import { UsageError } from '../core/errors';
 import type { CmaCollection, CmaSession } from '../transport/cma-client';
 import { OrganizationLookupError } from './organization.errors';
 import { ORGANIZATION_PAGE_SIZE, OrganizationsApi } from './organizations.api';
@@ -56,6 +57,9 @@ function failingSession(error: unknown, scoped?: string): OrganizationsApi {
 function query(skip: number): Record<string, unknown> {
   return { limit: ORGANIZATION_PAGE_SIZE, asc: 'name', include_count: true, skip };
 }
+
+const GENERIC =
+  'The organizations could not be listed. Pass --org with an organization UID, or run csdx auth:login and try again.';
 
 describe('OrganizationsApi.available', () => {
   it('lists every organization sorted by name, one page when the first page holds them all', async () => {
@@ -146,8 +150,7 @@ describe('OrganizationsApi.available', () => {
     expect(failure).toBeInstanceOf(OrganizationLookupError);
     expect((failure as OrganizationLookupError).exitCode).toBe(EXIT_RUNTIME);
     expect((failure as Error).message).toBe(
-      `Could not list your organizations: stopped after ${MAX_PAGES * ORGANIZATION_PAGE_SIZE} organizations ` +
-        'without reaching the end of the list. Pass --org with an organization UID.',
+      'This account has too many organizations to list. Pass --org with an organization UID.',
     );
     expect(queries).toHaveLength(MAX_PAGES);
     expect(queries[MAX_PAGES - 1]).toEqual(query((MAX_PAGES - 1) * ORGANIZATION_PAGE_SIZE));
@@ -200,22 +203,23 @@ describe('OrganizationsApi.available', () => {
   });
 
   it.each([
-    [{ errorMessage: 'You are not permitted', message: 'Request failed' }, 'You are not permitted.'],
-    [{ errorMessage: '', message: 'Request failed with status code 500.' }, 'Request failed with status code 500.'],
-    [new Error('socket hang up'), 'socket hang up.'],
-    [{ status: 500 }, 'the Contentstack Management API gave no reason.'],
-    [undefined, 'the Contentstack Management API gave no reason.'],
-    ['plain text failure', 'plain text failure.'],
-  ])('wraps a listing failure %p in its own wording with exit 1', async (error, reason) => {
+    [
+      { errorMessage: 'You are not permitted', message: 'Request failed' },
+      'The organizations could not be listed: You are not permitted. Pass --org with an organization UID.',
+    ],
+    [{ errorMessage: '', message: 'Request failed with status code 500.' }, GENERIC],
+    [new Error('socket hang up'), GENERIC],
+    [{ status: 500 }, GENERIC],
+    [undefined, GENERIC],
+    ['plain text failure', GENERIC],
+  ])('wraps a listing failure %p in its own wording with exit 1, never a status line', async (error, message) => {
     const failure = await failingSession(error)
       .available()
       .catch((caught: Error) => caught);
 
     expect(failure).toBeInstanceOf(OrganizationLookupError);
     expect((failure as OrganizationLookupError).exitCode).toBe(EXIT_RUNTIME);
-    expect((failure as Error).message).toBe(
-      `Could not list your organizations: ${reason} Pass --org with an organization UID.`,
-    );
+    expect((failure as Error).message).toBe(message);
   });
 
   it('wraps a failure to fetch the scoped organization the same way', async () => {
@@ -224,8 +228,12 @@ describe('OrganizationsApi.available', () => {
       .catch((caught: Error) => caught);
 
     expect(failure).toBeInstanceOf(OrganizationLookupError);
-    expect((failure as Error).message).toBe(
-      'Could not list your organizations: token expired. Pass --org with an organization UID.',
-    );
+    expect((failure as Error).message).toBe(GENERIC);
+  });
+
+  it('lets a failure the CLI already worded pass through as it is', async () => {
+    const worded = new UsageError('Contentstack is not configured for this region. Set the region with csdx config:set:region.');
+
+    await expect(failingSession(worded).available()).rejects.toBe(worded);
   });
 });

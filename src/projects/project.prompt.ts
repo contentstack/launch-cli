@@ -41,9 +41,8 @@ export async function promptForProject(deps: PromptDeps, org: string): Promise<s
 
   if (typeof total === 'number' && total > page.projects.length) {
     deps.ux.print(
-      `Showing the first ${page.projects.length} of ${total} projects; ` +
-        'refine your search if the one you want is missing. ' +
-        'Use --project <name> to reach any project in the organization.',
+      `Showing the first ${page.projects.length} of ${total} projects. ` +
+        'To reach any other project, use --project <name>.',
     );
   }
 

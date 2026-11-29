@@ -149,7 +149,7 @@ describe('LogsGet', () => {
     const running = command.run();
 
     await expect(running).rejects.toMatchObject({ oclif: { exit: EXIT_CANCELLED } });
-    expect(lines).toEqual(['\u001b[33mStopped following the logs.\u001b[39m']);
+    expect(lines).toEqual(['\u001b[33mCtrl-C pressed. Log session ended.\u001b[39m']);
     expect(release).toHaveBeenCalledTimes(1);
   });
 
@@ -267,7 +267,7 @@ describe('LogsGet', () => {
       'one',
       'two',
       'Stopped after 100 pages of server logs; more remain in this window.',
-      'Resume with: csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d9 --type server ' +
+      'To resume, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d9 --type server ' +
         `--since 2026-10-28T10:00:00.000Z --until 2026-10-28T12:00:00.000Z --search 'time out' --cursor '[2,"b"]'`,
     ]);
   });
@@ -494,8 +494,8 @@ describe('LogsGet', () => {
 
     await expect(running).rejects.toThrow(DeploymentUnsuccessfulError);
     await expect(running).rejects.toThrow(
-      'Stopped waiting after 20 minutes; the deployment was still DEPLOYING. ' +
-        'Run csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d1 again to keep following it.',
+      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+        'To keep following it, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d1',
     );
     expect(lines).toEqual([]);
   });
@@ -520,7 +520,7 @@ describe('LogsGet', () => {
 
     await expect(running).rejects.toBeInstanceOf(Errors.ExitError);
     await expect(running).rejects.toMatchObject({ oclif: { exit: EXIT_CANCELLED } });
-    expect(lines).toEqual(['\u001b[33mStopped following the logs.\u001b[39m']);
+    expect(lines).toEqual(['\u001b[33mCtrl-C pressed. Log session ended.\u001b[39m']);
     expect(release).toHaveBeenCalledTimes(1);
   });
 
@@ -583,8 +583,8 @@ describe('LogsGet', () => {
     expect(lines).toEqual([
       'one',
       'two',
-      'Stopped following the logs.',
-      'Resume with: csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d9 --type server ' +
+      'Ctrl-C pressed. Log session ended.',
+      'To resume, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d9 --type server ' +
         `--since 2026-10-28T11:00:00.000Z --until 2026-10-28T12:00:00.000Z --cursor '[2,"b"]'`,
     ]);
     expect(release).toHaveBeenCalledTimes(1);

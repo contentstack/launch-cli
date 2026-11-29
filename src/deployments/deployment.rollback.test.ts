@@ -149,8 +149,8 @@ describe('DeploymentRollback', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as LaunchError).exitCode).toBe(1);
     expect(failure.message).toBe(
-      `Deployment "${TARGET}" was still ARCHIVED when the CLI stopped waiting. ` +
-        `Run ${CHECK} to check whether the rollback completed.`,
+      `Deployment "${TARGET}" is still ARCHIVED after 20 minutes.\n` +
+        `To check whether the rollback completed, run:\n  ${CHECK}`,
     );
   });
 
@@ -166,7 +166,9 @@ describe('DeploymentRollback', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as LaunchError).exitCode).toBe(1);
     expect(failure.message).toMatch(
-      new RegExp(`^The rollback to deployment "${TARGET}" could not be confirmed: .+\\. Run ${CHECK} to check whether`),
+      new RegExp(
+        `^The rollback to deployment "${TARGET}" could not be confirmed: .+\\.\nTo check whether the rollback completed, run:\n  ${CHECK}$`,
+      ),
     );
     expect(failure.message).not.toContain('successfully');
   });
@@ -209,8 +211,8 @@ describe('DeploymentRollback interrupted with Ctrl-C while waiting', () => {
     expect(failure).toBeInstanceOf(DeploymentWaitInterruptedError);
     expect((failure as LaunchError).exitCode).toBe(3);
     expect(failure.message).toBe(
-      `Stopped waiting. The rollback to deployment "${TARGET}" was not cancelled and continues on Launch. ` +
-        `Check it with ${CHECK}.`,
+      `Stopped waiting. The rollback to deployment "${TARGET}" was not cancelled and continues on Launch.\n` +
+        `To check its status, run:\n  ${CHECK}`,
     );
     expect(rolledBack).toHaveLength(1);
     expect(signals.listeners).toEqual([]);

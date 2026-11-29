@@ -583,7 +583,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
-  it('T33: exits 1 on a FAILED deployment, naming FAILED and the logs command with the full scope', async () => {
+  it('T33: exits 1 on a FAILED deployment, saying it failed and naming the logs command with the full scope', async () => {
     gitProject();
     captureCreate();
     followUp(['DEPLOYING', 'FAILED']);
@@ -591,7 +591,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error, stdout } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toContain('FAILED');
+    expect(error?.message).toContain('failed.');
     expect(error?.message).toContain(LOGS_HINT);
     expect(stdout).not.toContain('Deployment URL');
     expect(onWire).toEqual([]);
@@ -632,7 +632,7 @@ describe('integration: launch:deployments:create on the wire', () => {
       const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
       expect(error?.oclif?.exit).toBe(1);
-      expect(error?.message).toBe('The deployment could not be started. Please try again or contact support.');
+      expect(error?.message).toBe('The deployment could not be started. Try again; if it keeps happening, contact support.');
       expect(create.scope.isDone()).toBe(true);
       expect(poll.every((scope) => !scope.isDone())).toBe(true);
       expect(onWire).toEqual([]);
@@ -649,7 +649,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('The Launch API rejected the request: environment: property environment should not exist');
+    expect(error?.message).toBe('The request was not accepted: environment: property environment should not exist');
     expect(error?.message).not.toBe('Bad request');
     expect(create.scope.isDone()).toBe(true);
     expect(onWire).toEqual([]);
@@ -689,7 +689,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('The Launch API could not prepare an upload for your deployment files.');
+    expect(error?.message).toBe('Your deployment files could not be uploaded. Try again.');
     expect(signed.isDone()).toBe(true);
     expect(create.scope.isDone()).toBe(false);
     expect(onWire).toEqual([]);

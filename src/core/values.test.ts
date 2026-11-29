@@ -43,7 +43,7 @@ describe('input value helpers', () => {
   it('refuses a value over the limit with a usage error naming the flag and both lengths', async () => {
     await expect(withinLength('name', 'abcd', 3)).rejects.toThrow(UsageError);
     await expect(withinLength('name', 'abcd', 3)).rejects.toThrow(
-      '--name must be 3 characters or fewer; that value is 4 characters.',
+      '--name is too long. Provide 3 characters or fewer.',
     );
   });
 

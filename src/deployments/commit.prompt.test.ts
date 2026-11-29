@@ -84,7 +84,7 @@ describe('promptForCommit', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      'Choosing a commit needs an interactive terminal. Pass --commit <sha> instead.',
+      'Missing required value for --commit. Pass --commit <sha>.',
     );
     expect(scopes).toEqual([]);
     expect(payloads).toEqual([]);

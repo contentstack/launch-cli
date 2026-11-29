@@ -13,7 +13,7 @@ interface ListedCommit {
   message?: string;
 }
 
-const NO_TERMINAL = 'Choosing a commit needs an interactive terminal. Pass --commit <sha> instead.';
+const NO_TERMINAL = 'Missing required value for --commit. Pass --commit <sha>.';
 
 const NO_COMMITS = 'No commits are available to choose from. Pass --commit <sha> instead.';
 

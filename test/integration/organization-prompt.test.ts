@@ -257,7 +257,7 @@ describe('integration: the organization prompt', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      'Could not list your organizations: You are not permitted to list organizations. ' +
+      'The organizations could not be listed: You are not permitted to list organizations. ' +
         'Pass --org with an organization UID.',
     );
     expect(inquired).toEqual([]);
@@ -272,7 +272,7 @@ describe('integration: the organization prompt', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      'Missing required value for --org. Pass --org, set it in .cs-launch.json, or run in an interactive terminal.',
+      'Missing required value for --org. Pass --org or set it in .cs-launch.json.',
     );
     expect(inquired).toEqual([]);
     expect(onWire).toEqual([]);

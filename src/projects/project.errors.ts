@@ -41,9 +41,9 @@ export const PROJECT_ERROR_MESSAGES: ErrorMessages = {
   'launch.PROJECT.DUPLICATE_NAME': 'A project with that name already exists in this organization.',
   'launch.PROJECT.LIMIT_REACHED': 'This organization has reached its project limit.',
   'launch.PROJECT.NOT_FOUND': 'No project found with that name or UID.',
-  'launch.PROJECT.DELETE_FAILED': 'The Launch API could not delete that project.',
-  'launch.PROJECT.UPDATE_FAILED': 'The Launch API could not update that project.',
-  'launch.PROJECT.CREATE_FAILED': 'The Launch API could not create that project.',
+  'launch.PROJECT.DELETE_FAILED': 'The project could not be deleted. Try again.',
+  'launch.PROJECT.UPDATE_FAILED': 'The project could not be updated. Try again.',
+  'launch.PROJECT.CREATE_FAILED': 'The project could not be created. Try again.',
   'launch.PROJECT.NAME.TOO_LONG': 'Project name must be 200 characters or fewer.',
   'launch.PROJECT.UPLOADED_FILE_NOT_FOUND_ERROR':
     'Your uploaded project files could not be found; the upload may have expired. Run the command again.',

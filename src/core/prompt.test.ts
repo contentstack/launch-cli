@@ -54,7 +54,7 @@ describe('prompt helpers', () => {
 
     expect(unlimited('My Site')).toBe(true);
     expect(limited('abc')).toBe(true);
-    expect(limited('abcd')).toBe('Project name must be 3 characters or fewer; that value is 4 characters.');
+    expect(limited('abcd')).toBe('Project name is too long. Enter 3 characters or fewer.');
   });
 
   it('cancels rather than accepting nothing at a text prompt', async () => {
@@ -156,7 +156,7 @@ describe('needInput', () => {
     const failure = await needInput(OFF_TERMINAL, 'name', undefined, ask).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(MissingInputError);
-    expect(failure).toEqual(new MissingInputError('name', { config: false, prompt: true }));
+    expect(failure).toEqual(new MissingInputError('name', { config: false }));
     expect(ask).not.toHaveBeenCalled();
   });
 });

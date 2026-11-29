@@ -5,6 +5,7 @@ import { UID_WIDTH } from '../core/render';
 import { styled } from '../core/style';
 import { webUrlOf } from '../core/url';
 import { isAbsent, withoutControlCharacters } from '../core/values';
+import { DEPLOYMENT_WAIT_TIMEOUT_MS } from './deployment.status';
 import type { DeploymentScope } from './deployments.api';
 import type { Deployment, DeploymentLog } from './types';
 
@@ -12,6 +13,7 @@ const GUTTER = '  ';
 const CLOCK_WIDTH = 8;
 const CONTINUATION = ' '.repeat(CLOCK_WIDTH + GUTTER.length);
 const NARROWEST_WRAP = 24;
+const MS_PER_MINUTE = 60_000;
 
 /* eslint-disable no-control-regex */
 const OSC_SEQUENCE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\|$)/g;
@@ -135,6 +137,7 @@ export function deploymentLogLine(log: DeploymentLog, outputIsTTY: boolean, colu
 
 export interface FirstDeploymentFailure {
   created?: string;
+  createdBrief?: string;
   plural?: boolean;
   org: string;
   project: string;
@@ -145,12 +148,12 @@ export interface FirstDeploymentFailure {
   timedOut?: boolean;
 }
 
-function createdSentence(failure: FirstDeploymentFailure): string {
-  if (failure.created === undefined) {
+function createdSentence(failure: FirstDeploymentFailure, created = failure.created): string {
+  if (created === undefined) {
     return '';
   }
 
-  return ` ${failure.created} ${failure.plural === true ? 'were' : 'was'} created.`;
+  return ` ${created} ${failure.plural === true ? 'were' : 'was'} created.`;
 }
 
 export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): string {
@@ -162,28 +165,31 @@ export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): 
 
   if (failure.deploymentUid === undefined && failure.reason === undefined && failure.timedOut !== true) {
     return (
-      `No deployment was found to follow.${created} ` +
-      `Run csdx launch:deployments:list ${scope}${environment} to check.`
+      `No deployment was found to follow.${created}\n` +
+      `To check, run:\n  csdx launch:deployments:list ${scope}${environment}`
     );
   }
 
   if (failure.timedOut === true) {
     return (
-      `${subject} was still ${failure.status} when the CLI stopped waiting.${created} ` +
-      `Run csdx launch:deployments:get ${scope}${environment}${deployment} to check its status.`
+      `${subject} is still ${failure.status} after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes.` +
+      `${createdSentence(failure, failure.createdBrief ?? failure.created)}\n` +
+      `To check its status, run:\n  csdx launch:deployments:get ${scope}${environment}${deployment}`
     );
   }
 
   if (failure.reason !== undefined) {
     return (
-      `${subject} could not be followed to completion: ${failure.reason}${created} ` +
-      `Run csdx launch:deployments:get ${scope}${environment}${deployment} to check its status.`
+      `${subject} could not be followed to completion: ${failure.reason}${created}\n` +
+      `To check its status, run:\n  csdx launch:deployments:get ${scope}${environment}${deployment}`
     );
   }
 
+  const outcome = failure.status === 'FAILED' ? 'failed' : `ended with status ${failure.status}`;
+
   return (
-    `${subject} ended with status ${failure.status}.${created} ` +
-    `Run csdx launch:logs:get ${scope}${environment}${deployment} to see the cause.`
+    `${subject} ${outcome}.${createdSentence(failure, failure.createdBrief ?? failure.created)}\n` +
+    `To see the cause, run:\n  csdx launch:logs:get ${scope}${environment}${deployment}`
   );
 }
 
@@ -207,8 +213,9 @@ function checkRollbackCommand(followUp: RollbackFollowUp): string {
 
 export function rollbackInterruptedMessage(followUp: RollbackFollowUp): string {
   return (
-    `Stopped waiting. The rollback to deployment "${followUp.deployment}" was not cancelled and continues on Launch. ` +
-    `Check it with ${checkRollbackCommand(followUp)}.`
+    `Stopped waiting. The rollback to deployment "${followUp.deployment}" was not cancelled ` +
+    'and continues on Launch.\n' +
+    `To check its status, run:\n  ${checkRollbackCommand(followUp)}`
   );
 }
 
@@ -216,13 +223,15 @@ export function rollbackUnconfirmedMessage(
   followUp: RollbackFollowUp,
   result: { status: string; reason?: string },
 ): string {
-  const check = `Run ${checkRollbackCommand(followUp)} to check whether the rollback completed.`;
+  const check = `To check whether the rollback completed, run:\n  ${checkRollbackCommand(followUp)}`;
 
   if (result.reason !== undefined) {
-    return `The rollback to deployment "${followUp.deployment}" could not be confirmed: ${result.reason} ${check}`;
+    return `The rollback to deployment "${followUp.deployment}" could not be confirmed: ${result.reason}\n${check}`;
   }
 
-  return `Deployment "${followUp.deployment}" was still ${result.status} when the CLI stopped waiting. ${check}`;
+  const minutes = DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE;
+
+  return `Deployment "${followUp.deployment}" is still ${result.status} after ${minutes} minutes.\n${check}`;
 }
 
 export function deploymentRollbackQuestion(uid: string): string {

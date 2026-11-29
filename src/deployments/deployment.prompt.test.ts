@@ -170,7 +170,7 @@ describe('promptForDeployment', () => {
 
     await promptForDeployment(d, SCOPE, ALL_DEPLOYMENTS);
 
-    expect(printed).toEqual(['Showing the first 4 of 250 deployments. Use --deployment to reach any of them.']);
+    expect(printed).toEqual(['Showing the first 4 of 250 deployments. To reach any other deployment, use --deployment <uid>.']);
   });
 
   it.each([

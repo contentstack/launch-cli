@@ -133,7 +133,7 @@ describe('launch:secrets:unset', () => {
     expect(error.exitCode).toBe(2);
     expect(error.message).toBe(
       'Are you sure you want to remove the secret API_TOKEN from this environment? ' +
-        'Pass --yes to confirm without an interactive terminal.',
+        'Pass --yes to confirm.',
     );
     expect(inquired).toEqual([]);
     expect(removals).toEqual([]);

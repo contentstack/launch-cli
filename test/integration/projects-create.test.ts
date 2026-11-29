@@ -398,11 +398,11 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await runCommand(gitFlags(), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toContain('ended with status FAILED.');
-    expect(error?.message).toContain(`The project "My Site" (${PROJECT_UID})`);
+    expect(error?.message).toContain('failed.');
+    expect(error?.message).toContain('Project "My Site" and environment');
     expect(error?.message).toContain('were created.');
     expect(error?.message).toContain(
-      `Run csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENVIRONMENT_UID}`,
+      `csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENVIRONMENT_UID}`,
     );
     expect(error?.message).toContain(`--deployment ${DEPLOYMENT_UID}`);
     expect(onWire).toEqual([]);
@@ -415,8 +415,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is NEXTJS.',
+      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(create.isDone()).toBe(false);
     expect(onWire).toEqual([]);
@@ -1220,8 +1219,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is NEXTJS.',
+      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
     expect(create.scope.isDone()).toBe(false);
   });
@@ -1318,7 +1316,7 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await runCommand(['launch:projects:create', '--org', ORG_UID, '--data-dir', dataDir], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe('Missing required value for --type. Pass --type or run in an interactive terminal.');
+    expect(error?.message).toBe('Missing required value for --type. Pass --type.');
     expect(onWire).toEqual([]);
   });
 });

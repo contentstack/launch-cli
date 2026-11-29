@@ -59,7 +59,7 @@ export function gitScopeOf(org: string, repository: ProjectRepository = {}): Git
   const { repositoryName, username } = repository;
 
   if (repositoryName === undefined || username === undefined || isAbsent(repositoryName) || isAbsent(username)) {
-    throw malformed('The Launch API returned a GitHub project without its repository name and owner.');
+    throw malformed('Unexpected response: a GitHub project without its repository name and owner.');
   }
 
   const provider = repository.gitProvider ?? GIT_PROVIDER_GITHUB;

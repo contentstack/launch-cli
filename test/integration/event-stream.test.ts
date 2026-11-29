@@ -168,7 +168,7 @@ describe('integration: the server-sent events client on a real socket', () => {
     expect(error).toBeInstanceOf(LaunchNetworkError);
     expect((error as LaunchNetworkError).retryable).toBe(true);
     expect((error as LaunchNetworkError).message).toBe(
-      'The connection to the Launch API went quiet: nothing was received for 0.1 seconds.',
+      'The connection to Launch went quiet: nothing was received for 0.1 seconds.',
     );
     expect(frames).toEqual([{ event: undefined, data: 'first' }]);
     expect(harness.closed()).toBe(1);

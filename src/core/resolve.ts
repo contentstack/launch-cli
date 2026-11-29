@@ -50,7 +50,7 @@ export function resolutionOrder<K extends FlagKey>(keys: K[]): K[] {
 function missing(key: FlagKey): MissingInputError {
   const rule = resolutionTable[key];
 
-  return new MissingInputError(key, { config: rule.configPath !== undefined, prompt: rule.prompt !== undefined });
+  return new MissingInputError(key, { config: rule.configPath !== undefined });
 }
 
 export interface ResolveArgs {

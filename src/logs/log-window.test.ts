@@ -4,7 +4,7 @@ import { parseLogWindow } from './log-window';
 const NOW = Date.UTC(2025, 5, 15, 12, 0, 0);
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
-const MIXED = '--since and --until must both be relative (like 12hr) or both absolute (ISO 8601) timestamps.';
+const MIXED = '--since and --until must both be durations in s, m or h, or both ISO 8601 timestamps.';
 const clock = () => NOW;
 
 function failureOf(window: { since?: string | null; until?: string | null }): UsageError {
@@ -84,7 +84,7 @@ describe('parseLogWindow', () => {
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure.exitCode).toBe(2);
     expect(failure.message).toBe(
-      `--since must be a relative time like 12hr (units s, m, h, d) or an ISO 8601 timestamp with an offset like 2025-01-15T10:00:00Z; "${since}" is not.`,
+      `Invalid --since value "${since}". Provide a duration in s, m or h, or an ISO 8601 timestamp.`,
     );
   });
 
@@ -93,7 +93,7 @@ describe('parseLogWindow', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure.message).toBe(
-      '--until must be a relative time like 12hr (units s, m, h) or an ISO 8601 timestamp with an offset like 2025-01-15T10:00:00Z; "1x" is not.',
+      'Invalid --until value "1x". Provide a duration in s, m or h, or an ISO 8601 timestamp.',
     );
   });
 
@@ -114,23 +114,21 @@ describe('parseLogWindow', () => {
       const failure = failureOf({ since });
 
       expect(failure.exitCode).toBe(2);
-      expect(failure.message).toContain('--since must be a relative time like 12hr');
-      expect(failure.message).toContain('ISO 8601');
-      expect(failure.message).toContain(`"${since}" is not.`);
+      expect(failure.message).toContain('Invalid --since value');
+      expect(failure.message).toContain('ISO 8601 timestamp');
     },
   );
 
   it('names --until when it is the bad one, even beside a valid since', () => {
     const failure = failureOf({ since: '1h', until: 'yesterday' });
 
-    expect(failure.message).toContain('--until must be a relative time like 12hr');
-    expect(failure.message).toContain('"yesterday" is not.');
+    expect(failure.message).toContain('Invalid --until value');
   });
 
   it('refuses an amount too large to be a time', () => {
     const failure = failureOf({ since: `${'9'.repeat(20)}d` });
 
-    expect(failure.message).toContain('--since must be a relative time like 12hr');
+    expect(failure.message).toContain('Invalid --since value');
   });
 
   it('accepts since equal to until and refuses since one millisecond after it', () => {

@@ -28,7 +28,7 @@ export function answered(value: unknown): string {
 export function checkLength(label: string, value: string, max: number): true | string {
   const length = value.trim().length;
 
-  return length > max ? `${label} must be ${max} characters or fewer; that value is ${length} characters.` : true;
+  return length > max ? `${label} is too long. Enter ${max} characters or fewer.` : true;
 }
 
 /**
@@ -117,13 +117,21 @@ export async function askChoices(
   return Array.isArray(answer) ? answer.map(String) : [];
 }
 
-export function noteTruncation(ux: UxLike, count: number | undefined, shown: number, noun: string, flag: string): void {
+export interface TruncatedList {
+  plural: string;
+  singular: string;
+  flag: string;
+}
+
+export function noteTruncation(ux: UxLike, count: number | undefined, shown: number, list: TruncatedList): void {
   if (typeof count === 'number' && count > shown) {
-    ux.print(`Showing the first ${shown} of ${count} ${noun}. Use ${flag} to reach any of them.`);
+    ux.print(
+      `Showing the first ${shown} of ${count} ${list.plural}. To reach any other ${list.singular}, use ${list.flag}.`,
+    );
   }
 }
 
-export const CREATE_PROMPT_REMEDIES = { config: false, prompt: true };
+export const CREATE_PROMPT_REMEDIES = { config: false };
 
 export async function needInput<T extends string | undefined>(
   services: ServiceContext,

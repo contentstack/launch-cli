@@ -43,11 +43,17 @@ export function atMostOneOf(...keys: FlagKey[]): Rule {
   };
 }
 
-export function requireValueOf(flag: string, gate: string, allowed: readonly string[], value: string): void {
-  if (!allowed.includes(value)) {
-    throw new UsageError(
-      `--${flag} is only supported when --${gate} is one of ${allowed.join(', ')}; --${gate} is ${value}.`,
-    );
+export function requireValueOf(
+  flag: string,
+  gate: string,
+  allowed: readonly string[],
+  value: string | undefined,
+): void {
+  if (value === undefined || !allowed.includes(value)) {
+    const problem = value === undefined ? `without --${gate}` : `with --${gate} ${value}`;
+    const fix = allowed.length === 1 ? `--${gate} ${allowed[0]}` : `one of ${allowed.join(', ')}`;
+
+    throw new UsageError(`--${flag} cannot be used ${problem}. Use ${fix}.`);
   }
 }
 

@@ -31,7 +31,11 @@ export async function askBranch(
     throw new UsageError(`No branches are available in "${params.repoName}".`);
   }
 
-  noteTruncation(deps.ux, page.pagination.count, named.length, 'branches', '--branch');
+  noteTruncation(deps.ux, page.pagination.count, named.length, {
+    plural: 'branches',
+    singular: 'branch',
+    flag: '--branch <name>',
+  });
 
   const names = named.map((branch) => branch.name as string);
   const listed = initial === undefined || isAbsent(initial) || names.includes(initial) ? names : [initial, ...names];

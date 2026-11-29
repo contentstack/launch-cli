@@ -104,7 +104,7 @@ describe('promptForEnvironment', () => {
 
     await promptForEnvironment(d, SCOPE);
 
-    expect(printed).toEqual(['Showing the first 1 of 101 environments. Use --env to reach any of them.']);
+    expect(printed).toEqual(['Showing the first 1 of 101 environments. To reach any other environment, use --env <name>.']);
   });
 
   it('cancels when the picker is dismissed without an answer', async () => {

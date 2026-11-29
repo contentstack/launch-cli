@@ -94,7 +94,7 @@ describe('askBranch', () => {
 
     await askBranch(d, { ...GIT, repoName: 'my-org/my-repo' });
 
-    expect(printed).toEqual(['Showing the first 1 of 120 branches. Use --branch to reach any of them.']);
+    expect(printed).toEqual(['Showing the first 1 of 120 branches. To reach any other branch, use --branch <name>.']);
   });
 });
 

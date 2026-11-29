@@ -102,7 +102,7 @@ describe('askForDomain', () => {
       {
         type: 'list',
         name: 'value',
-        message: 'Which domain do you want to open?',
+        message: 'Choose a domain to open',
         choices,
         default: DEFAULT_URL,
         loop: false,

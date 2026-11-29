@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { EXIT_RUNTIME } from '../core/constants';
+import { UsageError } from '../core/errors';
 import type { CmaCollection, CmaSession } from '../transport/cma-client';
 import { StackLookupError } from './stack.errors';
 import { StacksApi } from './stacks.api';
@@ -138,35 +139,48 @@ describe('stacks api', () => {
 
     expect(error).toBeInstanceOf(StackLookupError);
     expect((error as StackLookupError).exitCode).toBe(EXIT_RUNTIME);
-    expect((error as StackLookupError).message).toBe('Could not list the stacks of this organization: You do not have access.');
+    expect((error as StackLookupError).message).toBe('The stacks could not be listed: You do not have access.');
   });
 
-  it('words a failed delivery token lookup as a runtime failure naming the stack and the reason', async () => {
+  it('words a failed delivery token lookup as a runtime failure naming the stack, never the socket error', async () => {
     const { api } = session({}, new Error('socket hang up'));
 
     const error = await api.deliveryTokens('blt1').catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(StackLookupError);
-    expect((error as StackLookupError).message).toBe('Could not list the delivery tokens of stack blt1: socket hang up.');
+    expect((error as StackLookupError).message).toBe(
+      'The delivery tokens of stack blt1 could not be listed. ' +
+        'Pass --alias with a saved delivery token, or run csdx auth:login and try again.',
+    );
   });
 
-  it('uses a plain text rejection as the reason', async () => {
+  it('gives the plain advice for a plain text rejection', async () => {
     const failing = new StacksApi({
       fetchStacks: async () => Promise.reject('rate limited'),
       fetchDeliveryTokens: async () => ({}),
     } as unknown as CmaSession);
 
-    await expect(failing.list('org7')).rejects.toThrow('Could not list the stacks of this organization: rate limited.');
+    await expect(failing.list('org7')).rejects.toThrow(
+      'The stacks could not be listed. Pass --alias with a saved delivery token, or run csdx auth:login and try again.',
+    );
   });
 
-  it('says so when the Management API gave no reason', async () => {
+  it('gives the plain advice when no reason came back', async () => {
     const failing = new StacksApi({
       fetchStacks: async () => Promise.reject(undefined),
       fetchDeliveryTokens: async () => ({}),
     } as unknown as CmaSession);
 
     await expect(failing.list('org7')).rejects.toThrow(
-      'Could not list the stacks of this organization: the Contentstack Management API gave no reason.',
+      'The stacks could not be listed. Pass --alias with a saved delivery token, or run csdx auth:login and try again.',
     );
+  });
+
+  it('lets a failure the CLI already worded pass through as it is', async () => {
+    const worded = new UsageError('Contentstack is not configured for this region. Set the region with csdx config:set:region.');
+    const { api } = session(worded, worded);
+
+    await expect(api.list('org7')).rejects.toBe(worded);
+    await expect(api.deliveryTokens('blt1')).rejects.toBe(worded);
   });
 });

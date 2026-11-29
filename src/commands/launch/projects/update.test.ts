@@ -306,7 +306,7 @@ describe('launch:projects:update', () => {
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe('--name must be 200 characters or fewer; that value is 201 characters.');
+    expect(error.message).toBe('--name is too long. Provide 200 characters or fewer.');
   });
 
   it('declares org and project as required, name and description as optional', () => {

@@ -167,7 +167,7 @@ describe('integration: launch:env:update on the wire', () => {
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
       'Are you sure you want to disable cache priming for this environment? ' +
-        'Pass --yes to confirm without an interactive terminal.',
+        'Pass --yes to confirm.',
     );
     expect(put.isDone()).toBe(false);
     expect(onWire).toEqual([]);

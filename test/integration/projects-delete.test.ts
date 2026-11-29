@@ -116,7 +116,7 @@ describe('integration: launch:projects:delete on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      'Are you sure you want to delete this project? Pass --yes to confirm without an interactive terminal.',
+      'Are you sure you want to delete this project? Pass --yes to confirm.',
     );
     expect(onWire).toEqual([]);
     expect(lookup.isDone()).toBe(true);
@@ -139,7 +139,7 @@ describe('integration: launch:projects:delete on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      'Are you sure you want to delete this project? Pass --yes to confirm without an interactive terminal.',
+      'Are you sure you want to delete this project? Pass --yes to confirm.',
     );
     expect(onWire).toEqual([]);
     expect([scan.isDone(), lookup.isDone(), removal.isDone()]).toEqual([true, true, false]);

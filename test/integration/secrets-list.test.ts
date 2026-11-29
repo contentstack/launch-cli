@@ -188,13 +188,13 @@ describe('integration: launch:secrets:list on the wire', () => {
       'a policy refusal',
       403,
       { errors: [{ code: 'launch.RBAC.FORBIDDEN', message: 'raw forbidden text' }] },
-      'You do not have permission to view the secrets of this environment.',
+      'Permission is needed to view the secrets of this environment.',
     ],
     [
       'a rejected request',
       400,
       { errors: [{ code: 'launch.ENVIRONMENT.BAD', message: 'raw bad request text' }] },
-      'The Launch API rejected the request to list the secrets of this environment.',
+      'The secrets of this environment could not be listed. Try again.',
     ],
   ])('L4 exits 1 with read-context wording and prints no table for %s', async (_label, status, body, message) => {
     const scope = secretsRead(status, body);

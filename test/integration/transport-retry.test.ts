@@ -90,7 +90,7 @@ describe('integration: transport-level retries', () => {
 
     expect(rejection).toBeInstanceOf(LaunchNetworkError);
     expect((rejection as LaunchNetworkError).message).toBe(
-      'Could not reach the Launch API (ECONNABORTED). Check your network connection and try again.',
+      'Could not reach Launch. Check your network connection and try again.',
     );
     expect(attempts.map((attempt) => attempt.isDone())).toEqual([true, false, false, false]);
   });
@@ -106,7 +106,7 @@ describe('integration: transport-level retries', () => {
 
     expect(rejection).toBeInstanceOf(LaunchNetworkError);
     expect((rejection as LaunchNetworkError).message).toBe(
-      'Could not reach the Launch API (ECONNABORTED). Check your network connection and try again.',
+      'Could not reach Launch. Check your network connection and try again.',
     );
     expect(attempts.map((attempt) => attempt.isDone())).toEqual([true, true, true, true, false]);
   });
@@ -133,7 +133,7 @@ describe('integration: transport-level retries', () => {
 
     expect(rejection).toBeInstanceOf(LaunchNetworkError);
     expect((rejection as LaunchNetworkError).message).toBe(
-      'Could not reach the Launch API (ECONNABORTED). Check your network connection and try again.',
+      'Could not reach Launch. Check your network connection and try again.',
     );
     expect(attempts.map((attempt) => attempt.isDone())).toEqual([true, true, true, false]);
   });

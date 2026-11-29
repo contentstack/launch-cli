@@ -72,20 +72,20 @@ describe('UploadsApi', () => {
       const { client } = fakeRestClient(body);
 
       await expect(new UploadsApi(client).signedUploadUrl({ org: 'org1' })).rejects.toThrow(
-        'The Launch API returned an upload response without an upload URL and uid.',
+        'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
       );
     }
   });
 
   it.each([
-    ['launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED', 'The Launch API could not prepare an upload for your project files.'],
+    ['launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED', 'Your project files could not be uploaded. Try again.'],
     [
       'launch.ENVIRONMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED',
-      'The Launch API could not prepare an upload for your environment files.',
+      'Your environment files could not be uploaded. Try again.',
     ],
     [
       'launch.DEPLOYMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED',
-      'The Launch API could not prepare an upload for your deployment files.',
+      'Your deployment files could not be uploaded. Try again.',
     ],
   ])('rewords the refused signed url %s in the upload wording', async (code, wording) => {
     const client = {
@@ -105,11 +105,11 @@ describe('UPLOAD_ERROR_MESSAGES', () => {
   it('maps every upload code the CLI rewords and nothing else', () => {
     expect(UPLOAD_ERROR_MESSAGES).toEqual({
       'launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'The Launch API could not prepare an upload for your project files.',
+        'Your project files could not be uploaded. Try again.',
       'launch.ENVIRONMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'The Launch API could not prepare an upload for your environment files.',
+        'Your environment files could not be uploaded. Try again.',
       'launch.DEPLOYMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'The Launch API could not prepare an upload for your deployment files.',
+        'Your deployment files could not be uploaded. Try again.',
     });
   });
 });

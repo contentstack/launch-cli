@@ -1,3 +1,4 @@
+import { LaunchError } from '../core/errors';
 import { isRecord } from '../core/values';
 import type { CmaSession } from '../transport/cma-client';
 import { StackLookupError } from './stack.errors';
@@ -17,16 +18,13 @@ function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
-function failureReason(error: unknown): string {
-  if (isRecord(error)) {
-    const reason = textOf(error.errorMessage) ?? textOf(error.message);
+function contentstackReason(error: unknown): string | undefined {
+  return isRecord(error) ? textOf(error.errorMessage) : undefined;
+}
 
-    if (reason !== undefined) {
-      return reason;
-    }
-  }
-
-  return textOf(error) ?? 'the Contentstack Management API gave no reason';
+/** The CLI's own failures (no region set, a scan limit) already say what to do, so they pass through as they are. */
+function lookupFailure(subject: string, error: unknown): Error {
+  return error instanceof LaunchError ? error : new StackLookupError(subject, contentstackReason(error));
 }
 
 function ofAnotherOrganization(value: Record<string, unknown>, organizationUid: string): boolean {
@@ -84,7 +82,7 @@ export class StacksApi {
 
       return (items ?? []).flatMap((item) => stackOf(item, organizationUid));
     } catch (error) {
-      throw new StackLookupError('the stacks of this organization', failureReason(error));
+      throw lookupFailure('The stacks', error);
     }
   }
 
@@ -94,7 +92,7 @@ export class StacksApi {
 
       return (items ?? []).flatMap((item, index) => tokenOf(item, index + 1));
     } catch (error) {
-      throw new StackLookupError(`the delivery tokens of stack ${apiKey}`, failureReason(error));
+      throw lookupFailure(`The delivery tokens of stack ${apiKey}`, error);
     }
   }
 }

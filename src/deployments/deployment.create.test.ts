@@ -393,7 +393,9 @@ describe('DeploymentCreator waiting for the outcome', () => {
 
       expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
       expect((failure as LaunchError).exitCode).toBe(1);
-      expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" ended with status ${status}. Run ${logsHint} to see the cause.`);
+      const outcome = status === 'FAILED' ? 'failed' : `ended with status ${status}`;
+
+      expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" ${outcome}.\nTo see the cause, run:\n  ${logsHint}`);
       expect(announced).toEqual([]);
     },
   );
@@ -406,7 +408,7 @@ describe('DeploymentCreator waiting for the outcome', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as LaunchError).exitCode).toBe(1);
     expect(failure.message).toBe(
-      `Deployment "${DEPLOYMENT}" was still DEPLOYING when the CLI stopped waiting. Run ${getHint} to check its status.`,
+      `Deployment "${DEPLOYMENT}" is still DEPLOYING after 20 minutes.\nTo check its status, run:\n  ${getHint}`,
     );
     expect(failure.message).not.toContain('deployments:create');
     expect(announced).toEqual([]);
@@ -424,8 +426,8 @@ describe('DeploymentCreator waiting for the outcome', () => {
 
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect(failure.message).toBe(
-      `Deployment "${DEPLOYMENT}" could not be followed to completion: Service unavailable. ` +
-        `Run ${getHint} to check its status.`,
+      `Deployment "${DEPLOYMENT}" could not be followed to completion: Service unavailable.\n` +
+        `To check its status, run:\n  ${getHint}`,
     );
   });
 
@@ -485,9 +487,9 @@ describe('DeploymentCreator interrupted with Ctrl-C while waiting', () => {
     expect(failure).toBeInstanceOf(DeploymentWaitInterruptedError);
     expect((failure as LaunchError).exitCode).toBe(3);
     expect(failure.message).toBe(
-      `Stopped waiting. Deployment "${DEPLOYMENT}" was not cancelled and continues on Launch. ` +
-        `Check it with csdx launch:deployments:get --org ${ORG} --project ${PROJECT} --env ${ENVIRONMENT} ` +
-        `--deployment ${DEPLOYMENT}.`,
+      `Stopped waiting. Deployment "${DEPLOYMENT}" was not cancelled and continues on Launch.\n` +
+        `To check its status, run:\n  csdx launch:deployments:get --org ${ORG} --project ${PROJECT} --env ${ENVIRONMENT} ` +
+        `--deployment ${DEPLOYMENT}`,
     );
     expect(methods).toEqual(['create']);
     expect(signals.listeners).toEqual([]);

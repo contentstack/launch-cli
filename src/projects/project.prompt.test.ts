@@ -157,8 +157,7 @@ describe('promptForProject', () => {
 
     await expect(promptForProject(deps, 'org1')).resolves.toBe(projects[0].uid);
     expect(printed).toEqual([
-      'Showing the first 100 of 150 projects; refine your search if the one you want is missing. ' +
-        'Use --project <name> to reach any project in the organization.',
+      'Showing the first 100 of 150 projects. To reach any other project, use --project <name>.',
     ]);
     expect(inquired[0]).toEqual({
       type: 'search-list',
@@ -277,7 +276,7 @@ describe('project update prompts', () => {
     await askFieldValue(ux, 'name');
     const validate = asked[0].validate as (value: string) => true | string;
 
-    expect(validate('n'.repeat(201))).toBe('Name must be 200 characters or fewer; that value is 201 characters.');
+    expect(validate('n'.repeat(201))).toBe('Name is too long. Enter 200 characters or fewer.');
     expect(validate('')).toBe(true);
   });
 
@@ -285,7 +284,7 @@ describe('project update prompts', () => {
     expect(checkFieldValue('name', 'n'.repeat(200))).toBe(true);
     expect(checkFieldValue('description', 'd'.repeat(255))).toBe(true);
     expect(checkFieldValue('description', 'd'.repeat(256))).toBe(
-      'Description must be 255 characters or fewer; that value is 256 characters.',
+      'Description is too long. Enter 255 characters or fewer.',
     );
   });
 });
