@@ -104,10 +104,7 @@ function isFolder(path: string): boolean {
 
 function missingDataDir(path: string): () => ProjectConfig {
   return () => {
-    throw new UsageError(
-      `No folder found at '${resolvePath(path)}', so there is no ${PROJECT_CONFIG_FILE} to read. ` +
-        'Pass --data-dir with a folder that exists.',
-    );
+    throw new UsageError(`Project folder not found: ${resolvePath(path)}`);
   };
 }
 

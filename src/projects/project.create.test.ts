@@ -1818,8 +1818,7 @@ describe('ProjectCreator writing the project config', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as UsageError).message).toBe(
-      'This folder already belongs to project other-project.\n' +
-      `To create a new project, rename or delete ${configPathIn(dataDir)}.`,
+      `Already linked to project other-project by ${configPathIn(dataDir)}. Remove that file to create a new project.`,
     );
     expect(created).toEqual([]);
     expect(configFileIn(dataDir)).toEqual(existing);
@@ -1833,8 +1832,7 @@ describe('ProjectCreator writing the project config', () => {
     const failure = await creator.create(gitRequest({ configPath: configPathIn(dataDir) })).catch((error: Error) => error);
 
     expect((failure as UsageError).message).toBe(
-      'This folder already belongs to project other-project.\n' +
-      'To create a new project, rename or delete .cs-launch.json.',
+      'Already linked to project other-project by .cs-launch.json. Remove that file to create a new project.',
     );
   });
 
@@ -1848,8 +1846,8 @@ describe('ProjectCreator writing the project config', () => {
     const failure = await creator.create(gitRequest({ configPath: configPathIn(site) })).catch((error: Error) => error);
 
     expect((failure as UsageError).message).toBe(
-      'This folder already belongs to project other-project.\n' +
-      `To create a new project, rename or delete ${join('site', '.cs-launch.json')}.`,
+      `Already linked to project other-project by ${join('site', '.cs-launch.json')}. ` +
+      'Remove that file to create a new project.',
     );
   });
 
@@ -1862,10 +1860,8 @@ describe('ProjectCreator writing the project config', () => {
     expect(readFileSync(configPathIn(dataDir), 'utf8')).toBe('{ not json ');
     expect(created).toHaveLength(1);
     expect(printed).toContain(
-      'Project created, but .cs-launch.json could not be saved: ' +
-      `The config file at '${configPathIn(dataDir)}' is not valid JSON. It was left unchanged.\n` +
-      'Replace the content of .cs-launch.json in the project folder with this, ' +
-      'or pass --org and --project in every command:\n\n' +
+      `Project created, but the link could not be saved to ${configPathIn(dataDir)}: it is not valid JSON\n` +
+      `Add this content to ${configPathIn(dataDir)}:\n\n` +
       `{\n  "project": {\n    "uid": "${PROJECT_UID}",\n    "organizationUid": "${ORG}"\n  }\n}`,
     );
     expect(printed.some((line) => line.includes(PROJECT_UID))).toBe(true);
@@ -1877,7 +1873,9 @@ describe('ProjectCreator writing the project config', () => {
 
     await expect(creator.create(gitRequest({ configPath: unwritable }))).resolves.toBeUndefined();
 
-    expect(printed.some((line) => line.startsWith('Project created, but .cs-launch.json could not be saved:'))).toBe(true);
+    expect(printed).toContainEqual(
+      expect.stringContaining(`Project created, but the link could not be saved to ${unwritable}: it could not be written\n`),
+    );
     expect(printed.some((line) => line.includes(PROJECT_UID))).toBe(true);
   });
 
@@ -1888,9 +1886,10 @@ describe('ProjectCreator writing the project config', () => {
 
     await expect(creator.create(gitRequest({ configPath: custom }))).resolves.toBeUndefined();
 
-    const notice = printed.find((line) => line.startsWith('Project created, but site-a.json could not be saved:'));
+    const shown = join('no-such-folder', 'site-a.json');
+    const notice = printed.find((line) => line.startsWith('Project created, but the link could not be saved to'));
 
-    expect(notice).toContain(`Create ${join('no-such-folder', 'site-a.json')} with this content, or pass --org and --project`);
+    expect(notice).toContain(`could not be saved to ${shown}: it could not be written\nAdd this content to ${shown}:`);
   });
 
   it('names a .cs-launch.json outside the project folder by its path', async () => {
@@ -1900,10 +1899,10 @@ describe('ProjectCreator writing the project config', () => {
 
     await expect(creator.create(gitRequest({ configPath: elsewhere }))).resolves.toBeUndefined();
 
-    const notice = printed.find((line) => line.startsWith('Project created, but .cs-launch.json could not be saved:'));
+    const shown = join('no-such-folder', '.cs-launch.json');
+    const notice = printed.find((line) => line.startsWith('Project created, but the link could not be saved to'));
 
-    expect(notice).toContain(`Create ${join('no-such-folder', '.cs-launch.json')} with this content, or pass --org`);
-    expect(notice).not.toContain('in the project folder');
+    expect(notice).toContain(`could not be saved to ${shown}: it could not be written\nAdd this content to ${shown}:`);
   });
 
   it('omits the project name when the api returns a project without one', async () => {
