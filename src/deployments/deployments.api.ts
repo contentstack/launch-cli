@@ -134,7 +134,7 @@ export class DeploymentsApi {
     const deployment = unwrap<Deployment>(response, 'deployment', 'deployment response');
 
     if (!hasUid(deployment)) {
-      throw malformed('The Launch API returned a deployment without a deployment uid.');
+      throw malformed('Unexpected response: a deployment without a deployment uid.');
     }
 
     return deployment;
@@ -183,7 +183,7 @@ export class DeploymentsApi {
     }
 
     if (!hasUid(deployment)) {
-      throw malformed('The Launch API returned a deployment without a deployment uid.');
+      throw malformed('Unexpected response: a deployment without a deployment uid.');
     }
 
     return deployment;

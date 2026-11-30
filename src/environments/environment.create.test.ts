@@ -236,7 +236,7 @@ describe('EnvironmentCreator', () => {
 
     const failure = await creator.create(request(fields)).catch((error: unknown) => error);
 
-    expect(failure).toEqual(new MissingInputError(flag, { config: false, prompt: true }));
+    expect(failure).toEqual(new MissingInputError(flag, { config: false }));
     expect(calls).toEqual(['project {"org":"org1","project":"proj1"}']);
   });
 
@@ -305,7 +305,7 @@ describe('EnvironmentCreator', () => {
 
     expect(failure).toBeInstanceOf(LaunchApiError);
     expect((failure as Error).message).toBe(
-      'The Launch API returned a GitHub project without its repository name and owner.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
     expect(asked).toEqual([]);
     expect(calls).toEqual(['project {"org":"org1","project":"proj1"}']);
@@ -342,7 +342,7 @@ describe('EnvironmentCreator', () => {
 
     const failure = await creator.create(request()).catch((error: unknown) => error);
 
-    expect(failure).toEqual(new MissingInputError('framework', { config: false, prompt: true }));
+    expect(failure).toEqual(new MissingInputError('framework', { config: false }));
     expect(created).toEqual([]);
   });
 
@@ -362,8 +362,8 @@ describe('EnvironmentCreator', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as DeploymentUnsuccessfulError).exitCode).toBe(1);
     expect((failure as Error).message).toBe(
-      'Deployment "dep1" ended with status FAILED. The environment "staging" (env9) was created. ' +
-        'Run csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1 to see the cause.',
+      'Deployment "dep1" failed. Environment "staging" was created.\n' +
+        'To see the cause, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1',
     );
     expect(lines).toContain('\u2714 Environment created successfully.');
     expect(calls.some((call) => call.startsWith('announce'))).toBe(false);
@@ -374,8 +374,8 @@ describe('EnvironmentCreator', () => {
 
     await expect(creator.create(request())).rejects.toThrow(
       new DeploymentUnsuccessfulError(
-        'Deployment "dep1" was still DEPLOYING when the CLI stopped waiting. The environment "staging" (env9) was created. ' +
-          'Run csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1 to check its status.',
+        'Deployment "dep1" is still DEPLOYING after 20 minutes. Environment "staging" was created.\n' +
+          'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
       ),
     );
   });
@@ -395,8 +395,8 @@ describe('EnvironmentCreator', () => {
 
     await expect(creator.create(request())).rejects.toThrow(
       new DeploymentUnsuccessfulError(
-        'No deployment was found to follow. The environment "staging" (env9) was created. ' +
-          'Run csdx launch:deployments:list --org org1 --project proj1 --env env9 to check.',
+        'No deployment was found to follow. The environment "staging" (env9) was created.\n' +
+          'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env env9',
       ),
     );
     expect(calls.filter((call) => call.startsWith('latest'))).toHaveLength(3);
@@ -417,7 +417,7 @@ describe('EnvironmentCreator', () => {
     );
     expect((failure as Error).message).toContain('The environment "staging" (env9) was created.');
     expect((failure as Error).message).toContain(
-      `csdx launch:deployments:get --org org1 --project proj1 --env env9${deployment} to check its status.`,
+      `To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9${deployment}`,
     );
   });
 
@@ -437,7 +437,7 @@ describe('EnvironmentCreator', () => {
     });
 
     await expect(creator.create(request({ name: 'pre-release' }))).rejects.toThrow(
-      'The environment "pre-release" (env9) was created.',
+      'Environment "pre-release" was created.',
     );
   });
 });

@@ -4,13 +4,12 @@ import { UsageError } from '../core/errors';
 import { DotenvLineError, parseDotenv } from './variable.dotenv';
 import type { ParsedDotenv } from './variable.dotenv';
 
-export const STDIN_PATH = '-';
+export const MULTIPLE_DOTENV_PATHS = 'Multiple paths were passed to --dotenv. Pass a single path.';
 
 export const AUTO_DETECTED_FILES = ['.env.local', '.env'] as const;
 
 export interface EnvFileReader {
   readFile(path: string): Promise<string>;
-  readStdin(): Promise<string>;
 }
 
 export interface EnvFileSource extends ParsedDotenv {
@@ -25,7 +24,7 @@ function parseSource(label: string, text: string): EnvFileSource {
       throw error;
     }
 
-    throw new UsageError(`Line ${error.line} of ${label} ${error.problem}.`);
+    throw new UsageError(`The dotenv file ${label} has an invalid format. Check that each line is KEY=value.`);
   }
 }
 
@@ -42,16 +41,12 @@ async function readText(path: string, reader: EnvFileReader): Promise<string> {
 }
 
 async function readOne(path: string, reader: EnvFileReader): Promise<EnvFileSource> {
-  if (path === STDIN_PATH) {
-    return parseSource('standard input', await reader.readStdin());
-  }
-
   return parseSource(path, await readText(path, reader));
 }
 
 export async function readEnvFiles(paths: string[], reader: EnvFileReader): Promise<EnvFileSource[]> {
-  if (paths.filter((path) => path === STDIN_PATH).length > 1) {
-    throw new UsageError('--dotenv - can be given only once.');
+  if (paths.length > 1) {
+    throw new UsageError(MULTIPLE_DOTENV_PATHS);
   }
 
   const sources: EnvFileSource[] = [];

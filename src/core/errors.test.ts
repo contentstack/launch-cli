@@ -39,14 +39,14 @@ describe('UnauthenticatedError', () => {
     expect(error).toBeInstanceOf(LaunchError);
     expect(error).not.toBeInstanceOf(UsageError);
     expect(error.name).toBe('UnauthenticatedError');
-    expect(error.message).toBe('This session carries no Contentstack authorisation type. Run csdx auth:login to continue.');
+    expect(error.message).toBe('You are not logged in. Run csdx auth:login to continue.');
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 });
 
 describe('MissingInputError', () => {
   it('names the flag, points at the three sources and inherits the usage exit code', () => {
-    const error = new MissingInputError('org', { config: true, prompt: true });
+    const error = new MissingInputError('org', { config: true });
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error).toBeInstanceOf(LaunchError);
@@ -54,7 +54,7 @@ describe('MissingInputError', () => {
     expect(error.flag).toBe('org');
     expect(error.exitCode).toBe(EXIT_USAGE);
     expect(error.message).toBe(
-      `Missing required value for --org. Pass --org, set it in ${PROJECT_CONFIG_FILE}, or run in an interactive terminal.`,
+      `Missing required value for --org. Pass --org or set it in ${PROJECT_CONFIG_FILE}.`,
     );
   });
 });
@@ -70,9 +70,8 @@ describe('InputDependencyError', () => {
   });
 
   it.each([
-    [{ config: true, prompt: false }, `Pass --org or set it in ${PROJECT_CONFIG_FILE}.`],
-    [{ config: false, prompt: true }, 'Pass --org or run in an interactive terminal.'],
-    [{ config: false, prompt: false }, 'Pass --org.'],
+    [{ config: true }, `Pass --org or set it in ${PROJECT_CONFIG_FILE}.`],
+    [{ config: false }, 'Pass --org.'],
   ])('offers only the remedies %p says exist', (remedies, advice) => {
     const error = new MissingInputError('org', remedies);
 

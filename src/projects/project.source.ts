@@ -33,11 +33,10 @@ export interface SourceSelection extends EnvironmentSource {
   namespace?: string;
 }
 
-function unreachableRepository(request: CreateRequest, local: LocalGitHubRepository, reason: string): string {
+function unreachableRepository(local: LocalGitHubRepository, reason: string): string {
   return (
-    `The GitHub repository "${local.repoName}" checked out in ${request.dataDir} is not available to this ` +
-    `organization's connected GitHub account: ${reason} ` +
-    'Connect it in the Launch app, or pass --data-dir with a folder whose repository is connected.'
+    `The GitHub repository "${local.repoName}" is not connected to this organization: ${reason}\n` +
+    'Connect it in the Launch app, or pass --data-dir with a connected repository.'
   );
 }
 
@@ -49,8 +48,8 @@ export class ProjectSource {
 
     if (local === undefined) {
       throw new UsageError(
-        `No GitHub repository was found in ${request.dataDir} or any folder above it. Run this command inside a ` +
-          'working copy of a GitHub repository, or pass --data-dir with one.',
+        `No GitHub repository was found in ${request.dataDir}.\n` +
+          'Run the command inside a GitHub repository, or pass --data-dir with one.',
       );
     }
 
@@ -143,7 +142,7 @@ export class ProjectSource {
     const match = await this.reachableRepository(request, local, namespace);
 
     if (match === undefined) {
-      throw new UsageError(unreachableRepository(request, local, 'no repository with that name was found.'));
+      throw new UsageError(unreachableRepository(local, 'no repository with that name was found.'));
     }
 
     return match;
@@ -171,7 +170,7 @@ export class ProjectSource {
       }
 
       if (error instanceof LaunchApiError) {
-        throw new UsageError(unreachableRepository(request, local, asSentence(messageOf(error))));
+        throw new UsageError(unreachableRepository(local, asSentence(messageOf(error))));
       }
 
       throw error;

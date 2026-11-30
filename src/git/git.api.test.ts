@@ -37,7 +37,7 @@ describe('GitApi', () => {
   it('refuses a namespace response that carries no namespace list', async () => {
     const { client } = fakeRestClient({ pagination: { count: 0 } });
 
-    await expect(new GitApi(client).namespaces({ org: ORG })).rejects.toThrow('namespaces');
+    await expect(new GitApi(client).namespaces({ org: ORG })).rejects.toThrow('Launch returned an unexpected response.');
   });
 
   it('lists repositories carrying the provider, namespace and search it was given', async () => {
@@ -102,7 +102,7 @@ describe('GitApi', () => {
     );
     await expect(
       new GitApi(client).repositories({ org: ORG, provider: GIT_PROVIDER_GITHUB }),
-    ).rejects.toThrow('The Launch API returned a repositories response without a repositories array.');
+    ).rejects.toThrow('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it('raises a malformed-response error when a branches body has no branches array', async () => {
@@ -110,7 +110,7 @@ describe('GitApi', () => {
 
     await expect(
       new GitApi(client).branches({ org: ORG, provider: GIT_PROVIDER_GITHUB, repoName: 'my-org/my-repo' }),
-    ).rejects.toThrow('The Launch API returned a branches response without a branches array.');
+    ).rejects.toThrow('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   /**

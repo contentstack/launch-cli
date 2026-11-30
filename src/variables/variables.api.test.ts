@@ -75,7 +75,7 @@ describe('variables api', () => {
 
       expect(error).toBeInstanceOf(LaunchApiError);
       expect((error as LaunchApiError).code).toBe(MALFORMED_CODE);
-      expect((error as LaunchApiError).message).toBe('The Launch API returned a stack variable list that is not an array.');
+      expect((error as LaunchApiError).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -130,7 +130,7 @@ describe('variables api', () => {
 
     const rejection = new LaunchApiError(status, [{ code }], messages[0] as Record<string, string>);
 
-    expect(rejection.message).toBe('The CLI sent an update the Launch API could not accept. This is a bug in the CLI.');
+    expect(rejection.message).toBe('The update could not be sent correctly. This is a bug in the CLI.');
   });
 
   it('tells the user to run the command again when another writer changed the variables first', async () => {
@@ -145,7 +145,7 @@ describe('variables api', () => {
     );
 
     expect(conflict.message).toBe(
-      "Another change to this environment's variables landed at the same moment, so nothing was changed. Run the command again.",
+      'The change was not saved because another update to this environment was in progress. Run the command again.',
     );
   });
 

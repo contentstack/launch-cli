@@ -160,15 +160,15 @@ describe('firstDeploymentFailureMessage', () => {
 
   it('names the deployment, its status and the logs command for a failed deployment', () => {
     expect(firstDeploymentFailureMessage({ ...SCOPE, deploymentUid: 'dep1', status: 'FAILED' })).toBe(
-      'Deployment "dep1" ended with status FAILED. ' +
-        'Run csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1 to see the cause.',
+      'Deployment "dep1" failed.\n' +
+        'To see the cause, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1',
     );
   });
 
   it('adds what survived a failure, in the singular', () => {
     expect(firstDeploymentFailureMessage({ ...ENVIRONMENT, ...SCOPE, deploymentUid: 'dep1', status: 'FAILED' })).toBe(
-      'Deployment "dep1" ended with status FAILED. The environment "staging" (env9) was created. ' +
-        'Run csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1 to see the cause.',
+      'Deployment "dep1" failed. The environment "staging" (env9) was created.\n' +
+        'To see the cause, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1',
     );
   });
 
@@ -184,22 +184,22 @@ describe('firstDeploymentFailureMessage', () => {
       }),
     ).toBe(
       'The deployment could not be followed to completion: Lookup refused. ' +
-        'The project "site" (p1) and its environment "Default" were created. ' +
-        'Run csdx launch:deployments:get --org org1 --project p1 to check its status.',
+        'The project "site" (p1) and its environment "Default" were created.\n' +
+        'To check its status, run:\n  csdx launch:deployments:get --org org1 --project p1',
     );
   });
 
   it('words a deployment that could not be followed, with its uid', () => {
     expect(firstDeploymentFailureMessage({ ...SCOPE, deploymentUid: 'dep1', status: 'NONE', reason: 'Request timed out.' })).toBe(
-      'Deployment "dep1" could not be followed to completion: Request timed out. ' +
-        'Run csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1 to check its status.',
+      'Deployment "dep1" could not be followed to completion: Request timed out.\n' +
+        'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
     );
   });
 
   it('says no deployment was found when there is neither a uid nor a reason', () => {
     expect(firstDeploymentFailureMessage({ ...ENVIRONMENT, ...SCOPE, status: 'NONE' })).toBe(
-      'No deployment was found to follow. The environment "staging" (env9) was created. ' +
-        'Run csdx launch:deployments:list --org org1 --project proj1 --env env9 to check.',
+      'No deployment was found to follow. The environment "staging" (env9) was created.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env env9',
     );
   });
 
@@ -210,9 +210,9 @@ describe('firstDeploymentFailureMessage', () => {
     expect(
       firstDeploymentFailureMessage({ ...ENVIRONMENT, plural, ...SCOPE, deploymentUid: 'dep1', status: 'DEPLOYING', timedOut: true }),
     ).toBe(
-      'Deployment "dep1" was still DEPLOYING when the CLI stopped waiting. ' +
-        `${created} ` +
-        'Run csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1 to check its status.',
+      'Deployment "dep1" is still DEPLOYING after 20 minutes. ' +
+        `${created}\n` +
+        'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
     );
   });
 

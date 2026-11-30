@@ -27,35 +27,29 @@ function deps(files: Record<string, string>, stdin = '') {
 }
 
 describe('variable files', () => {
-  it('reads each named file as one source labelled with the path it was given', async () => {
-    const { reader, read } = deps({ '.env': 'A=1', 'prod.env': 'B=2\nEMPTY=' });
+  it('reads the named file as one source labelled with the path it was given', async () => {
+    const { reader, read } = deps({ 'prod.env': 'B=2\nEMPTY=' });
 
-    const sources = await readEnvFiles(['.env', 'prod.env'], reader);
+    const sources = await readEnvFiles(['prod.env'], reader);
 
-    expect(read).toEqual(['.env', 'prod.env']);
-    expect(sources).toEqual([
-      { label: '.env', variables: [{ key: 'A', value: '1' }], skipped: [] },
-      { label: 'prod.env', variables: [{ key: 'B', value: '2' }], skipped: ['EMPTY'] },
-    ]);
+    expect(read).toEqual(['prod.env']);
+    expect(sources).toEqual([{ label: 'prod.env', variables: [{ key: 'B', value: '2' }], skipped: ['EMPTY'] }]);
   });
 
-  it('reads dotenv content from stdin for a dash, labelled standard input, without touching the file system', async () => {
-    const { reader, read, stdinReads } = deps({}, 'A=1\nB=2');
+  it('refuses more than one file before reading any', async () => {
+    const { reader, read } = deps({ '.env': 'A=1', 'prod.env': 'B=2' });
 
-    const sources = await readEnvFiles(['-'], reader);
-
+    await expect(readEnvFiles(['.env', 'prod.env'], reader)).rejects.toThrow(UsageError);
+    await expect(readEnvFiles(['.env', 'prod.env'], reader)).rejects.toThrow(
+      'Multiple paths were passed to --dotenv. Pass a single path.',
+    );
     expect(read).toEqual([]);
-    expect(stdinReads).toHaveLength(1);
-    expect(sources).toEqual([
-      { label: 'standard input', variables: [{ key: 'A', value: '1' }, { key: 'B', value: '2' }], skipped: [] },
-    ]);
   });
 
-  it('refuses a dash given twice, since stdin can only be read once', async () => {
-    const { reader, stdinReads } = deps({}, 'A=1');
+  it('treats a dash as a file path like any other, never reading stdin', async () => {
+    const { reader, stdinReads } = deps({}, 'A=1\nB=2');
 
-    await expect(readEnvFiles(['-', '-'], reader)).rejects.toThrow(UsageError);
-    await expect(readEnvFiles(['-', '-'], reader)).rejects.toThrow('--dotenv - can be given only once.');
+    await expect(readEnvFiles(['-'], reader)).rejects.toThrow('--dotenv - was not found.');
     expect(stdinReads).toEqual([]);
   });
 
@@ -66,10 +60,7 @@ describe('variable files', () => {
     await expect(readEnvFiles(['missing.env'], reader)).rejects.toThrow('--dotenv missing.env was not found.');
   });
 
-  it.each([
-    [['bad.env'], 'Line 2 of bad.env has no "=".'],
-    [['-'], 'Line 2 of standard input has no "=".'],
-  ])('refuses a malformed line as a usage error naming where it is (%p)', async (paths, message) => {
+  it.each([[['bad.env'], 'The dotenv file bad.env has an invalid format. Check that each line is KEY=value.']])('refuses a malformed line as a usage error naming where it is (%p)', async (paths, message) => {
     const { reader } = deps({ 'bad.env': 'A=1\nAPI_URL https://x' }, 'A=1\nAPI_URL https://x');
 
     await expect(readEnvFiles(paths, reader)).rejects.toThrow(UsageError);
@@ -77,7 +68,7 @@ describe('variable files', () => {
   });
 
   it('lets a parse failure that is not a malformed line propagate unchanged', async () => {
-    const reader = { readFile: async () => undefined as unknown as string, readStdin: async () => '' };
+    const reader = { readFile: async () => undefined as unknown as string };
 
     await expect(readEnvFiles(['.env'], reader)).rejects.toThrow(TypeError);
   });
@@ -86,15 +77,7 @@ describe('variable files', () => {
     const failure = Object.assign(new Error('EACCES'), { code: 'EACCES' });
 
     await expect(
-      readEnvFiles(['.env'], { readFile: async () => Promise.reject(failure), readStdin: async () => '' }),
-    ).rejects.toBe(failure);
-  });
-
-  it('propagates a stdin failure', async () => {
-    const failure = new Error('stdin closed');
-
-    await expect(
-      readEnvFiles(['-'], { readFile: async () => '', readStdin: async () => Promise.reject(failure) }),
+      readEnvFiles(['.env'], { readFile: async () => Promise.reject(failure) }),
     ).rejects.toBe(failure);
   });
 

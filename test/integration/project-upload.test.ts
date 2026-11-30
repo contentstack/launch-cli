@@ -87,7 +87,7 @@ describe('integration: uploading the project archive on the wire', () => {
 
     expect(failure).toBeInstanceOf(UploadFailedError);
     expect((failure as UploadFailedError).exitCode).toBe(1);
-    expect((failure as Error).message).toBe('The upload of your project files was refused with HTTP 403.');
+    expect((failure as Error).message).toBe('The upload of your project files was refused. Try again.');
   });
 
   it('accepts 299, the last status in the success range', async () => {
@@ -107,7 +107,7 @@ describe('integration: uploading the project archive on the wire', () => {
 
     expect(failure).toBeInstanceOf(UploadFailedError);
     expect((failure as UploadFailedError).exitCode).toBe(1);
-    expect((failure as Error).message).toBe(`The upload of your project files was refused with HTTP ${status}.`);
+    expect((failure as Error).message).toBe(`The upload of your project files was refused. Try again.`);
   });
 
   it('sends the zip content type on the wire when the signed url supplied a blank one', async () => {
@@ -131,7 +131,7 @@ describe('integration: uploading the project archive on the wire', () => {
     );
 
     expect(failure).toBeInstanceOf(UploadFailedError);
-    expect((failure as Error).message).toBe('The upload of your project files failed: socket hang up');
+    expect((failure as Error).message).toBe('Your project files could not be uploaded. Check your network connection and try again.');
   });
 
   it('gives up with exit 1 when the upload stalls, rather than hanging the command', async () => {

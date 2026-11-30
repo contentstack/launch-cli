@@ -1,4 +1,3 @@
-import { MAX_PAGES } from '../core/constants';
 import { scanPages } from '../core/paging';
 import { UsageError } from '../core/errors';
 import { assertArray, assertPage, hasUid, malformed, unwrap } from '../transport/envelope';
@@ -34,8 +33,7 @@ export interface PageEnvironmentsParams {
 export class EnvironmentScanLimitError extends UsageError {
   constructor() {
     super(
-      `Stopped after scanning ${MAX_PAGES} pages of environments without reaching the end of the project. ` +
-        'Pass --env with the environment uid instead of its name.',
+      'This project has too many environments to search by name. Pass --env with the environment UID instead.',
     );
     this.name = 'EnvironmentScanLimitError';
   }
@@ -128,7 +126,7 @@ export class EnvironmentsApi {
     const environment = unwrap<Environment>(response, 'environment', 'environment response');
 
     if (!hasUid(environment)) {
-      throw malformed('The Launch API returned an environment response without an environment uid.');
+      throw malformed('Unexpected response: an environment response without an environment uid.');
     }
 
     return environment;
@@ -180,7 +178,7 @@ export class EnvironmentsApi {
     }
 
     if (!hasUid(environment)) {
-      throw malformed('The Launch API returned an environment without an environment uid.');
+      throw malformed('Unexpected response: an environment without an environment uid.');
     }
 
     return environment;

@@ -69,7 +69,7 @@ describe('logs inputs', () => {
 
   it('tells --since users that server logs are kept for 24 hours, lists 1d for --since only, since an --until a day back returns nothing', () => {
     expect(logsFlags.since.description).toBe(
-      'Server logs only: start of the window, relative (45s, 30m, 12hr, 1d) or an ISO 8601 timestamp with an offset. ' +
+      'Server logs only: start of the window, relative (45s, 30m, 12hr) or an ISO 8601 timestamp with an offset. ' +
         'Defaults to one hour before --until. Server logs are kept for 24 hours, so nothing older than that is returned',
     );
     expect(logsFlags.until.description).toBe(
@@ -138,7 +138,7 @@ describe('logs inputs', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure.exitCode).toBe(2);
-    expect(failure.message).toBe('--since is only supported when --type is one of server; --type is deployment.');
+    expect(failure.message).toBe('--since cannot be used with --type deployment. Use --type server.');
   });
 
   it('refuses --since with an explicit deployment type and --until with live', async () => {
@@ -146,9 +146,9 @@ describe('logs inputs', () => {
     const until = await failureOf({ 'log-type': 'LIVE', until: '30m' });
     const untilDefault = await failureOf({ until: '30m' });
 
-    expect(since.message).toBe('--since is only supported when --type is one of server; --type is deployment.');
-    expect(until.message).toBe('--until is only supported when --type is one of server; --type is live.');
-    expect(untilDefault.message).toBe('--until is only supported when --type is one of server; --type is deployment.');
+    expect(since.message).toBe('--since cannot be used with --type deployment. Use --type server.');
+    expect(until.message).toBe('--until cannot be used with --type live. Use --type server.');
+    expect(untilDefault.message).toBe('--until cannot be used with --type deployment. Use --type server.');
   });
 
   it('refuses --search and --cursor with the default and explicit deployment type and with live', async () => {
@@ -158,9 +158,9 @@ describe('logs inputs', () => {
 
     expect(searchDefault).toBeInstanceOf(UsageError);
     expect(searchDefault.exitCode).toBe(2);
-    expect(searchDefault.message).toBe('--search is only supported when --type is one of server; --type is deployment.');
-    expect(searchLive.message).toBe('--search is only supported when --type is one of server; --type is live.');
-    expect(cursorDeployment.message).toBe('--cursor is only supported when --type is one of server; --type is deployment.');
+    expect(searchDefault.message).toBe('--search cannot be used with --type deployment. Use --type server.');
+    expect(searchLive.message).toBe('--search cannot be used with --type live. Use --type server.');
+    expect(cursorDeployment.message).toBe('--cursor cannot be used with --type deployment. Use --type server.');
   });
 
   it('accepts the server-only flags with the server type, and a blank one with any type', async () => {
@@ -192,7 +192,7 @@ describe('logs inputs', () => {
     expect(accepted.resolved.search).toBe(longest);
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure.exitCode).toBe(2);
-    expect(failure.message).toBe('--search must be 256 characters or fewer; that value is 257 characters.');
+    expect(failure.message).toBe('--search is too long. Provide 256 characters or fewer.');
   });
 
   it('refuses a window flag when the log type is not an input of the command, rather than skipping the check', async () => {

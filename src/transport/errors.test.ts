@@ -56,7 +56,7 @@ describe('parseErrorEnvelope', () => {
       status: 400,
     });
 
-    expect(error.message).toBe('The Launch API rejected the request: environment: property environment should not exist');
+    expect(error.message).toBe('The request was not accepted: environment: property environment should not exist');
     expect(error.status).toBe(400);
     expect(error.exitCode).toBe(1);
     expect(error.code).toBe('property environment should not exist');
@@ -74,7 +74,7 @@ describe('parseErrorEnvelope', () => {
       ],
     });
 
-    expect(error.message).toBe('The Launch API rejected the request: a: a is bad; b: b is bad; c: c is bad');
+    expect(error.message).toBe('The request was not accepted: a: a is bad; b: b is bad; c: c is bad');
   });
 
   it.each([['Bad request'], ['bad request'], [' Bad request '], ['']])(
@@ -82,7 +82,7 @@ describe('parseErrorEnvelope', () => {
     (message) => {
       const error = parseErrorEnvelope(400, { errors: [{ name: { code: 'name is bad', message } }] });
 
-      expect(error.message).toBe('The Launch API rejected the request: name: name is bad');
+      expect(error.message).toBe('The request was not accepted: name: name is bad');
     },
   );
 
@@ -116,7 +116,7 @@ describe('parseErrorEnvelope', () => {
   ])('does not guess at %s and falls back to the status message', (_label, entry) => {
     const error = parseErrorEnvelope(400, { errors: [entry] });
 
-    expect(error.message).toBe('Launch API request failed with status 400.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
   });
 
   it('maps a known code to the supplied wording and keeps status, code and raw errors', () => {
@@ -153,7 +153,7 @@ describe('parseErrorEnvelope', () => {
   it.each([[null], ['a string'], [42]])('falls back to the status when the whole body is %p', (body) => {
     const error = parseErrorEnvelope(502, body, MESSAGES);
 
-    expect(error.message).toBe('Launch API request failed with status 502.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.code).toBe('launch.UNKNOWN');
     expect(error.errors).toEqual([]);
   });
@@ -165,7 +165,7 @@ describe('parseErrorEnvelope', () => {
       MESSAGES,
     );
 
-    expect(error.message).toBe('Launch API request failed with status 400.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.code).toBe('launch.UNKNOWN');
     expect(error.errors).toEqual([{}, {}, {}, { code: 'launch.X', message: 'second' }]);
   });
@@ -180,7 +180,7 @@ describe('parseErrorEnvelope', () => {
   it('falls back to the status when the body carries no errors array', () => {
     const error = parseErrorEnvelope(502, { nope: true }, MESSAGES);
 
-    expect(error.message).toBe('Launch API request failed with status 502.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.code).toBe('launch.UNKNOWN');
     expect(error.status).toBe(502);
     expect(error.errors).toEqual([]);
@@ -206,7 +206,7 @@ describe('parseErrorEnvelope', () => {
   it('falls back to the status message when the sole error entry carries no code or message', () => {
     const error = parseErrorEnvelope(500, { errors: [{}] }, MESSAGES);
 
-    expect(error.message).toBe('Launch API request failed with status 500.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.code).toBe('launch.UNKNOWN');
     expect(error.status).toBe(500);
     expect(error.errors).toEqual([{}]);
@@ -219,7 +219,7 @@ describe('parseErrorEnvelope', () => {
 
       expect(error.errors).toEqual([]);
       expect(error.code).toBe('launch.UNKNOWN');
-      expect(error.message).toBe('Launch API request failed with status 400.');
+      expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     },
   );
 
@@ -249,12 +249,12 @@ describe('parseErrorEnvelope', () => {
     const errorNull = parseErrorEnvelope(500, null, MESSAGES);
     const errorUndefined = parseErrorEnvelope(500, undefined, MESSAGES);
 
-    expect(errorNull.message).toBe('Launch API request failed with status 500.');
+    expect(errorNull.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(errorNull.code).toBe('launch.UNKNOWN');
     expect(errorNull.status).toBe(500);
     expect(errorNull.errors).toEqual([]);
 
-    expect(errorUndefined.message).toBe('Launch API request failed with status 500.');
+    expect(errorUndefined.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(errorUndefined.code).toBe('launch.UNKNOWN');
     expect(errorUndefined.status).toBe(500);
     expect(errorUndefined.errors).toEqual([]);
@@ -369,7 +369,7 @@ describe('diagnoseTransportError', () => {
       expect(diagnosed.cause).toBe(cause);
       expect(diagnosed.retryable).toBe(true);
       expect(diagnosed.message).toBe(
-        `Could not reach the Launch API (${code}). Check your network connection and try again.`,
+        `Could not reach Launch. Check your network connection and try again.`,
       );
     },
   );
@@ -385,7 +385,7 @@ describe('diagnoseTransportError', () => {
       expect(diagnosed).toBeInstanceOf(LaunchNetworkError);
       expect(diagnosed.cause).toBe(cause);
       expect(diagnosed.retryable).toBe(true);
-      expect(diagnosed.message).toBe('Could not reach the Launch API. Check your network connection and try again.');
+      expect(diagnosed.message).toBe('Could not reach Launch. Check your network connection and try again.');
     },
   );
 
@@ -398,7 +398,7 @@ describe('diagnoseTransportError', () => {
     expect(diagnosed).toBeInstanceOf(LaunchNetworkError);
     expect(diagnosed.retryable).toBe(true);
     expect(diagnosed.message).toBe(
-      'Could not reach the Launch API (ECONNRESET). Check your network connection and try again.',
+      'Could not reach Launch. Check your network connection and try again.',
     );
   });
 

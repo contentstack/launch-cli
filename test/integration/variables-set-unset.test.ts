@@ -237,7 +237,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--dotenv', file, '--data-dir', workDir], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toContain(`Line 2 of ${file} has no "=".`);
+    expect(error?.message).toContain(`The dotenv file ${file} has an invalid format. Check that each line is KEY=value.`);
     expect(sent.order).toEqual([]);
     expect(scope.isDone()).toBe(false);
   });
@@ -255,14 +255,14 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(sent.patch).toEqual([{ set: [{ key: 'LOCAL', value: '1' }] }]);
   });
 
-  it('exits 2 naming --dotenv and --data-dir when nothing is given and nothing is detected, sending no request', async () => {
+  it('exits 2 naming --var, --dotenv and --from-stack when nothing is given and nothing is detected, sending no request', async () => {
     const sent = wire();
     const scope = patchEndpoint(sent);
 
     const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--data-dir', workDir], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toMatch(/--dotenv.*--data-dir/);
+    expect(error?.message).toBe('No variables to set. Pass --var, --dotenv or --from-stack.');
     expect(sent.order).toEqual([]);
     expect(scope.isDone()).toBe(false);
   });
@@ -362,14 +362,14 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(prompts.messages).toEqual([]);
   });
 
-  it('exits 2 for two bare keys without a terminal, naming --dotenv -, and sends no request', async () => {
+  it('exits 2 for two bare keys without a terminal, naming --dotenv <path>, and sends no request', async () => {
     const sent = wire();
     patchEndpoint(sent);
 
     const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--var', 'A', 'B', '--data-dir', workDir], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toContain('--dotenv -');
+    expect(error?.message).toContain('--dotenv <path>');
     expect(sent.order).toEqual([]);
   });
 
@@ -398,7 +398,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--var', 'KEY=', '--data-dir', workDir], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe('KEY has an empty value. The Launch API does not accept one.');
+    expect(error?.message).toBe('KEY has an empty value. Pass KEY=<value>, or remove "=" to enter the value in the terminal.');
     expect(sent.order).toEqual([]);
   });
 
@@ -438,7 +438,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      "Another change to this environment's variables landed at the same moment, so nothing was changed. Run the command again.",
+      'The change was not saved because another update to this environment was in progress. Run the command again.',
     );
     expect(stdout).not.toContain('variables set');
   });
@@ -583,7 +583,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--from-stack', '--data-dir', workDir], config);
 
       expect(error?.oclif?.exit).toBe(2);
-      expect(error?.message).toBe("--from-stack requires --alias when there's no TTY.");
+      expect(error?.message).toBe('--alias is required with --from-stack.');
       expect(sent.order).toEqual([]);
     });
 

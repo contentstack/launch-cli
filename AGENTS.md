@@ -61,6 +61,7 @@ file and line that broke its rule, and each was proven red by reintroducing its 
 | `test/integration/deployments-request-bodies.test.ts` | A deployments mutation puts on the wire only the fields the management service DTO declares - `{commitHash?, uploadUid?}` for a create, `{deployment, reason?}` for a rollback - and never `environment`, which is the URL path. The service validates with `whitelist` and `forbidNonWhitelisted`, so any other key is a bare 400. | Live harness: `deployments:create` and `:rollback` sent `{environment, ...}` and failed with `Bad request` |
 | `test/integration/retired-commands.test.ts` (named commands) | Every `launch:…` command named anywhere in `src` - a retirement message, a failure hint, an example - is either a registered command or on `PLANNED_COMMANDS` with the ticket that builds it, and a command drops off that list once it ships. | Review: retirement messages and hints pointed at commands the beta does not have |
 | `test/guards/whole-number-flags.test.ts` | No source declares `Flags.integer`. A number flag is built with `wholeNumberFlag` in `src/core/catalog.ts`, whose parse throws a `FlagValueError` naming the flag and its range, so a bad value prints one sentence and exits 2 instead of oclif's `Parsing --limit` / `Expected an integer…` text. | Section 10.6: `--limit abc`, `--limit 0` and `--skip -1` printed raw oclif text |
+| `test/guards/message-wording.test.ts` | No message in `src` names the API behind Launch (it says "Launch") or prints an HTTP status. A response the CLI cannot read is worded once, by `malformed` in `src/transport/envelope.ts`. | CL-9055: several messages exposed backend detail |
 | `test/guards/narrow-terminal.test.ts` | The real list and detail tables (`env:list`, `env:get`, `deployments:list`, `deployments:get`, `projects:list`, `projects:get`), drawn at 30 to 100 columns, print no line wider than the terminal, no ellipsis, and every UID whole on one line; a detail table also prints every field label whole and never as a `FIELD`/`VALUE` record. `renderTable` shrinks the widest column first, never below `minWidth` (`UID_WIDTH` for UID and detail-value columns) or ten characters, never shrinks a `label` column, and wraps cell text instead of cutting it. When the columns cannot fit, a detail table prints `<field>  <value>` lines and any other table prints each record as a stacked `LABEL  value` list; a value that would not fit beside its label goes on its own line indented two spaces. A UID is never wrapped, so 26 columns (two spaces and a UID) is the narrowest terminal the guarantee holds for. | Section 10.9: only the first column shrank, so `env:list` stayed 135 wide and `deployments:list` cut the deployment UID; PR #302 review: detail labels broke mid-word near 45 columns |
 | `test/guards/prompt-funnel.test.ts` | Every prompt goes through `LaunchCommand`'s `ux`, built once as `cancelOnInterrupt(terminalUx)`, so Ctrl-C at any prompt exits 3. `terminalUx` (`src/core/terminal-ux.ts`) asks cli-utilities' own inquirer instance (`promptLibrary()`) directly, because `cliux.inquire` catches inquirer 12's `ExitPromptError` and calls `process.exit(130)` itself. In raw mode Ctrl-C reaches inquirer as typed input, not as a process `SIGINT`: an `@inquirer/core` prompt (input, list, checkbox, confirm) rejects with `ExitPromptError`, which the wrapper turns into `CancelledError`; the legacy `search-list` rejects with `AbortPromptError` and then raises a real `SIGINT`, so the wrapper cancels on the rejection at once and stays attached only to absorb that signal. The wrapper stays attached to `SIGINT` until the signal has reached every listener (it detaches in a microtask): inquirer's `cli-cursor` loads `signal-exit`, which re-raises `SIGINT` - exit 130 - when it finds itself the only listener, so a `once` listener made every list and checkbox prompt exit 130 (`src/core/interruptible-ux.test.ts` pins it). No source calls `cliux.inquire` / `prompt` / `confirm` under any name, hands `cliux` on as a value, imports a prompt library, uses `promptLibrary` outside `search-list.ts` and `terminal-ux.ts`, or uses `terminalUx` anywhere but that one funnel line; `search-list.ts` may register a type but never prompt. `test/integration/prompt-ctrl-c-on-a-terminal.test.ts` types a real Ctrl-C at each kind of prompt on a pseudo-terminal, because a simulated `SIGINT` is what let CL-8790 through. `test/support/pty/press-ctrl-c.py <marker> <command...>` (Python's stdlib `pty`, so `npm test` needs `python3`) runs the command on a pty, types Ctrl-C once `<marker>` is on screen and prints the exit code: negative for a signal death (-2 is SIGINT), 124 if `<marker>` never appeared, 125 if the command was still running 30 s later (it is killed). `ctrl-c-prompt.fixture.ts` calls `process.exit` with the error's exit code, as oclif's `Errors.handle` does for the CLI. | D2: Ctrl-C exited 130; CL-8790: it did again after cli-utilities 2 |
 
@@ -354,7 +355,7 @@ With no source flag, `set` on a terminal shows the `Add variables from` checklis
 prints a yellow `Skipped adding variables.` and sends nothing (sources that supply no variable print a yellow
 `No changes made.`). Without a terminal, `set` auto-detects `.env.local` then `.env`
 under `--data-dir`, always printing the file it chose, and fails with exit 2 when there is none. A bare `--var KEY` is a hidden prompt on a terminal, a stdin read for exactly one bare key without one, and
-exit 2 naming `--dotenv -` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
+exit 2 naming `--var <KEY>=<value>` and `--dotenv <path>` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
 the key, and an empty value inside a dotenv file is skipped with its key reported. No value reaches stdout, a
 prompt message, a confirmation or an error: `list` masks through `redactedColumn`, and a failed `PATCH` is worded from
 `ENVIRONMENT_ERROR_MESSAGES`. A code with no entry there falls back to the API's own message, which the
@@ -458,8 +459,8 @@ it and `layering.test.ts` lists it with no outgoing edges.
   with something unlisted anyway.
 
 `MissingInputError` names only the remedies that exist for the flag it is about: "set it in
-`.cs-launch.json`" only when the spec has a `configPath`, "run in an interactive terminal" only when
-it has a prompt (or, for `projects:create`, when the creator asks for it).
+`.cs-launch.json`" only when the spec has a `configPath`. It never tells the user to run in an
+interactive terminal: the message is read in CI, where that is not an option.
 
 **`projects:update` and client-side field limits.** The command sends `PUT /projects/:uid` with
 `{name?, description?}` - the only two fields `UpdateProjectInput` declares in
@@ -833,9 +834,10 @@ sleep and the socket listen to, exit 3. The header builder, `buildRequestHeaders
 (`sortDirection=asc`) through `ServerLogsApi.pages`, which follows `pageInfo.newestCursor` with the same window,
 `--search` and `--cursor` and prints each page as it arrives, so a window is never held in memory. `nextCursorOf`
 is the one rule for "this page leads to another": `hasNewer` true, a non-empty page and a non-blank cursor. The walk
-also ends after `MAX_PAGES` pages, and a logs service without `pageInfo` (before CL-7180) ends it after one. When the
+also ends after `MAX_PAGES` pages, and a logs service without `pageInfo` (before CL-7180) ends it after one. `--search` and `--cursor` are not
+refused on such a service: the CLI is released only once CL-7180 is live in every region. When the
 last page still leads on, at the cap or on Ctrl-C (exit 3, after the page in hand is printed), the command prints a
-`Resume with:` command whose `--since`/`--until` are the **absolute** window of the run: re-resolving a relative
+`To resume, run:` command whose `--since`/`--until` are the **absolute** window of the run: re-resolving a relative
 `--since` on resume would move the start past the cursor and silently skip the logs between. The cursor is opaque;
 the CLI prints it single-quoted and never parses it, and the server's `INVALID_CURSOR` is the only check on it.
 

@@ -115,7 +115,7 @@ describe('integration: launch:env:delete on the wire', () => {
     const { error } = await runCommand(deleteArgs('--env', ENV_UID), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm without an interactive terminal.`);
+    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
     expect([lookup.isDone(), removal.isDone()]).toEqual([true, false]);
     expect(onWire).toEqual([]);
   });

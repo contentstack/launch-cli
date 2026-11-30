@@ -32,7 +32,7 @@ const DEPLOYMENTS_PATH = `${ENV_PATH}/deployments`;
 const DEPLOYMENT_UID = randomBytes(12).toString('hex');
 const LIVE_URL = 'https://sample-project.contentstackapps.com';
 const DOMAIN_URL = 'https://production-sample-project.contentstackapps.com';
-const QUESTION = 'Which domain do you want to open?';
+const QUESTION = 'Choose a domain to open';
 const NOT_FOUND_LINE = 'Website URL not found.';
 
 const SCANNED = {

@@ -210,7 +210,7 @@ describe('variable setter with --from-stack', () => {
 
     await expect(
       setter.set({ ...SCOPE, vars: undefined, envFiles: undefined, dataDir: '/work', fromStack: true }),
-    ).rejects.toThrow("--from-stack requires --alias when there's no TTY.");
+    ).rejects.toThrow('--alias is required with --from-stack.');
     expect(patches).toEqual([]);
   });
 });

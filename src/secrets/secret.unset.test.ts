@@ -135,7 +135,7 @@ describe('SecretRemover.remove', () => {
   });
 
   it('U5 reports a 403 for every key, deletes each, and fails naming all of them', async () => {
-    const forbidden = new LaunchApiError(403, [{ message: 'You do not have permission to change the secrets of this environment.' }]);
+    const forbidden = new LaunchApiError(403, [{ message: 'Permission is needed to change the secrets of this environment.' }]);
     const { run, lines, removals } = harnessed({ keys: ['A', 'B'], failures: { A: forbidden, B: forbidden } });
 
     const error = (await run().catch((thrown: unknown) => thrown)) as SecretsNotRemovedError;
@@ -143,8 +143,8 @@ describe('SecretRemover.remove', () => {
     expect(error.message).toBe('2 of 2 secrets were not removed: A, B.');
     expect(removals).toHaveLength(2);
     expect(lines).toEqual([
-      'Secret A was not removed: You do not have permission to change the secrets of this environment.',
-      'Secret B was not removed: You do not have permission to change the secrets of this environment.',
+      'Secret A was not removed: Permission is needed to change the secrets of this environment.',
+      'Secret B was not removed: Permission is needed to change the secrets of this environment.',
     ]);
   });
 
@@ -229,7 +229,7 @@ describe('SecretRemover.remove', () => {
 
   it('lets a failure of the confirmation propagate before any request', async () => {
     const { removals } = harnessed({});
-    const refusal = new UsageError('Pass --yes to confirm without an interactive terminal.');
+    const refusal = new UsageError('Pass --yes to confirm.');
     const services = { ux: { print: () => undefined }, api: { secrets: { remove: async () => undefined } } } as unknown as ServiceContext;
     const remover = new SecretRemover(services, async () => {
       throw refusal;

@@ -3,13 +3,13 @@ import type { Loader } from '../core/loader';
 import type { UxLike } from '../core/prompt';
 import { RetryPolicy } from '../transport/retry-policy';
 import { LogTail } from './deployment.log-tail';
-import { classifyStatus, normalizeStatus } from './deployment.status';
+import { classifyStatus, DEPLOYMENT_WAIT_TIMEOUT_MS, normalizeStatus } from './deployment.status';
 import { deploymentLogLine } from './deployment.presenter';
 import type { Deployment, DeploymentLog } from './types';
 
+export { DEPLOYMENT_WAIT_TIMEOUT_MS };
 export const DEPLOYMENT_POLL_DELAY_MS = 2000;
 export const DEPLOYMENT_MAX_BACKOFF_STEPS = 5;
-export const DEPLOYMENT_WAIT_TIMEOUT_MS = 20 * 60 * 1000;
 export const DEPLOYMENT_MAX_POLL_ERRORS = 3;
 export const DEPLOYMENT_LOG_SETTLE_MS = 10_000;
 export const DEPLOYMENT_LOADER_MESSAGE = 'Loading deployment logs...';

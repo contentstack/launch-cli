@@ -149,7 +149,7 @@ describe('RestApiClient', () => {
     const promise = buildClient(http).request({ method: 'GET', path: '/projects', orgUid: blank });
 
     await expect(promise).rejects.toThrow(
-      'x-organization-uid was given a blank value; an unscoped Launch API request is never correct.',
+      '--org cannot be blank.',
     );
     expect(http.calls).toHaveLength(0);
   });
@@ -165,7 +165,7 @@ describe('RestApiClient', () => {
     });
 
     await expect(promise).rejects.toThrow(
-      'x-project-uid was given a blank value; an unscoped Launch API request is never correct.',
+      '--project cannot be blank.',
     );
     expect(http.calls).toHaveLength(0);
   });
@@ -297,7 +297,7 @@ describe('RestApiClient', () => {
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(401);
     expect(error.code).toBe('launch.UNKNOWN');
-    expect(error.message).toBe('Launch API request failed with status 401.');
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.errors).toEqual([]);
     expect(http.calls).toHaveLength(1);
   });
@@ -570,7 +570,7 @@ describe('RestApiClient', () => {
       .catch((e) => e)) as LaunchNetworkError;
 
     expect(error).toBeInstanceOf(LaunchNetworkError);
-    expect(error.message).toBe('Could not reach the Launch API (ENOTFOUND). Check your network connection and try again.');
+    expect(error.message).toBe('Could not reach Launch. Check your network connection and try again.');
     expect(error.cause).toBe(transportError);
     expect(http.calls).toHaveLength(3);
     expect(http.waits).toEqual([10, 20]);
@@ -838,11 +838,9 @@ describe('buildRequestHeaders', () => {
   });
 
   it.each([
-    ['orgUid', 'x-organization-uid'],
-    ['projectUid', 'x-project-uid'],
-  ])('refuses a blank %s rather than sending an unscoped request', async (field, header) => {
-    await expect(buildRequestHeaders(identity, { [field]: '  ' })).rejects.toThrow(
-      `${header} was given a blank value; an unscoped Launch API request is never correct.`,
-    );
+    ['orgUid', '--org'],
+    ['projectUid', '--project'],
+  ])('refuses a blank %s rather than sending an unscoped request', async (field, flag) => {
+    await expect(buildRequestHeaders(identity, { [field]: '  ' })).rejects.toThrow(`${flag} cannot be blank.`);
   });
 });

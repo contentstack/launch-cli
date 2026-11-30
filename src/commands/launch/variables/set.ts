@@ -1,6 +1,6 @@
 import { LaunchCommand } from '../../../core/launch-command';
 import { flagsFor, inputs } from '../../../core/inputs';
-import { aliasRequiresFromStack } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
 import { VariableSetter } from '../../../variables/variable.set';
 
 const setInputs = inputs({
@@ -30,7 +30,7 @@ export default class VariablesSet extends LaunchCommand<typeof setInputs> {
 
   static flags = flagsFor(setInputs);
 
-  static rules = [aliasRequiresFromStack];
+  static rules = [aliasRequiresFromStack, singleDotenv];
 
   async run(): Promise<void> {
     await new VariableSetter(this.services).set({

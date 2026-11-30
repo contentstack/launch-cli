@@ -421,7 +421,7 @@ describe('integration: launch:secrets:set on the wire', () => {
       'add',
       403,
       { errors: [{ code: 'launch.RBAC.FORBIDDEN', message: 'raw forbidden' }] },
-      'You do not have permission to change the secrets of this environment.',
+      'Permission is needed to change the secrets of this environment.',
     ],
     [
       'a 404 environment not found on an add',
@@ -442,7 +442,7 @@ describe('integration: launch:secrets:set on the wire', () => {
       'refresh',
       403,
       { errors: [{ code: 'launch.RBAC.FORBIDDEN' }] },
-      'You do not have permission to change the secrets of this environment.',
+      'Permission is needed to change the secrets of this environment.',
     ],
   ])('S9 exits 1 with the clear message for %s', async (_label, mode, status, body, message) => {
     const value = randomUUID();

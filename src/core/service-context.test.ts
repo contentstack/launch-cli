@@ -134,7 +134,7 @@ describe('buildServiceContext request wiring', () => {
     const rejection = context().api.projects.list({ org: 'org1' });
 
     await expect(rejection).rejects.toBeInstanceOf(SessionExpiredError);
-    await expect(rejection).rejects.toThrow('Your session has timed out. Run csdx auth:login to continue.');
+    await expect(rejection).rejects.toThrow('The session has timed out. Run csdx auth:login to continue.');
     expect(captured).toHaveLength(1);
     expect(captured[0].headers?.authtoken).toBe(token);
     expect(captured[0].headers?.authorization).toBeUndefined();

@@ -42,7 +42,7 @@ export class UploadsApi {
     );
 
     if (!isSignedUploadUrl(response)) {
-      throw malformed('The Launch API returned an upload response without an upload URL and uid.');
+      throw malformed('Unexpected response: an upload response without an upload URL and uid.');
     }
 
     return response;

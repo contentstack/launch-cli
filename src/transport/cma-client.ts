@@ -62,7 +62,7 @@ export function cmaHostOf(cma: string): string {
 
 async function connect(options: CmaSessionOptions): Promise<ContentstackClient> {
   if (options.cma === undefined || options.cma.trim() === '') {
-    throw new Error('No Contentstack Management API host is configured for this region.');
+    throw new UsageError('Contentstack is not configured for this region. Set the region with csdx config:set:region.');
   }
 
   managementSDKInitiator.init({ analyticsInfo: options.analyticsInfo });

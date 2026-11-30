@@ -172,7 +172,7 @@ describe('integration: launch:secrets:unset on the wire', () => {
     const { error, stdout } = await runCommand(unsetArgs(['API_TOKEN']), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm without an interactive terminal.`);
+    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
     expect(write.isDone()).toBe(false);
     expect(deleted).toEqual([]);
     expect(onWire).toEqual([]);
@@ -240,7 +240,7 @@ describe('integration: launch:secrets:unset on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toBe(
-      'Secret API_TOKEN was not removed: You do not have permission to change the secrets of this environment.\n',
+      'Secret API_TOKEN was not removed: Permission is needed to change the secrets of this environment.\n',
     );
     expect(error?.message).toBe('1 of 1 secret was not removed: API_TOKEN.');
     expect(stdout).not.toContain('raw forbidden');

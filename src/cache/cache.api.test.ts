@@ -79,7 +79,7 @@ describe('CacheApi', () => {
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error).toMatchObject({ status, exitCode: 1 });
-    expect((error as Error).message).toBe('Failed to start cache revalidation. Try again.');
+    expect((error as Error).message).toBe('The cache purge could not be started. Try again.');
     expect((error as Error).message).not.toContain('api text');
   });
 });

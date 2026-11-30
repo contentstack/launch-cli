@@ -38,7 +38,7 @@ const POST_PENDING = `POST ${LAUNCH_HUB_URL}:443${CANCEL_PATH}`;
 const BODYLESS = { badheaders: ['content-type'] };
 const RAW_REFUSAL = 'This deployment has progressed beyond the point where it can be cancelled.';
 const CANCEL_WORDING = `Deployment "${DEPLOYMENT_UID}" cannot be cancelled because it is no longer in progress.`;
-const STATUS_400_WORDING = 'Launch API request failed with status 400.';
+const STATUS_400_WORDING = 'The request failed. Try again; if it keeps happening, contact support.';
 
 let config: Interfaces.Config;
 let onWire: string[];
@@ -208,7 +208,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     const { error } = await runCommand(args('--deployment', DEPLOYMENT_UID), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm without an interactive terminal.`);
+    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
     expect(found.isDone()).toBe(true);
     expect(cancel.isDone()).toBe(false);
     expect(nock.pendingMocks()).toEqual([POST_PENDING]);

@@ -4,6 +4,7 @@ import { DEPLOYMENT_STATUSES, IN_FLIGHT_STATUSES, SUCCESS_STATUSES } from './typ
 export type StatusKind = 'in-flight' | 'success' | 'failure' | 'unknown';
 
 export const UNKNOWN_STATUS = 'UNKNOWN';
+export const DEPLOYMENT_WAIT_TIMEOUT_MS = 20 * 60 * 1000;
 
 function canonical(status: unknown): string | undefined {
   if (typeof status !== 'string') {

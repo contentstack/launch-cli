@@ -16,7 +16,7 @@ export function parseAssignment(token: string): Assignment {
   const key = (at === -1 ? token : token.slice(0, at)).trim();
 
   if (key === '') {
-    throw new UsageError('A variable needs a key before its value.');
+    throw new UsageError('A variable is missing its key. Use <KEY>=<value>.');
   }
 
   if (at === -1) {
@@ -26,7 +26,9 @@ export function parseAssignment(token: string): Assignment {
   const value = token.slice(at + 1);
 
   if (value.trim() === '') {
-    throw new UsageError(`${key} has an empty value. The Launch API does not accept one.`);
+    throw new UsageError(
+      `${key} has an empty value. Pass ${key}=<value>, or remove "=" to enter the value in the terminal.`,
+    );
   }
 
   return { key, value };

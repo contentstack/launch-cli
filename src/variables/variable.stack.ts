@@ -112,7 +112,7 @@ async function fromPickers(org: string, deps: StackImportDeps): Promise<Credenti
   const stacks = await api.stacks.list(org);
 
   if (stacks.length === 0) {
-    throw new UsageError('No stacks were found in this organization, or you have no access to any.');
+    throw new UsageError('No accessible stacks were found in this organization.');
   }
 
   const stack = chosenAt(
@@ -164,7 +164,7 @@ async function credentialsOf(request: StackImportRequest, deps: StackImportDeps)
   }
 
   if (!deps.services.isTTY) {
-    throw new UsageError("--from-stack requires --alias when there's no TTY.");
+    throw new UsageError('--alias is required with --from-stack.');
   }
 
   return fromPickers(request.org, deps);

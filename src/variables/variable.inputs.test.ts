@@ -69,11 +69,11 @@ describe('variable inputs', () => {
   });
 
   it('collects repeated --dotenv and --key occurrences in order', async () => {
-    const parsed = await Parser.parse(['--dotenv', 'a.env', '--dotenv', '-', '--key', 'X', 'Y'], {
+    const parsed = await Parser.parse(['--dotenv', 'a.env', '--dotenv', 'b.env', '--key', 'X', 'Y'], {
       flags: { dotenv: variableFlags.dotenv, key: variableFlags.key },
     });
 
-    expect(parsed.flags['dotenv']).toEqual(['a.env', '-']);
+    expect(parsed.flags['dotenv']).toEqual(['a.env', 'b.env']);
     expect(parsed.flags.key).toEqual(['X', 'Y']);
   });
 });

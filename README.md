@@ -326,7 +326,7 @@ FLAGS
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack Authentication (enable | disable)
-      --dotenv=<value>...    Path to a dotenv file, repeatable. Use - to read dotenv content from standard input
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
       --from-stack           Import the variables of a Contentstack stack. Asks for the stack and a delivery token on a
@@ -564,9 +564,9 @@ FLAGS
       --org=<value>         Organization UID
       --project=<value>     Project name or UID
       --search=<value>      Server logs only: show only lines containing this text, up to 256 characters
-      --since=<value>       Server logs only: start of the window, relative (45s, 30m, 12hr, 1d) or an ISO 8601
-                            timestamp with an offset. Defaults to one hour before --until. Server logs are kept for 24
-                            hours, so nothing older than that is returned
+      --since=<value>       Server logs only: start of the window, relative (45s, 30m, 12hr) or an ISO 8601 timestamp
+                            with an offset. Defaults to one hour before --until. Server logs are kept for 24 hours, so
+                            nothing older than that is returned
       --type=<value>        Kind of logs to read (deployment | server | live). Defaults to deployment
       --until=<value>       Server logs only: end of the window, relative (45s, 30m, 12hr) or an ISO 8601 timestamp with
                             an offset. Defaults to now
@@ -623,7 +623,7 @@ FLAGS
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack Authentication (enable | disable)
       --description=<value>  Project description (255 characters or fewer)
-      --dotenv=<value>...    Path to a dotenv file, repeatable. Use - to read dotenv content from standard input
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
       --env-name=<value>     Name of the environment created with the project (200 characters or fewer)
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
@@ -920,7 +920,7 @@ FLAGS
                            prompt
   -d, --data-dir=<value>   Current working directory
       --config=<value>     Path to the local '.cs-launch.json' file
-      --dotenv=<value>...  Path to a dotenv file, repeatable. Use - to read dotenv content from standard input
+      --dotenv=<value>...  Path to a dotenv file, absolute or relative to the current folder
       --env=<value>        Environment name or UID
       --from-stack         Import the variables of a Contentstack stack. Asks for the stack and a delivery token on a
                            terminal

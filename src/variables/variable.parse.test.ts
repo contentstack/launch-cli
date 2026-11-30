@@ -31,12 +31,12 @@ describe('variable parse', () => {
 
   it.each([[''], ['   '], ['=value'], ['  =value'], [':value']])('rejects a token with no key (%p)', (token) => {
     expect(() => parseAssignment(token)).toThrow(UsageError);
-    expect(() => parseAssignment(token)).toThrow('A variable needs a key before its value.');
+    expect(() => parseAssignment(token)).toThrow('A variable is missing its key. Use <KEY>=<value>.');
   });
 
   it.each([['KEY='], ['KEY=  '], ['KEY:']])('rejects an empty value and names the key (%p)', (token) => {
     expect(() => parseAssignment(token)).toThrow(UsageError);
-    expect(() => parseAssignment(token)).toThrow('KEY has an empty value. The Launch API does not accept one.');
+    expect(() => parseAssignment(token)).toThrow('KEY has an empty value. Pass KEY=<value>, or remove "=" to enter the value in the terminal.');
   });
 });
 

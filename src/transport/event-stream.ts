@@ -110,7 +110,7 @@ function jsonOrUndefined(text: string): unknown {
 
 function interrupted(): LaunchNetworkError {
   return new LaunchNetworkError(
-    'The connection to the Launch API was closed before the stream finished.',
+    'The connection to Launch closed before the logs finished. Run the command again.',
     undefined,
     true,
   );
@@ -187,7 +187,7 @@ export class EventStreamClient {
           () =>
             fail(
               new LaunchNetworkError(
-                `The connection to the Launch API went quiet: nothing was received for ${idleMs / 1000} seconds.`,
+                `The connection to Launch went quiet: nothing was received for ${idleMs / 1000} seconds.`,
                 undefined,
                 true,
               ),

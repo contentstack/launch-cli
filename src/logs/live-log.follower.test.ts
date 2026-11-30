@@ -128,7 +128,7 @@ describe('LiveLogFollower', () => {
 
     await run.follow();
 
-    expect(run.lines).toEqual(['2026-10-28 10:00:00.000:  boom', 'The live session ended (server limit). Run the command again to keep following.']);
+    expect(run.lines).toEqual(['2026-10-28 10:00:00.000:  boom', 'The live session reached its time limit. Run the command again to keep following.']);
   });
 
   it('T87: wraps a long line to the terminal width it was given', async () => {
@@ -159,7 +159,7 @@ describe('LiveLogFollower', () => {
 
     expect(run.lines).toEqual([
       '2026-10-28 10:00:00.000:  real',
-      'The live session ended (server limit). Run the command again to keep following.',
+      'The live session reached its time limit. Run the command again to keep following.',
     ]);
   });
 
@@ -281,7 +281,7 @@ describe('LiveLogFollower', () => {
     await expect(run.follow()).resolves.toBeUndefined();
 
     expect(run.lines[run.lines.length - 1]).toBe(
-      'The live session ended (server limit). Run the command again to keep following.',
+      'The live session reached its time limit. Run the command again to keep following.',
     );
     expect(run.opens()).toBe(1);
     expect(run.sleep).not.toHaveBeenCalled();
@@ -293,7 +293,7 @@ describe('LiveLogFollower', () => {
     await run.follow();
 
     expect(run.lines.slice(-2)).toEqual([
-      'The live session ended (server limit). Run the command again to keep following.',
+      'The live session reached its time limit. Run the command again to keep following.',
       YELLOW('No live server logs arrived during this session.'),
     ]);
   });
@@ -381,7 +381,7 @@ describe('LiveLogFollower', () => {
 
   it('T92: rejects with the interruption reason when the stream is aborted, handing the signal to the open', async () => {
     const run = harness([untilAborted()]);
-    const reason = new Error('Stopped following the logs.');
+    const reason = new Error('Ctrl-C pressed. Log session ended.');
 
     const outcome = run.follow().catch((caught: unknown) => caught);
     await Promise.resolve();
@@ -396,7 +396,7 @@ describe('LiveLogFollower', () => {
   });
 
   it('T93: an abort during the reconnect backoff cancels the sleep and opens nothing more', async () => {
-    const reason = new Error('Stopped following the logs.');
+    const reason = new Error('Ctrl-C pressed. Log session ended.');
     const run = harness([failing(dropped()), delivering([ENDED])]);
     run.sleep.mockImplementation(
       (ms: number, signal?: AbortSignal) =>
@@ -433,7 +433,7 @@ describe('LiveLogFollower', () => {
     expect(run.signals[0].aborted).toBe(true);
     expect(run.stop.signal.aborted).toBe(false);
     expect(run.lines).toHaveLength(2);
-    expect(run.lines[1]).toContain('The live session ended (server limit).');
+    expect(run.lines[1]).toContain('The live session reached its time limit.');
     expect(run.delays).toEqual([]);
     expect(run.events[run.events.length - 1]).toBe('stop');
   });
@@ -448,7 +448,7 @@ describe('LiveLogFollower', () => {
     await run.follow();
 
     expect(run.opens()).toBe(1);
-    expect(run.lines.filter((line) => line.startsWith('The live session ended'))).toHaveLength(1);
+    expect(run.lines.filter((line) => line.startsWith('The live session reached its time limit'))).toHaveLength(1);
     expect(run.delays).toEqual([]);
   });
 
@@ -465,7 +465,7 @@ describe('LiveLogFollower', () => {
   });
 
   it('T92: a stop that was already aborted reaches the connection signal at once', async () => {
-    const reason = new Error('Stopped following the logs.');
+    const reason = new Error('Ctrl-C pressed. Log session ended.');
     const run = harness([untilAborted()]);
     run.stop.abort(reason);
 

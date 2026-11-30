@@ -56,7 +56,7 @@ describe('DeploymentsApi', () => {
 
     await expect(new DeploymentsApi(client).list(SCOPE)).rejects.toThrow(LaunchApiError);
     await expect(new DeploymentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned a deployment list without a deployments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -64,7 +64,7 @@ describe('DeploymentsApi', () => {
     const { client } = fakeRestClient({ deployments: [] });
 
     await expect(new DeploymentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned a deployment list without a pagination block.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -72,7 +72,7 @@ describe('DeploymentsApi', () => {
     const { client } = fakeRestClient(null);
 
     await expect(new DeploymentsApi(client).list(SCOPE)).rejects.toThrow(
-      'The Launch API returned a deployment list without a deployments array.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -107,7 +107,7 @@ describe('DeploymentsApi', () => {
     const { client } = fakeRestClient({ uid: DEPLOYMENT });
 
     await expect(new DeploymentsApi(client).get({ ...SCOPE, deployment: DEPLOYMENT })).rejects.toThrow(
-      'The Launch API returned a deployment response without a deployment.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -144,7 +144,7 @@ describe('DeploymentsApi', () => {
     const { client } = fakeRestClient(undefined);
 
     await expect(new DeploymentsApi(client).get({ ...SCOPE, deployment: DEPLOYMENT })).rejects.toThrow(
-      'The Launch API returned a deployment response without a deployment.',
+      'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
     );
   });
 
@@ -166,7 +166,7 @@ describe('DeploymentsApi', () => {
       const failure = await new DeploymentsApi(client).latest(SCOPE).catch((error: Error) => error);
 
       expect(failure).toBeInstanceOf(LaunchApiError);
-      expect((failure as Error).message).toBe('The Launch API returned a deployment without a deployment uid.');
+      expect((failure as Error).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -217,7 +217,7 @@ describe('DeploymentsApi', () => {
       const failure = await new DeploymentsApi(client).create(SCOPE).catch((error: Error) => error);
 
       expect(failure).toBeInstanceOf(LaunchApiError);
-      expect((failure as Error).message).toBe('The Launch API returned a deployment without a deployment uid.');
+      expect((failure as Error).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
     },
   );
 
@@ -227,7 +227,7 @@ describe('DeploymentsApi', () => {
     const failure = await new DeploymentsApi(client).create(SCOPE).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(LaunchApiError);
-    expect((failure as Error).message).toBe('The Launch API returned a deployment response without a deployment.');
+    expect((failure as Error).message).toBe('Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.');
   });
 
   it('propagates a rejected create unchanged', async () => {
@@ -272,8 +272,8 @@ describe('DeploymentsApi', () => {
   });
 
   it.each([
-    ['launch.DEPLOYMENT.CREATE_FAILED', 'The deployment could not be started. Please try again or contact support.'],
-    ['launch.DEPLOYMENT.ROLLBACK_FAILED', 'The rollback could not be completed. Please try again or contact support.'],
+    ['launch.DEPLOYMENT.CREATE_FAILED', 'The deployment could not be started. Try again; if it keeps happening, contact support.'],
+    ['launch.DEPLOYMENT.ROLLBACK_FAILED', 'The rollback could not be completed. Try again; if it keeps happening, contact support.'],
   ])('words %s with the approved sentence', (code, sentence) => {
     const failure = new LaunchApiError(500, [{ code, message: 'raw' }], DEPLOYMENT_ERROR_MESSAGES);
 

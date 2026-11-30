@@ -20,7 +20,7 @@ export const SERVER_ONLY_LOG_TYPES: readonly LogType[] = ['server'];
 
 export const MAX_SEARCH_LENGTH = 256;
 
-const SINCE_FORMATS = 'relative (45s, 30m, 12hr, 1d) or an ISO 8601 timestamp with an offset';
+const SINCE_FORMATS = 'relative (45s, 30m, 12hr) or an ISO 8601 timestamp with an offset';
 
 const UNTIL_FORMATS = 'relative (45s, 30m, 12hr) or an ISO 8601 timestamp with an offset';
 

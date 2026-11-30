@@ -237,7 +237,7 @@ describe('variable stack import without --alias', () => {
     const error = await importFromStack({ org: 'org1' }, { services, savedToken }).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(UsageError);
-    expect((error as UsageError).message).toBe("--from-stack requires --alias when there's no TTY.");
+    expect((error as UsageError).message).toBe('--alias is required with --from-stack.');
     expect(calls).toEqual([]);
     expect(asked).toEqual([]);
   });
@@ -288,7 +288,7 @@ describe('variable stack import without --alias', () => {
     const { services, calls } = fakes({ stacks: [] });
 
     await expect(importFromStack({ org: 'org1' }, { services, savedToken: NOTHING_SAVED })).rejects.toThrow(
-      'No stacks were found in this organization, or you have no access to any.',
+      'No accessible stacks were found in this organization.',
     );
     expect(calls).toEqual(['stacks:org1']);
   });
@@ -324,12 +324,12 @@ describe('variable stack import without --alias', () => {
       CancelledError,
     );
 
-    const failing = new StackLookupError('the stacks of this organization', 'boom');
+    const failing = new StackLookupError('The stacks', 'boom');
     const stacks = fakes({ stacks: failing });
 
     await expect(importFromStack({ org: 'org1' }, { services: stacks.services, savedToken: NOTHING_SAVED })).rejects.toBe(failing);
 
-    const tokenFailure = new StackLookupError('the delivery tokens of stack blt1', 'boom');
+    const tokenFailure = new StackLookupError('The delivery tokens of stack blt1', 'boom');
     const tokens = fakes({ answers: { Stack: '0' }, tokens: tokenFailure });
 
     await expect(importFromStack({ org: 'org1' }, { services: tokens.services, savedToken: NOTHING_SAVED })).rejects.toBe(tokenFailure);

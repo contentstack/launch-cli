@@ -56,7 +56,7 @@ describe('DeploymentLogsApi', () => {
 
       await expect(reading).rejects.toThrow(LaunchApiError);
       await expect(reading).rejects.toThrow(
-        'The Launch API returned a deployment log page without a deploymentLogs array.',
+        'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
       );
     },
   );

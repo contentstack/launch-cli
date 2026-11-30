@@ -138,7 +138,7 @@ describe('LaunchCommand.catch', () => {
   }
 
   it.each([
-    [new MissingInputError('org', { config: true, prompt: true }), 2],
+    [new MissingInputError('org', { config: true }), 2],
     [new UsageError('No project named "ghost" found in this organization.'), 2],
     [new CancelledError(), 3],
     [new LaunchApiError(404, [{ code: 'launch.SOMETHING.ELSE', message: 'the api said no' }]), 1],
@@ -262,7 +262,7 @@ describe('LaunchCommand.confirm', () => {
     expect(rejection).toBeInstanceOf(UsageError);
     expect(inquired).toEqual([]);
     expect(reported.message).toBe(
-      'Delete project "marketing-site"? Pass --yes to confirm without an interactive terminal.',
+      'Delete project "marketing-site"? Pass --yes to confirm.',
     );
     expect(reported.oclif.exit).toBe(2);
     spy.mockRestore();

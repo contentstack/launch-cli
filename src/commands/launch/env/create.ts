@@ -3,7 +3,7 @@ import { flagsFor, inputs } from '../../../core/inputs';
 import { defaultWatchTiming } from '../../../deployments/deployment.watcher';
 import { EnvironmentCreator } from '../../../environments/environment.create';
 import { serverCommandFrameworkGate, withEnvironmentWording } from '../../../environments/environment.inputs';
-import { aliasRequiresFromStack } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
 
 const createInputs = inputs({
   org: { required: true },
@@ -37,7 +37,7 @@ export default class EnvironmentsCreate extends LaunchCommand<typeof createInput
 
   static flags = withEnvironmentWording(flagsFor(createInputs));
 
-  static rules = [serverCommandFrameworkGate, aliasRequiresFromStack];
+  static rules = [serverCommandFrameworkGate, aliasRequiresFromStack, singleDotenv];
 
   async run(): Promise<void> {
     const resolved = this.resolved;

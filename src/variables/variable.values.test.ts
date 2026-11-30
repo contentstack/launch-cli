@@ -85,12 +85,15 @@ describe('variable values', () => {
     expect(prompts).toEqual([]);
   });
 
-  it('exits as a usage error naming --dotenv - for two bare keys without a terminal, reading nothing', async () => {
+  it('exits as a usage error naming --dotenv <path> for two bare keys without a terminal, reading nothing', async () => {
     const { deps, prompts, stdinReads } = fakes([], 'ignored');
     const bare = [{ key: 'A', value: undefined }, { key: 'B', value: undefined }];
 
     await expect(completeValues(bare, deps(false))).rejects.toThrow(UsageError);
-    await expect(completeValues(bare, deps(false))).rejects.toThrow('--dotenv -');
+    await expect(completeValues(bare, deps(false))).rejects.toThrow(
+      '2 variables have no value, and only one value can be piped in. ' +
+        'Pass the others as --var <KEY>=<value>, or use --dotenv <path>.',
+    );
     expect(stdinReads).toEqual([]);
     expect(prompts).toEqual([]);
   });
@@ -100,7 +103,7 @@ describe('variable values', () => {
 
     await expect(completeValues([{ key: 'API_KEY', value: undefined }], deps(false))).rejects.toThrow(UsageError);
     await expect(completeValues([{ key: 'API_KEY', value: undefined }], deps(false))).rejects.toThrow(
-      'No value for API_KEY was piped in.',
+      'No value for API_KEY was piped in. Pipe the value into --var API_KEY.',
     );
   });
 

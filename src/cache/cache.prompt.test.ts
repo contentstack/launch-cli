@@ -40,7 +40,7 @@ describe('promptForCriterion', () => {
     expect(payloads).toHaveLength(2);
     expect(payloads[0]).toMatchObject({
       type: 'list',
-      message: 'What do you want to purge?',
+      message: 'Choose what to purge',
       choices: [
         { name: 'Path', value: 'path' },
         { name: 'Cache tags', value: 'tags' },
@@ -58,7 +58,7 @@ describe('promptForCriterion', () => {
 
     expect(target).toEqual({ path: { path: '/blog', isPrefix: true, typed: '/blog' } });
     expect(payloads.map((payload) => payload.message)).toEqual([
-      'What do you want to purge?',
+      'Choose what to purge',
       'Path to purge (for example /blog)',
       'Purge everything under this path? (prefix match)',
     ]);

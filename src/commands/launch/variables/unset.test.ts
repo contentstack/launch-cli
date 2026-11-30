@@ -108,7 +108,7 @@ describe('launch:variables:unset', () => {
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
     expect(error.message).toBe(
-      'Are you sure you want to remove the variable API_KEY from the "staging" environment? Pass --yes to confirm without an interactive terminal.',
+      'Are you sure you want to remove the variable API_KEY from the "staging" environment? Pass --yes to confirm.',
     );
     expect(inquired).toEqual([]);
     expect(updates).toEqual([]);

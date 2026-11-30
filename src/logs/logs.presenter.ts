@@ -82,7 +82,7 @@ export function serverLogsResumeLine(resume: ServerLogsResume): string {
   const search = resume.search === undefined ? '' : ` --search ${shellQuoted(resume.search)}`;
 
   return (
-    `Resume with: ${deploymentLogsHint(resume, resume.deployment)} ${window}` +
+    `To resume, run:\n  ${deploymentLogsHint(resume, resume.deployment)} ${window}` +
     `${search} --cursor ${shellQuoted(resume.cursor)}`
   );
 }
@@ -103,7 +103,7 @@ export function serverLogsRetentionLine(clampedFrom: number, outputIsTTY: boolea
 }
 
 export function stoppedFollowingLine(outputIsTTY: boolean): string {
-  return styled('Stopped following the logs.', 'yellow', outputIsTTY);
+  return styled('Ctrl-C pressed. Log session ended.', 'yellow', outputIsTTY);
 }
 
 export function liveSessionLine(endsAt: number, outputIsTTY: boolean): string {
@@ -111,7 +111,7 @@ export function liveSessionLine(endsAt: number, outputIsTTY: boolean): string {
 }
 
 export function liveSessionEndedLine(): string {
-  return 'The live session ended (server limit). Run the command again to keep following.';
+  return 'The live session reached its time limit. Run the command again to keep following.';
 }
 
 export function noLiveLinesLine(outputIsTTY: boolean): string {
@@ -133,7 +133,7 @@ export function deploymentStatusLine(deployment: Deployment, status: string): st
 
 export function logsWaitTimedOutMessage(status: string, scope: DeploymentScopeLabels, deployment: string): string {
   return (
-    `Stopped waiting after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes; ` +
-    `the deployment was still ${status}. Run ${deploymentLogsHint(scope, deployment)} again to keep following it.`
+    `Timed out after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes; the deployment is still ${status}.\n` +
+    `To keep following it, run:\n  ${deploymentLogsHint(scope, deployment)}`
   );
 }

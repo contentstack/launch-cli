@@ -184,8 +184,7 @@ describe('onlyWithValueOf', () => {
 
     expect(() => rule(...typed({ 'server-cmd': 'npm start', framework: 'NEXTJS' }))).toThrow(UsageError);
     expect(() => rule(...typed({ 'server-cmd': 'npm start', framework: 'NEXTJS' }))).toThrow(
-      '--server-cmd is only supported when --framework is one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER; ' +
-        '--framework is NEXTJS.',
+      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
     );
   });
 
@@ -210,7 +209,7 @@ describe('requireValueOf', () => {
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'GitHub')).not.toThrow();
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(UsageError);
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(
-      '--branch is only supported when --type is one of GitHub; --type is FileUpload.',
+      '--branch cannot be used with --type FileUpload. Use --type GitHub.',
     );
   });
 });
