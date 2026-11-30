@@ -103,7 +103,7 @@ describe('variable values', () => {
 
     await expect(completeValues([{ key: 'API_KEY', value: undefined }], deps(false))).rejects.toThrow(UsageError);
     await expect(completeValues([{ key: 'API_KEY', value: undefined }], deps(false))).rejects.toThrow(
-      '--var API_KEY is missing its value. Use --var API_KEY=<value>.',
+      'No value for API_KEY was piped in. Pipe the value into --var API_KEY.',
     );
   });
 

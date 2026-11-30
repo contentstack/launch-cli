@@ -807,7 +807,8 @@ sleep and the socket listen to, exit 3. The header builder, `buildRequestHeaders
 (`sortDirection=asc`) through `ServerLogsApi.pages`, which follows `pageInfo.newestCursor` with the same window,
 `--search` and `--cursor` and prints each page as it arrives, so a window is never held in memory. `nextCursorOf`
 is the one rule for "this page leads to another": `hasNewer` true, a non-empty page and a non-blank cursor. The walk
-also ends after `MAX_PAGES` pages, and a logs service without `pageInfo` (before CL-7180) ends it after one. When the
+also ends after `MAX_PAGES` pages, and a logs service without `pageInfo` (before CL-7180) ends it after one. `--search` and `--cursor` are not
+refused on such a service: the CLI is released only once CL-7180 is live in every region. When the
 last page still leads on, at the cap or on Ctrl-C (exit 3, after the page in hand is printed), the command prints a
 `To resume, run:` command whose `--since`/`--until` are the **absolute** window of the run: re-resolving a relative
 `--since` on resume would move the start past the cursor and silently skip the logs between. The cursor is opaque;

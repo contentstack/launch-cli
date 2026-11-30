@@ -240,7 +240,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: cee68ea73dd23aee4f2163f7d6eed75964cbd7c7d313f1cf2bafb6c22d0957e7
+  checksum: 7fb194631daf9b8922cb2b67c0bbd19705baea0c4909f7fcae3a4e9848708f8f
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -407,9 +407,9 @@ fileignoreconfig:
 - filename: src/variables/variable.unset.ts
   checksum: 4050a023edd3c6db1507eb2d0f2815d8c0c03622b2810b4977a8fba6e83818fe
 - filename: src/variables/variable.values.test.ts
-  checksum: ba5dffe048f27b6b2f47447b8704463108918c27c3bb9ecfe9749da4ecc42cf5
+  checksum: cdedaa03735077efdfac3cfdc8a05e7f13e1fc3f1bc2274b8ed9f493f496d43c
 - filename: src/variables/variable.values.ts
-  checksum: 96ce50804537276336ce6e1f9c551ccda143496af3d8f9af48cde290d3b47385
+  checksum: 9e078c80c9dd18d9cc9db43c58c702bf9e14d60bbd4d1d2efc41227e754c0fbc
 - filename: src/variables/variable.writer.test.ts
   checksum: 7991a4ba0c58f187dfebf01092642459ce89b297f453159ca8e0953a2ee7e2b8
 - filename: src/variables/variable.writer.ts
@@ -531,7 +531,7 @@ fileignoreconfig:
 - filename: test/integration/usage-errors.test.ts
   checksum: 6cbb2c552e3c9a08a91474ffe907c67926343c2f2cb9297125163b765ec53e60
 - filename: src/projects/project.create.ts
-  checksum: 2c905851ca1a5a4d5a5f74e5d0c9ceab043ae789e3fb4715f6040252b06283e8
+  checksum: 447506e08f2841e636f50fc0d92341d92c25837b3d4b4489c6d071f2c8865d8b
 - filename: src/core/errors.ts
   checksum: dee8ba2e978b65d5b16f915846b1adc5560a4bf2932b1a4482b451119bca7f41
 - filename: src/organizations/organization.errors.ts
