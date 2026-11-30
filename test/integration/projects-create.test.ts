@@ -1306,7 +1306,8 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      `Already linked to project ${other} by ${join(dataDir, '.cs-launch.json')}. Remove that file to create a new project.`,
+      `Config file ${join(dataDir, '.cs-launch.json')} already links this folder to project ${other}. ` +
+        'Remove that file to create a new project.',
     );
     expect(error?.message).not.toContain('--config');
     expect(signed.isDone()).toBe(false);

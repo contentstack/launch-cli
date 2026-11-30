@@ -36,45 +36,57 @@ export class ConfigFileError extends UsageError {
   }
 }
 
-function disagreement(path: string): ConfigFileError {
+const SKIP_HINT = ' Pass --org and --project to skip it.';
+
+function disagreement(path: string, entries: [string, unknown][]): ConfigFileError {
+  const blocks = entries.map(([branch]) => branch).join(', ');
+
   return new ConfigFileError(
-    `${path} links to more than one project. Pass --org and --project to choose one.`,
-    'it links to more than one project',
+    `Config file ${path} does not agree on one project (blocks: ${blocks}). ` +
+      'Pass --org and --project to choose one.',
+    'its blocks do not agree on one project',
   );
 }
 
 const SYSTEM_REASON = /^[A-Z0-9_]+: (.+?)(?:, [a-z]+(?: '.*')?)?$/;
 
-function systemReason(error: unknown): string | undefined {
-  const message = (error as { message?: unknown } | null)?.message;
+export function systemReason(error: unknown): string | undefined {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+
+  if (code === 'EISDIR') {
+    return 'it is a folder, not a file';
+  }
 
   return typeof message === 'string' ? SYSTEM_REASON.exec(message)?.[1] : undefined;
 }
 
-function unreadable(path: string, error: unknown): ConfigFileError {
+function unreadable(path: string, error: unknown, skippable: boolean): ConfigFileError {
   const reason = systemReason(error);
+  const problem =
+    reason === undefined ? `Could not read config file ${path}.` : `Could not read config file ${path}: ${reason}.`;
 
-  return new ConfigFileError(
-    reason === undefined ? `Could not read ${path}` : `Could not read ${path}: ${reason}`,
-    'it could not be read',
-  );
+  return new ConfigFileError(`${problem}${skippable ? SKIP_HINT : ''}`, 'it could not be read');
 }
 
-function invalidJson(path: string): ConfigFileError {
-  return new ConfigFileError(`${path} is not valid JSON.`, 'it is not valid JSON');
+function invalidJson(path: string, skippable: boolean): ConfigFileError {
+  return new ConfigFileError(
+    `Config file ${path} is not valid JSON.${skippable ? SKIP_HINT : ''}`,
+    'it is not valid JSON',
+  );
 }
 
 function notProjectConfig(path: string): ConfigFileError {
   return new ConfigFileError(
-    `${path} is not a Launch project config. Expected a "project" block with "uid" and "organizationUid".`,
+    `Config file ${path} is not a Launch project config. ` +
+      'Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.',
     'it is not a Launch project config',
   );
 }
 
 export function alreadyLinked(uid: string, path: string): ConfigFileError {
   return new ConfigFileError(
-    `Already linked to project ${uid} by ${path}. Remove that file to create a new project.`,
-    `it is already linked to project ${uid}`,
+    `Config file ${path} already links this folder to project ${uid}. Remove that file to create a new project.`,
+    `it already links this folder to project ${uid}`,
   );
 }
 
@@ -104,7 +116,7 @@ function agreedBlock(entries: [string, unknown][], path: string): ProjectConfig 
     return configFrom(first);
   }
 
-  throw disagreement(path);
+  throw disagreement(path, entries);
 }
 
 export class ProjectConfigStore {
@@ -204,7 +216,7 @@ export class ProjectConfigStore {
     const read = this.read();
 
     if (read === undefined) {
-      return this.unusable(`Config file not found: ${this.path}`);
+      return this.unusable(`--config file not found: ${this.path}`);
     }
 
     if (read instanceof ConfigFileError) {
@@ -224,7 +236,7 @@ export class ProjectConfigStore {
     try {
       contents = readFileSync(this.path, 'utf8');
     } catch (error) {
-      return unreadable(this.path, error);
+      return unreadable(this.path, error, !this.required);
     }
 
     let parsed: unknown;
@@ -232,7 +244,7 @@ export class ProjectConfigStore {
     try {
       parsed = JSON.parse(contents);
     } catch {
-      return invalidJson(this.path);
+      return invalidJson(this.path, !this.required);
     }
 
     return isBlock(parsed) ? parsed : notProjectConfig(this.path);

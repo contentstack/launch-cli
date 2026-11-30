@@ -649,8 +649,8 @@ which records the project it created. It merges into every branch block, keeping
 finds there; it writes a single `project` block into a missing file or one holding an empty object; it refuses, as a
 `UsageError`, to overwrite a block that already names a different project; and it **never
 overwrites a file it cannot parse as a config object**: invalid JSON, an array or any other non-object root, or a path it cannot read is a
-`UsageError` ending "It was left unchanged.", whether or not the user named the path. The create
-reports that line and still exits 0, because the project exists; losing a user's file to recover
+`ConfigFileError` (a `UsageError` that also carries a short `reason`, such as "it is not valid JSON"), whether or not the user named the path. The create
+prints "Project created, but config file <path> could not be saved: <reason>", tells the user to replace the file's content (or create the file) with the JSON it shows, and still exits 0, because the project exists; losing a user's file to recover
 from a typo in it is the wrong trade. A missing file is simply written fresh.
 
 `LaunchCommand` reads the default-location file only when a resolution spec first needs a value from
