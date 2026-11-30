@@ -1893,6 +1893,19 @@ describe('ProjectCreator writing the project config', () => {
     expect(notice).toContain(`Create ${join('no-such-folder', 'site-a.json')} with this content, or pass --org and --project`);
   });
 
+  it('names a .cs-launch.json outside the project folder by its path', async () => {
+    const elsewhere = join(dataDir, 'no-such-folder', '.cs-launch.json');
+    jest.spyOn(process, 'cwd').mockReturnValue(dataDir);
+    const { creator, printed } = harness();
+
+    await expect(creator.create(gitRequest({ configPath: elsewhere }))).resolves.toBeUndefined();
+
+    const notice = printed.find((line) => line.startsWith('Project created, but .cs-launch.json could not be saved:'));
+
+    expect(notice).toContain(`Create ${join('no-such-folder', '.cs-launch.json')} with this content, or pass --org`);
+    expect(notice).not.toContain('in the project folder');
+  });
+
   it('omits the project name when the api returns a project without one', async () => {
     const { creator } = harness({ createdProject: { uid: PROJECT_UID } });
 

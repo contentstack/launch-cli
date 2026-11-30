@@ -195,7 +195,8 @@ export class ProjectCreator {
       const reason = messageOf(error);
 
       const file = basename(path);
-      const where = file === PROJECT_CONFIG_FILE ? `${file} in the project folder` : shownPath(path);
+      const inProjectFolder = resolve(path) === resolve(request.dataDir, PROJECT_CONFIG_FILE);
+      const where = inProjectFolder ? `${file} in the project folder` : shownPath(path);
       const fix = existsSync(path) ? `Replace the content of ${where} with this` : `Create ${where} with this content`;
       const content = JSON.stringify({ [DEFAULT_BLOCK_KEY]: config }, null, 2);
 

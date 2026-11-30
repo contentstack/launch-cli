@@ -17,7 +17,7 @@ async function valueFromStdin(key: string, readStdin: () => Promise<string>): Pr
   const value = (await readStdin()).replace(/\r?\n$/, '');
 
   if (value.trim() === '') {
-    throw new UsageError(`--var ${key} is missing its value. Use --var ${key}=<value>.`);
+    throw new UsageError(`No value for ${key} was piped in. Pipe the value into --var ${key}.`);
   }
 
   return value;
