@@ -1305,8 +1305,10 @@ describe('integration: launch:projects:create on the wire', () => {
     );
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toContain(`This folder already belongs to project ${other}.`);
-    expect(error?.message).toContain(`To create a new project, rename or delete ${join(dataDir, '.cs-launch.json')}.`);
+    expect(error?.message).toBe(
+      `Config file ${join(dataDir, '.cs-launch.json')} already links this folder to project ${other}. ` +
+        'Remove that file to create a new project.',
+    );
     expect(error?.message).not.toContain('--config');
     expect(signed.isDone()).toBe(false);
     expect(create.scope.isDone()).toBe(false);

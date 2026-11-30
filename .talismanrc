@@ -97,7 +97,7 @@ fileignoreconfig:
     - "'SECRET=hunter2'"
     - "formFieldKey"
 - filename: test/integration/projects-create.test.ts
-  checksum: d3734e182526f2ebf894789703a16b0f92e2acd9c5bb140b5ebfa8c17b93f406
+  checksum: 531f1dee468b8dd95acba2e173e6014d4d57d448526464b837d32a8a85409cf7
 - filename: test/fixtures/README.md
   checksum: d801c84c8b7d7f38f967573e9a3a70da4405b7cbcbf10d2a6e5be3d65fb3daa1
   allowed_patterns:
@@ -240,7 +240,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 2907183abb9967a50f7d716d5eddfca46d9c76c31cde0bee278237950033b873
+  checksum: 663151074f2625b2aaf9ddb6c311905893ec66052fd3feb0a89f8d4cf5e78ffd
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -251,9 +251,9 @@ fileignoreconfig:
     - "a test passes `var`, `env-file` and `from-stack`"
     - "an in-flight secret registry to redact against"
 - filename: src/core/project-config.ts
-  checksum: 9f0c3b2633d311d9f51ea57d3ec6a081b0102c9ebdb3cf37f08f46d00267e069
+  checksum: c868984a8255d872fc90ef8d8579e8bc52b185d8aa198a690741511319b736a7
 - filename: src/core/project-config.test.ts
-  checksum: 55746e82d59077579975cf306633a03e6c2471b89fe29ab549c2050113a82c60
+  checksum: fa4baad54f853d2cbae62003d44bd33b4dd902b138a711985feae2f5d2094478
 - filename: src/core/resolve.ts
   checksum: 9034fd367a409bde09545b372e3dd1e7d0e69b83c7386870dabd7c9c2945344e
 - filename: src/core/resolve.test.ts
@@ -269,13 +269,13 @@ fileignoreconfig:
 - filename: test/integration/projects-delete.test.ts
   checksum: 6c19b9babbb8eeded4f28ad2cad829e02ca42af1f1f3136de86dcac1e0296adb
 - filename: src/core/launch-command.ts
-  checksum: 51867dc4e040a1697154060935756b9014498d88b119d9c1d2cc80a55590c014
+  checksum: 9928b75e246384b78ba74b4a073e5e5bca24806161d201b58acc10a18672345f
 - filename: src/core/launch-command.test.ts
   checksum: a6cf969cf7fe7e302485cfa67d9a19a038a506ba3710088a5881f2a8658db520
 - filename: src/projects/project.inputs.test.ts
   checksum: 6a4b323f9d6f147d0773ec608ce6313442518c1bcaf18f9e86225d5772472c8d
 - filename: test/integration/projects-command-flows.test.ts
-  checksum: 8346d9738fb7feabe9c199806ba3e13443dff1cdfb8165fa4ef95c65723d80b6
+  checksum: dcf6fbe79967fc2bd7548a82b17e623303b805e31939cff1fd0bf03c725860cb
 - filename: src/core/redact.test.ts
   checksum: ae497ea8c3a4c3f12217d2c4c028a1da3d1324e18362d68c355ba8120902bcb3
 - filename: src/commands/launch/projects/list.test.ts
@@ -285,7 +285,7 @@ fileignoreconfig:
 - filename: src/commands/launch/projects/get.test.ts
   checksum: 914afb97915df7afdaa3a5d2d1c276454407f008a3f012aeb8f9856a9180dba0
 - filename: test/integration/projects-list-command.test.ts
-  checksum: 038f5cd182e1fd0105e6e10dde7f5068a0c15883222450f72ea3904890a56c0c
+  checksum: d8cfbc903a99f0b7367ecc4ac3f8b5c092ad9396b176203b93a6a110aadb85d7
 - filename: src/functions/cloud-functions.test.ts
   checksum: 4313016056f230ce879b79fa2f1e69bd7a6a8b0a831e2d5a8f4709a401fbe29d
 - filename: src/functions/function.errors.ts
@@ -531,7 +531,7 @@ fileignoreconfig:
 - filename: test/integration/usage-errors.test.ts
   checksum: 6cbb2c552e3c9a08a91474ffe907c67926343c2f2cb9297125163b765ec53e60
 - filename: src/projects/project.create.ts
-  checksum: 447506e08f2841e636f50fc0d92341d92c25837b3d4b4489c6d071f2c8865d8b
+  checksum: ffa8a52b365d01235b49a7b9ea4e2a09f29fb5b142fc8b680c8583f6dc14455f
 - filename: src/core/errors.ts
   checksum: dee8ba2e978b65d5b16f915846b1adc5560a4bf2932b1a4482b451119bca7f41
 - filename: src/organizations/organization.errors.ts

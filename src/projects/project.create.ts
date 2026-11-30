@@ -1,13 +1,17 @@
 import { existsSync } from 'node:fs';
 import { basename, relative, resolve, sep } from 'node:path';
 
-import { PROJECT_CONFIG_FILE } from '../core/constants';
-import { LaunchError, UsageError } from '../core/errors';
+import { LaunchError } from '../core/errors';
 import type { ProjectConfig } from '../core/project-config';
-import { DEFAULT_BLOCK_KEY, ProjectConfigStore } from '../core/project-config';
+import {
+  ConfigFileError,
+  DEFAULT_BLOCK_KEY,
+  ProjectConfigStore,
+  alreadyLinked,
+  systemReason,
+} from '../core/project-config';
 import { askText, needInput } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
-import { messageOf } from '../core/values';
 import type { WatchTiming } from '../deployments/deployment.watcher';
 import { EnvironmentBuilder } from '../environments/environment.builder';
 import { ENVIRONMENT_NAME_MAX_LENGTH } from '../environments/environment.inputs';
@@ -192,17 +196,15 @@ export class ProjectCreator {
     try {
       new ProjectConfigStore(path).save(config);
     } catch (error) {
-      const reason = messageOf(error);
-
-      const file = basename(path);
-      const inProjectFolder = resolve(path) === resolve(request.dataDir, PROJECT_CONFIG_FILE);
-      const where = inProjectFolder ? `${file} in the project folder` : shownPath(path);
+      const reason =
+        error instanceof ConfigFileError ? error.reason : (systemReason(error) ?? 'it could not be written');
+      const where = shownPath(path);
       const fix = existsSync(path) ? `Replace the content of ${where} with this` : `Create ${where} with this content`;
       const content = JSON.stringify({ [DEFAULT_BLOCK_KEY]: config }, null, 2);
 
       this.services.ux.print(
-        `Project created, but ${file} could not be saved: ${reason}\n` +
-          `${fix}, or pass --org and --project in every command:\n\n${content}`,
+        `Project created, but config file ${where} could not be saved: ${reason}\n` +
+          `${fix} so later commands find the project:\n\n${content}`,
       );
     }
   }
@@ -232,10 +234,7 @@ export class ProjectCreator {
       return;
     }
 
-    throw new UsageError(
-      `This folder already belongs to project ${linked.uid}.\n` +
-        `To create a new project, rename or delete ${shownPath(request.configPath)}.`,
-    );
+    throw alreadyLinked(linked.uid as string, shownPath(request.configPath));
   }
 
   /**

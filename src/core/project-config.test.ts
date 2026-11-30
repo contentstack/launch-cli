@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { UsageError } from './errors';
+import type { ConfigFileError } from './project-config';
 import { DEFAULT_BLOCK_KEY, ProjectConfigStore, configSourceNotice } from './project-config';
 
 const tempDirs: string[] = [];
@@ -36,7 +37,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`No config file found at '${path}'.`);
+    expect(() => store.load()).toThrow(`--config file not found: ${path}`);
   });
 
   it('refuses a directory rather than swallowing the read failure', () => {
@@ -45,7 +46,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(dir, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`Could not read the config file at '${dir}'.`);
+    expect(() => store.load()).toThrow(new UsageError(`Could not read config file ${dir}: it is a folder, not a file.`));
   });
 
   it('refuses a file that is not valid JSON', () => {
@@ -54,7 +55,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`The config file at '${path}' is not valid JSON.`);
+    expect(() => store.load()).toThrow(new UsageError(`Config file ${path} is not valid JSON.`));
   });
 
   it.each([['[]'], ['"text"'], ['7'], ['null']])('refuses the JSON %s because it holds no config blocks', (contents) => {
@@ -63,7 +64,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`The config file at '${path}' does not hold a project config.`);
+    expect(() => store.load()).toThrow(`Config file ${path} is not a Launch project config.`);
   });
 
   it('loads a usable file exactly as the implicit path would', () => {
@@ -100,7 +101,7 @@ describe('ProjectConfigStore.load', () => {
 
       expect(() => new ProjectConfigStore(path, required).load()).toThrow(
         new UsageError(
-          `The config file at '${path}' is not valid JSON. Fix or delete it, or pass the missing flags.`,
+          `Config file ${path} is not valid JSON.${required ? '' : ' Pass --org and --project to skip it.'}`,
         ),
       );
     },
@@ -144,7 +145,7 @@ describe('ProjectConfigStore.load', () => {
     expect(() => store.load()).toThrow(UsageError);
     expect(() => store.load()).toThrow('--org');
     expect(() => store.load()).toThrow('--project');
-    expect(() => store.load()).toThrow('main, staging');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when the branch blocks name different organizations', () => {
@@ -154,14 +155,14 @@ describe('ProjectConfigStore.load', () => {
     });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('main, staging');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when a branch block is not an object', () => {
     const store = storeFor({ main: { uid: 'p1', organizationUid: 'org1' }, staging: 'p1' });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('main, staging');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when a branch block is null', () => {
@@ -172,7 +173,7 @@ describe('ProjectConfigStore.load', () => {
     const store = storeFor({ main: 'p1', staging: 'p1' });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('main, staging');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('returns an empty object when the sole block holds a primitive instead of a project', () => {
@@ -191,7 +192,7 @@ describe('ProjectConfigStore.load', () => {
     const store = storeFor({ main: [{ uid: 'p1' }], staging: [{ uid: 'p1' }] });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('main, staging');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('returns an empty object when the file holds no blocks at all', () => {
@@ -205,7 +206,7 @@ describe('ProjectConfigStore.load', () => {
 
       expect(() => store.load()).toThrow(
         new UsageError(
-          `The config file at '${store.path}' does not hold a project config. Fix or delete it, or pass the missing flags.`,
+          `Config file ${store.path} is not a Launch project config. Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.`,
         ),
       );
     },
@@ -247,9 +248,8 @@ describe('ProjectConfigStore.save', () => {
       })();
 
       expect(failure).toBeInstanceOf(UsageError);
-      expect((failure as UsageError).message).toBe(
-        `The config file at '${path}' is not valid JSON. It was left unchanged.`,
-      );
+      expect((failure as UsageError).message).toContain(`Config file ${path} is not valid JSON.`);
+      expect((failure as ConfigFileError).reason).toBe('it is not valid JSON');
       expect(readFileSync(path, 'utf8')).toBe(contents);
     },
   );
@@ -262,7 +262,9 @@ describe('ProjectConfigStore.save', () => {
       const store = new ProjectConfigStore(path);
 
       expect(() => store.save({ uid: 'p1', organizationUid: 'org1' })).toThrow(
-        new UsageError(`The config file at '${path}' does not hold a project config. It was left unchanged.`),
+        new UsageError(
+          `Config file ${path} is not a Launch project config. Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.`,
+        ),
       );
       expect(readFileSync(path, 'utf8')).toBe(contents);
     },
@@ -274,7 +276,7 @@ describe('ProjectConfigStore.save', () => {
     const store = new ProjectConfigStore(path);
 
     expect(() => store.save({ uid: 'p1', organizationUid: 'org1' })).toThrow(
-      new UsageError(`Could not read the config file at '${path}'. It was left unchanged.`),
+      `Could not read config file ${path}: it is a folder, not a file.`,
     );
   });
 
@@ -282,7 +284,7 @@ describe('ProjectConfigStore.save', () => {
     const path = tempPath();
     writeFileSync(path, '{ not json ');
 
-    expect(() => new ProjectConfigStore(path, true).save({ uid: 'p1' })).toThrow('It was left unchanged.');
+    expect(() => new ProjectConfigStore(path, true).save({ uid: 'p1' })).toThrow(new UsageError(`Config file ${path} is not valid JSON.`));
     expect(readFileSync(path, 'utf8')).toBe('{ not json ');
   });
 
@@ -330,7 +332,10 @@ describe('ProjectConfigStore.save', () => {
     });
 
     expect(() => store.save({ organizationUid: 'org2' })).toThrow(UsageError);
-    expect(() => store.save({ organizationUid: 'org2' })).toThrow('main, staging');
+    expect(() => store.save({ organizationUid: 'org2' })).toThrow(
+      `Config file ${store.path} does not agree on one project (blocks: main, staging). ` +
+        'Pass --org and --project to choose one.',
+    );
     expect(fileAt(store)).toEqual({
       main: { uid: 'p1', organizationUid: 'org1' },
       staging: { uid: 'p2', organizationUid: 'org1' },
@@ -342,7 +347,7 @@ describe('ProjectConfigStore.save', () => {
 
     expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow(UsageError);
     expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow(
-      `The config file at '${store.path}' already names project p1. Delete it or pass --config with another path.`,
+      `Config file ${store.path} already links this folder to project p1. Remove that file to create a new project.`,
     );
     expect(fileAt(store)).toEqual({ main: { uid: 'p1', organizationUid: 'org1', name: 'other-site' } });
   });
@@ -353,7 +358,7 @@ describe('ProjectConfigStore.save', () => {
       staging: { uid: 'p1', organizationUid: 'org1' },
     });
 
-    expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow('already names project p1');
+    expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow('already links this folder to project p1');
     expect(fileAt(store)).toEqual({
       main: { uid: 'p1', organizationUid: 'org1' },
       staging: { uid: 'p1', organizationUid: 'org1' },

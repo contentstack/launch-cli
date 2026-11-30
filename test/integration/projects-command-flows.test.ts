@@ -85,8 +85,7 @@ describe('integration: end-to-end command flows', () => {
     expect(error?.oclif?.exit).toBe(2);
     expect(stdout).toBe('');
     expect(stderr).toBe(
-      `error: No folder found at '${missing}', so there is no ${PROJECT_CONFIG_FILE} to read. ` +
-        'Pass --data-dir with a folder that exists.\n',
+      `error: --data-dir is not a folder: ${missing}\n`,
     );
     expect(scope.isDone()).toBe(false);
   });
@@ -108,8 +107,13 @@ describe('integration: end-to-end command flows', () => {
   });
 
   it.each([
-    ['not valid JSON', '{ "project": ', 'is not valid JSON.'],
-    ['an array', '[]', 'does not hold a project config.'],
+    ['not valid JSON', '{ "project": ', 'is not valid JSON. Pass --org and --project to skip it.'],
+    [
+      'an array',
+      '[]',
+      'is not a Launch project config. ' +
+        'Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.',
+    ],
   ])(
     'refuses a found %s config file, naming it, instead of reporting a missing --org',
     async (_kind, contents, reason) => {
@@ -125,7 +129,7 @@ describe('integration: end-to-end command flows', () => {
       expect(error?.oclif?.exit).toBe(2);
       expect(stdout).toBe('');
       expect(stderr).toBe(
-        `error: The config file at '${path}' ${reason} Fix or delete it, or pass the missing flags.\n`,
+        `error: Config file ${path} ${reason}\n`,
       );
       expect(scope.isDone()).toBe(false);
     },
