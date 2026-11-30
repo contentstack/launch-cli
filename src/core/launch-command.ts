@@ -55,6 +55,8 @@ export async function resolveLaunchContext<S extends AnyInputs>(
   const namedConfig = stringFlag(args.flags.config);
   const configPath = namedConfig || resolvePath(dataDir, PROJECT_CONFIG_FILE);
 
+  const skipFlags = configFlagsOf(args.inputs);
+
   const services = buildServiceContext({
     launchHubUrl: args.launchHubUrl,
     cma: args.cma,
@@ -65,12 +67,13 @@ export async function resolveLaunchContext<S extends AnyInputs>(
     outputIsTTY: args.outputIsTTY,
   });
 
+  const named = Boolean(namedConfig);
   const { resolved, sources } = await resolveInputsTraced(args.inputs, {
     parsed: args.flags,
     projectConfig:
       !namedConfig && namedDataDir && !isFolder(namedDataDir)
         ? missingDataDir(namedDataDir)
-        : projectConfigLoader(new ProjectConfigStore(configPath, Boolean(namedConfig)), Boolean(namedConfig)),
+        : projectConfigLoader(new ProjectConfigStore(configPath, named, skipFlags), named),
     services,
     rules: args.rules,
   });
@@ -110,6 +113,12 @@ function missingDataDir(path: string): () => ProjectConfig {
 
 function stringFlag(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+const CONFIG_FLAG_ORDER = ['org', 'project'] as const;
+
+function configFlagsOf(inputs: AnyInputs): string[] {
+  return CONFIG_FLAG_ORDER.filter((key) => key in inputs).map((key) => `--${key}`);
 }
 
 export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Command {

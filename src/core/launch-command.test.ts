@@ -12,6 +12,7 @@ import { CancelledError, MissingInputError, UsageError } from './errors';
 import { exactlyOneOf } from './rules';
 import { LaunchApiError } from '../transport/errors';
 import type { UxLike } from './prompt';
+import type { AnyInputs } from './inputs';
 import type { FlagKey } from '../resources';
 import { LaunchCommand, projectConfigLoader, resolveLaunchContext } from './launch-command';
 import * as serviceContext from './service-context';
@@ -795,6 +796,39 @@ describe('resolveLaunchContext', () => {
     const result = await contextInFolderHoldingAnOrg({ org: ORG_FROM_FLAG });
 
     expect(result.configNotice).toBeUndefined();
+  });
+
+  async function brokenConfigFor(inputs: AnyInputs) {
+    const dir = mkdtempSync(join(tmpdir(), 'launch-cli-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, PROJECT_CONFIG_FILE), '{ not json');
+    const cwdSpy = jest.spyOn(process, 'cwd').mockReturnValue(dir);
+
+    try {
+      return await resolveLaunchContext({
+        flags: {},
+        inputs,
+        launchHubUrl: 'https://launch-api.test',
+        analyticsInfo: 'cli/2.0.0',
+        ux: { print: () => undefined, inquire: async () => undefined as never },
+        isTTY: false,
+      }).catch((error: Error) => error);
+    } finally {
+      cwdSpy.mockRestore();
+    }
+  }
+
+  it('suggests only --org in a config-file error when the command reads org but not project', async () => {
+    const error = await brokenConfigFor({ org: {} });
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org to skip it.');
+  });
+
+  it('suggests both --org and --project when the command reads both from the config', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org and --project to skip it.');
   });
 });
 
