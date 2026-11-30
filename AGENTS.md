@@ -355,7 +355,7 @@ With no source flag, `set` on a terminal shows the `Add variables from` checklis
 prints a yellow `Skipped adding variables.` and sends nothing (sources that supply no variable print a yellow
 `No changes made.`). Without a terminal, `set` auto-detects `.env.local` then `.env`
 under `--data-dir`, always printing the file it chose, and fails with exit 2 when there is none. A bare `--var KEY` is a hidden prompt on a terminal, a stdin read for exactly one bare key without one, and
-exit 2 naming `--dotenv -` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
+exit 2 naming `--var <KEY>=<value>` and `--dotenv <path>` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
 the key, and an empty value inside a dotenv file is skipped with its key reported. No value reaches stdout, a
 prompt message, a confirmation or an error: `list` masks through `redactedColumn`, and a failed `PATCH` is worded from
 `ENVIRONMENT_ERROR_MESSAGES`. A code with no entry there falls back to the API's own message, which the

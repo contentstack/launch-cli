@@ -11,7 +11,7 @@ export const variableFlags = {
   }),
   dotenv: Flags.string({
     multiple: true,
-    description: 'Path to a dotenv file, repeatable. Use - to read dotenv content from standard input',
+    description: 'Path to a dotenv file, absolute or relative to the current folder',
   }),
   key: Flags.string({ multiple: true, description: 'Environment variable key, repeatable' }),
   'from-stack': Flags.boolean({

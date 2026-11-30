@@ -1,5 +1,5 @@
 import { UsageError } from '../core/errors';
-import { aliasRequiresFromStack } from './variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from './variable.rules';
 
 describe('variable rules', () => {
   it('refuses --alias without --from-stack, naming both', () => {
@@ -26,5 +26,16 @@ describe('variable rules', () => {
 
   it('accepts --from-stack on its own', () => {
     expect(() => aliasRequiresFromStack({ 'from-stack': true }, {})).not.toThrow();
+  });
+
+  it('refuses more than one --dotenv path as a usage error', () => {
+    expect(() => singleDotenv({ dotenv: ['a.env', 'b.env'] }, { dotenv: 'flag' })).toThrow(UsageError);
+    expect(() => singleDotenv({ dotenv: ['a.env', 'b.env'] }, { dotenv: 'flag' })).toThrow(
+      'Multiple paths were passed to --dotenv. Pass a single path.',
+    );
+  });
+
+  it.each([[undefined], [[]], [['a.env']]])('accepts no --dotenv or a single one (%p)', (dotenv) => {
+    expect(() => singleDotenv({ dotenv }, {})).not.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import type { UxLike } from '../../../core/prompt';
-import { aliasRequiresFromStack } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
 import { VariableSetter } from '../../../variables/variable.set';
 import VariablesSet from './set';
 
@@ -97,7 +97,7 @@ describe('launch:variables:set', () => {
       alias: {},
     });
     expect(Object.keys(VariablesSet.flags).sort()).toEqual(['alias', 'dotenv', 'env', 'from-stack', 'org', 'project', 'var']);
-    expect(VariablesSet.rules).toEqual([aliasRequiresFromStack]);
+    expect(VariablesSet.rules).toEqual([aliasRequiresFromStack, singleDotenv]);
     expect(Object.keys(VariablesSet.flags).sort()).toEqual(Object.keys(VariablesSet.inputs).sort());
   });
 });

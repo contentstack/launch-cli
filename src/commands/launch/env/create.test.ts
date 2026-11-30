@@ -4,7 +4,7 @@ import { catalog, resolution } from '../../../resources';
 import { DEPLOYMENT_WAIT_TIMEOUT_MS } from '../../../deployments/deployment.watcher';
 import { EnvironmentCreator } from '../../../environments/environment.create';
 import { serverCommandFrameworkGate } from '../../../environments/environment.inputs';
-import { aliasRequiresFromStack } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
 import EnvironmentsCreate from './create';
 
 function commandUnderTest(resolved: Record<string, unknown>) {
@@ -43,7 +43,7 @@ describe('launch:env:create', () => {
       'auto-deploy': 'enable',
       'cs-auth': 'disable',
       var: ['A=1', 'B'],
-      dotenv: ['a.env', '-'],
+      dotenv: ['a.env'],
       'from-stack': true,
       alias: 'my-prod',
     }).run();
@@ -64,7 +64,7 @@ describe('launch:env:create', () => {
         autoDeploy: 'enable',
         csAuth: 'disable',
         vars: ['A=1', 'B'],
-        envFiles: ['a.env', '-'],
+        envFiles: ['a.env'],
         fromStack: true,
         alias: 'my-prod',
       },
@@ -98,7 +98,7 @@ describe('launch:env:create', () => {
       alias: {},
     });
     expect(Object.keys(EnvironmentsCreate.flags).sort()).toEqual(Object.keys(EnvironmentsCreate.inputs).sort());
-    expect(EnvironmentsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack]);
+    expect(EnvironmentsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack, singleDotenv]);
   });
 
   it('describes --name as the environment its own, leaving the project wording alone', () => {
