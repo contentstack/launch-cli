@@ -26,11 +26,55 @@ function identityOf(block: unknown): string | undefined {
   return `${String(block.organizationUid)}/${String(block.uid)}`;
 }
 
-function disagreement(entries: [string, unknown][]): UsageError {
-  return new UsageError(
-    `The project config holds branch blocks that do not agree on one project: ${entries
-      .map(([branch]) => branch)
-      .join(', ')}. Pass --org and --project explicitly.`,
+export class ConfigFileError extends UsageError {
+  constructor(
+    message: string,
+    readonly reason: string,
+  ) {
+    super(message);
+    this.name = 'ConfigFileError';
+  }
+}
+
+function disagreement(path: string): ConfigFileError {
+  return new ConfigFileError(
+    `${path} links to more than one project. Pass --org and --project to choose one.`,
+    'it links to more than one project',
+  );
+}
+
+const SYSTEM_REASON = /^[A-Z0-9_]+: (.+?)(?:, [a-z]+(?: '.*')?)?$/;
+
+function systemReason(error: unknown): string | undefined {
+  const message = (error as { message?: unknown } | null)?.message;
+
+  return typeof message === 'string' ? SYSTEM_REASON.exec(message)?.[1] : undefined;
+}
+
+function unreadable(path: string, error: unknown): ConfigFileError {
+  const reason = systemReason(error);
+
+  return new ConfigFileError(
+    reason === undefined ? `Could not read ${path}` : `Could not read ${path}: ${reason}`,
+    'it could not be read',
+  );
+}
+
+function invalidJson(path: string): ConfigFileError {
+  return new ConfigFileError(`${path} is not valid JSON.`, 'it is not valid JSON');
+}
+
+function notProjectConfig(path: string): ConfigFileError {
+  return new ConfigFileError(
+    `${path} is not a Launch project config. Expected a "project" block with "uid" and "organizationUid".`,
+    'it is not a Launch project config',
+  );
+}
+
+export function alreadyLinked(uid: string, path: string): ConfigFileError {
+  return new ConfigFileError(
+    `Already linked to project ${uid} by ${path}. Remove that file to create a new project.`,
+    `it is already linked to project ${uid}`,
   );
 }
 
@@ -52,7 +96,7 @@ function configFrom(block: Record<string, unknown>): ProjectConfig {
   return config;
 }
 
-function agreedBlock(entries: [string, unknown][]): ProjectConfig {
+function agreedBlock(entries: [string, unknown][], path: string): ProjectConfig {
   const identities = new Set(entries.map(([, block]) => identityOf(block)));
   const [[, first]] = entries;
 
@@ -60,7 +104,7 @@ function agreedBlock(entries: [string, unknown][]): ProjectConfig {
     return configFrom(first);
   }
 
-  throw disagreement(entries);
+  throw disagreement(path);
 }
 
 export class ProjectConfigStore {
@@ -73,7 +117,7 @@ export class ProjectConfigStore {
     const entries = Object.entries(this.blocks());
 
     if (entries.length > 1) {
-      return agreedBlock(entries);
+      return agreedBlock(entries, this.path);
     }
 
     const [only] = entries;
@@ -86,7 +130,7 @@ export class ProjectConfigStore {
     const entries = Object.entries(blocks);
 
     if (entries.length > 1) {
-      agreedBlock(entries);
+      agreedBlock(entries, this.path);
     }
 
     this.refuseOtherProject(entries, config);
@@ -113,10 +157,7 @@ export class ProjectConfigStore {
       const existing = isBlock(block) ? block.uid : undefined;
 
       if (typeof existing === 'string' && existing !== config.uid) {
-        throw new UsageError(
-          `The config file at '${this.path}' already names project ${existing}. ` +
-            'Delete it or pass --config with another path.',
-        );
+        throw alreadyLinked(existing, this.path);
       }
     }
   }
@@ -124,7 +165,7 @@ export class ProjectConfigStore {
   linkedProject(): ProjectConfig | undefined {
     const read = this.read();
 
-    if (read === undefined || typeof read === 'string') {
+    if (read === undefined || read instanceof ConfigFileError) {
       return undefined;
     }
 
@@ -144,8 +185,8 @@ export class ProjectConfigStore {
   private existingBlocks(): Blocks {
     const read = this.read();
 
-    if (typeof read === 'string') {
-      throw new UsageError(`${read} It was left unchanged.`);
+    if (read instanceof ConfigFileError) {
+      throw read;
     }
 
     return read ?? {};
@@ -163,17 +204,17 @@ export class ProjectConfigStore {
     const read = this.read();
 
     if (read === undefined) {
-      return this.unusable(`No config file found at '${this.path}'. Pass --config with a path that exists.`);
+      return this.unusable(`Config file not found: ${this.path}`);
     }
 
-    if (typeof read === 'string') {
-      throw new UsageError(`${read} Fix or delete it, or pass the missing flags.`);
+    if (read instanceof ConfigFileError) {
+      throw read;
     }
 
     return read;
   }
 
-  private read(): Blocks | string | undefined {
+  private read(): Blocks | ConfigFileError | undefined {
     if (!existsSync(this.path)) {
       return undefined;
     }
@@ -182,8 +223,8 @@ export class ProjectConfigStore {
 
     try {
       contents = readFileSync(this.path, 'utf8');
-    } catch {
-      return `Could not read the config file at '${this.path}'.`;
+    } catch (error) {
+      return unreadable(this.path, error);
     }
 
     let parsed: unknown;
@@ -191,10 +232,10 @@ export class ProjectConfigStore {
     try {
       parsed = JSON.parse(contents);
     } catch {
-      return `The config file at '${this.path}' is not valid JSON.`;
+      return invalidJson(this.path);
     }
 
-    return isBlock(parsed) ? parsed : `The config file at '${this.path}' does not hold a project config.`;
+    return isBlock(parsed) ? parsed : notProjectConfig(this.path);
   }
 }
 
