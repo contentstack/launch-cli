@@ -55,7 +55,7 @@ export async function resolveLaunchContext<S extends AnyInputs>(
   const namedConfig = stringFlag(args.flags.config);
   const configPath = namedConfig || resolvePath(dataDir, PROJECT_CONFIG_FILE);
 
-  const skipFlags = configFlagsOf(args.inputs);
+  const skipFlags = missingConfigFlags(args.inputs, args.flags);
 
   const services = buildServiceContext({
     launchHubUrl: args.launchHubUrl,
@@ -117,8 +117,8 @@ function stringFlag(value: unknown): string | undefined {
 
 const CONFIG_FLAG_ORDER = ['org', 'project'] as const;
 
-function configFlagsOf(inputs: AnyInputs): string[] {
-  return CONFIG_FLAG_ORDER.filter((key) => key in inputs).map((key) => `--${key}`);
+function missingConfigFlags(inputs: AnyInputs, flags: Partial<Record<FlagKey, unknown>>): string[] {
+  return CONFIG_FLAG_ORDER.filter((key) => key in inputs && flags[key] === undefined).map((key) => `--${key}`);
 }
 
 export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Command {

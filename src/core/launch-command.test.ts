@@ -798,7 +798,7 @@ describe('resolveLaunchContext', () => {
     expect(result.configNotice).toBeUndefined();
   });
 
-  async function brokenConfigFor(inputs: AnyInputs) {
+  async function brokenConfigFor(inputs: AnyInputs, flags: Partial<Record<FlagKey, unknown>> = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'launch-cli-'));
     tempDirs.push(dir);
     writeFileSync(join(dir, PROJECT_CONFIG_FILE), '{ not json');
@@ -806,7 +806,7 @@ describe('resolveLaunchContext', () => {
 
     try {
       return await resolveLaunchContext({
-        flags: {},
+        flags,
         inputs,
         launchHubUrl: 'https://launch-api.test',
         analyticsInfo: 'cli/2.0.0',
@@ -829,6 +829,12 @@ describe('resolveLaunchContext', () => {
     const error = await brokenConfigFor({ org: {}, project: {} });
 
     expect((error as UsageError).message).toContain('is not valid JSON. Pass --org and --project to skip it.');
+  });
+
+  it('drops a config-file hint flag the user already supplied, naming only the one still missing', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { org: 'blt2222222222222222' });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --project to skip it.');
   });
 });
 

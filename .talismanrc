@@ -269,9 +269,9 @@ fileignoreconfig:
 - filename: test/integration/projects-delete.test.ts
   checksum: 6c19b9babbb8eeded4f28ad2cad829e02ca42af1f1f3136de86dcac1e0296adb
 - filename: src/core/launch-command.ts
-  checksum: 87fd8761d11a161076d62769e6e3df8fc3bfe4bb61b7fda82f4ac9dde420d50e
+  checksum: d3988003db365b3e78af8e209d7d6e4e8acace3f314899536b28b03e3109d1f0
 - filename: src/core/launch-command.test.ts
-  checksum: 2c953540ed6d0693e4ae69f682a24ea9cc921458e2046e98d8ed5f71a2969bf2
+  checksum: d5a535f9543c91e3654ef2a70fa1569927e875f55182f7c0fd4e457eb15b26c7
 - filename: src/projects/project.inputs.test.ts
   checksum: 6a4b323f9d6f147d0773ec608ce6313442518c1bcaf18f9e86225d5772472c8d
 - filename: test/integration/projects-command-flows.test.ts
@@ -285,7 +285,7 @@ fileignoreconfig:
 - filename: src/commands/launch/projects/get.test.ts
   checksum: 914afb97915df7afdaa3a5d2d1c276454407f008a3f012aeb8f9856a9180dba0
 - filename: test/integration/projects-list-command.test.ts
-  checksum: d8cfbc903a99f0b7367ecc4ac3f8b5c092ad9396b176203b93a6a110aadb85d7
+  checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
   checksum: ca4e03b4ae6d4e39fe5ad654f781b002deb37f2f30ebf58c27feeb162696c562
 - filename: src/functions/function.errors.ts
