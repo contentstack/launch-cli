@@ -504,6 +504,7 @@ export class CloudFunctions {
     cloudFunctionResources.forEach((cloudFunctionResource) => {
       app.all(cloudFunctionResource.apiResourceURI, async (request: Request, response: Response) => {
         const answering = trackAnswering(request, response);
+        request.query = { ...request.query, ...request.params };
         try {
           await cloudFunctionResource.handler(request, response);
         } catch (error) {
