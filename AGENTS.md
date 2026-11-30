@@ -535,6 +535,9 @@ The approved differences from V1 are these, and only these:
   `contentfly-deployment-agent`), as agreed with CL-8791's reporter. JSON and urlencoded
   bodies are parsed, `text/plain` arrives as the raw string, `application/octet-stream` as a
   Buffer, all up to Lambda's 6mb cap. `request.cookies` is the parsed `Cookie` header, or `{}`.
+  `request.query` also holds the path parameters, which win over a query value of the same name
+  (`/items/abc?id=zzz` → `{ id: 'abc' }`), as on AWS (CL-8970); Azure and GCP (V1) keep them only
+  in `request.params`.
   The project `.env` is loaded before the functions are bundled. Azure and GCP still run the
   vendored V1 server, which leaves text and octet-stream bodies unparsed; locally a handler
   that reads the raw request stream for those two types gets an empty stream.
