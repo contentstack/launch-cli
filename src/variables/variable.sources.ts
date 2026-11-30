@@ -2,7 +2,7 @@ import { UsageError } from '../core/errors';
 import type { UxLike } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { EnvironmentVariableInput } from '../environments/types';
-import { detectEnvFile, readEnvFiles, STDIN_PATH } from './variable.files';
+import { detectEnvFile, readEnvFiles } from './variable.files';
 import type { EnvFileSource } from './variable.files';
 import { mergeSources } from './variable.merge';
 import type { MergedVariables, VariableSource } from './variable.merge';
@@ -48,7 +48,7 @@ async function fileSources(
   context: VariableContext,
   noneGiven: boolean,
 ): Promise<EnvFileSource[]> {
-  const reader = { readFile: context.readFile, readStdin: context.readStdin };
+  const reader = { readFile: context.readFile };
   const named = request.envFiles ?? [];
 
   if (named.length > 0 || !noneGiven || request.autoDetect !== true) {
@@ -58,10 +58,7 @@ async function fileSources(
   const detected = detectEnvFile(context.dataDir, context.exists);
 
   if (detected === undefined) {
-    throw new UsageError(
-      `No variables were given and no .env.local or .env was found in ${context.dataDir}. ` +
-        'Pass --var, --dotenv, or --data-dir to point at the project folder.',
-    );
+    throw new UsageError('No variables to set. Pass --var, --dotenv or --from-stack.');
   }
 
   context.services.ux.print(`Using variables from ${detected}.`);
@@ -71,15 +68,6 @@ async function fileSources(
 
 export async function collectVariables(request: VariableRequest, context: VariableContext): Promise<MergedVariables> {
   const assignments = (request.vars ?? []).map(parseAssignment);
-  const hasBare = assignments.some((assignment) => assignment.value === undefined);
-
-  if (hasBare && (request.envFiles ?? []).includes(STDIN_PATH)) {
-    throw new UsageError(
-      'A --var with no value and --dotenv - both need standard input, ' +
-        'and only one of them can read standard input.',
-    );
-  }
-
   const noneGiven = assignments.length === 0 && request.fromStack !== true;
   const files = await fileSources(request, context, noneGiven);
   const stackVariables = request.fromStack === true ? await context.stack(request.alias) : [];

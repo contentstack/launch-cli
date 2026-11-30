@@ -134,7 +134,7 @@ describe('variable sources', () => {
     expect(printed).toContain('Using variables from /work/.env.');
   });
 
-  it('exits as a usage error naming --dotenv and --data-dir when nothing is detected', async () => {
+  it('exits as a usage error naming --var, --dotenv and --from-stack when nothing is detected', async () => {
     const { context } = fakes();
 
     await expect(
@@ -142,7 +142,7 @@ describe('variable sources', () => {
     ).rejects.toThrow(UsageError);
     await expect(
       collectVariables({ vars: undefined, envFiles: undefined, autoDetect: true }, context),
-    ).rejects.toThrow(/--dotenv.*--data-dir/);
+    ).rejects.toThrow('No variables to set. Pass --var, --dotenv or --from-stack.');
   });
 
   it('returns nothing when no source is given and auto-detection is off', async () => {
@@ -178,26 +178,6 @@ describe('variable sources', () => {
     const merged = await collectVariables({ vars: ['API_KEY'], envFiles: undefined }, context);
 
     expect(merged.variables).toEqual([{ key: 'API_KEY', value: 'piped' }]);
-  });
-
-  it('refuses a bare key together with --dotenv - on a terminal too, before reading or asking anything', async () => {
-    const { context, stdinReads, prompts } = fakes({ stdin: 'A=1', isTTY: true });
-
-    await expect(collectVariables({ vars: ['API_KEY'], envFiles: ['-'] }, context)).rejects.toThrow(
-      'only one of them can read standard input',
-    );
-    expect(stdinReads).toEqual([]);
-    expect(prompts).toEqual([]);
-  });
-
-  it('refuses a bare key together with --dotenv - without a terminal, since both would read stdin', async () => {
-    const { context, stdinReads } = fakes({ stdin: 'A=1' });
-
-    await expect(collectVariables({ vars: ['API_KEY'], envFiles: ['-'] }, context)).rejects.toThrow(UsageError);
-    await expect(collectVariables({ vars: ['API_KEY'], envFiles: ['-'] }, context)).rejects.toThrow(
-      'only one of them can read standard input',
-    );
-    expect(stdinReads).toEqual([]);
   });
 
   it('reports the keys of empty file variables it skipped, never a value', async () => {

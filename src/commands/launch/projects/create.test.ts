@@ -1,7 +1,7 @@
 import type { defaultWatchTiming } from '../../../deployments/deployment.watcher';
 import { DEPLOYMENT_WAIT_TIMEOUT_MS } from '../../../deployments/deployment.watcher';
 import { serverCommandFrameworkGate } from '../../../environments/environment.inputs';
-import { aliasRequiresFromStack } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
 import { ProjectCreator } from '../../../projects/project.create';
 
 type WatchTiming = ReturnType<typeof defaultWatchTiming>;
@@ -41,7 +41,7 @@ describe('launch:projects:create', () => {
       'auto-deploy': 'enable',
       'cs-auth': 'disable',
       var: ['A=1', 'B'],
-      dotenv: ['a.env', '-'],
+      dotenv: ['a.env'],
       'from-stack': true,
       alias: 'my-prod',
     }).run();
@@ -64,7 +64,7 @@ describe('launch:projects:create', () => {
         autoDeploy: 'enable',
         csAuth: 'disable',
         vars: ['A=1', 'B'],
-        envFiles: ['a.env', '-'],
+        envFiles: ['a.env'],
         fromStack: true,
         alias: 'my-prod',
       },
@@ -101,7 +101,7 @@ describe('launch:projects:create', () => {
   });
 
   it('declares only the framework gate as a rule, leaving GitHub-only flags on FileUpload to a confirmation', () => {
-    expect(ProjectsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack]);
+    expect(ProjectsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack, singleDotenv]);
   });
 
   it('declares every flag it reads and requires only the organization', () => {

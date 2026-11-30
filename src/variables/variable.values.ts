@@ -17,7 +17,7 @@ async function valueFromStdin(key: string, readStdin: () => Promise<string>): Pr
   const value = (await readStdin()).replace(/\r?\n$/, '');
 
   if (value.trim() === '') {
-    throw new UsageError(`No value for ${key} was piped in.`);
+    throw new UsageError(`--var ${key} is missing its value. Use --var ${key}=<value>.`);
   }
 
   return value;
@@ -31,8 +31,8 @@ export async function completeValues(
 
   if (bare.length > 1 && !deps.services.isTTY) {
     throw new UsageError(
-      `${bare.length} variables have no value and there is no terminal to ask on. ` +
-        'Pass --dotenv - and pipe KEY=VALUE lines instead.',
+      `${bare.length} variables have no value, and only one value can be piped in. ` +
+        'Pass the others as --var <KEY>=<value>, or use --dotenv <path>.',
     );
   }
 
