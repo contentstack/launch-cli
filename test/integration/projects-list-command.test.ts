@@ -220,7 +220,7 @@ describe('integration: shipped commands driven through oclif runCommand', () => 
       expect(scope.isDone()).toBe(true);
       expect(needingConfig.error?.oclif?.exit).toBe(2);
       expect(needingConfig.error?.message).toContain(
-        'links to more than one project. Pass --org and --project to choose one.',
+        'does not agree on one project (blocks: main, dev). Pass --org and --project to choose one.',
       );
     } finally {
       rmSync(folder, { recursive: true, force: true });

@@ -37,7 +37,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`Config file not found: ${path}`);
+    expect(() => store.load()).toThrow(`--config file not found: ${path}`);
   });
 
   it('refuses a directory rather than swallowing the read failure', () => {
@@ -46,7 +46,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(dir, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`Could not read ${dir}: illegal operation on a directory`);
+    expect(() => store.load()).toThrow(new UsageError(`Could not read config file ${dir}: it is a folder, not a file.`));
   });
 
   it('refuses a file that is not valid JSON', () => {
@@ -55,7 +55,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`${path} is not valid JSON.`);
+    expect(() => store.load()).toThrow(new UsageError(`Config file ${path} is not valid JSON.`));
   });
 
   it.each([['[]'], ['"text"'], ['7'], ['null']])('refuses the JSON %s because it holds no config blocks', (contents) => {
@@ -64,7 +64,7 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     const store = new ProjectConfigStore(path, true);
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow(`${path} is not a Launch project config.`);
+    expect(() => store.load()).toThrow(`Config file ${path} is not a Launch project config.`);
   });
 
   it('loads a usable file exactly as the implicit path would', () => {
@@ -100,7 +100,9 @@ describe('ProjectConfigStore.load', () => {
       writeFileSync(path, 'not json');
 
       expect(() => new ProjectConfigStore(path, required).load()).toThrow(
-        new UsageError(`${path} is not valid JSON.`),
+        new UsageError(
+          `Config file ${path} is not valid JSON.${required ? '' : ' Pass --org and --project to skip it.'}`,
+        ),
       );
     },
   );
@@ -143,7 +145,7 @@ describe('ProjectConfigStore.load', () => {
     expect(() => store.load()).toThrow(UsageError);
     expect(() => store.load()).toThrow('--org');
     expect(() => store.load()).toThrow('--project');
-    expect(() => store.load()).toThrow('links to more than one project');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when the branch blocks name different organizations', () => {
@@ -153,14 +155,14 @@ describe('ProjectConfigStore.load', () => {
     });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('links to more than one project');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when a branch block is not an object', () => {
     const store = storeFor({ main: { uid: 'p1', organizationUid: 'org1' }, staging: 'p1' });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('links to more than one project');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('raises a usage error when a branch block is null', () => {
@@ -171,7 +173,7 @@ describe('ProjectConfigStore.load', () => {
     const store = storeFor({ main: 'p1', staging: 'p1' });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('links to more than one project');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('returns an empty object when the sole block holds a primitive instead of a project', () => {
@@ -190,7 +192,7 @@ describe('ProjectConfigStore.load', () => {
     const store = storeFor({ main: [{ uid: 'p1' }], staging: [{ uid: 'p1' }] });
 
     expect(() => store.load()).toThrow(UsageError);
-    expect(() => store.load()).toThrow('links to more than one project');
+    expect(() => store.load()).toThrow('does not agree on one project (blocks: main, staging)');
   });
 
   it('returns an empty object when the file holds no blocks at all', () => {
@@ -204,7 +206,7 @@ describe('ProjectConfigStore.load', () => {
 
       expect(() => store.load()).toThrow(
         new UsageError(
-          `${store.path} is not a Launch project config. Expected a "project" block with "uid" and "organizationUid".`,
+          `Config file ${store.path} is not a Launch project config. Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.`,
         ),
       );
     },
@@ -246,7 +248,7 @@ describe('ProjectConfigStore.save', () => {
       })();
 
       expect(failure).toBeInstanceOf(UsageError);
-      expect((failure as UsageError).message).toBe(`${path} is not valid JSON.`);
+      expect((failure as UsageError).message).toContain(`Config file ${path} is not valid JSON.`);
       expect((failure as ConfigFileError).reason).toBe('it is not valid JSON');
       expect(readFileSync(path, 'utf8')).toBe(contents);
     },
@@ -261,7 +263,7 @@ describe('ProjectConfigStore.save', () => {
 
       expect(() => store.save({ uid: 'p1', organizationUid: 'org1' })).toThrow(
         new UsageError(
-          `${path} is not a Launch project config. Expected a "project" block with "uid" and "organizationUid".`,
+          `Config file ${path} is not a Launch project config. Expected an object such as { "project": { "uid": "<project-uid>", "organizationUid": "<org-uid>" } }.`,
         ),
       );
       expect(readFileSync(path, 'utf8')).toBe(contents);
@@ -274,7 +276,7 @@ describe('ProjectConfigStore.save', () => {
     const store = new ProjectConfigStore(path);
 
     expect(() => store.save({ uid: 'p1', organizationUid: 'org1' })).toThrow(
-      new UsageError(`Could not read ${path}: illegal operation on a directory`),
+      `Could not read config file ${path}: it is a folder, not a file.`,
     );
   });
 
@@ -282,7 +284,7 @@ describe('ProjectConfigStore.save', () => {
     const path = tempPath();
     writeFileSync(path, '{ not json ');
 
-    expect(() => new ProjectConfigStore(path, true).save({ uid: 'p1' })).toThrow(`${path} is not valid JSON.`);
+    expect(() => new ProjectConfigStore(path, true).save({ uid: 'p1' })).toThrow(new UsageError(`Config file ${path} is not valid JSON.`));
     expect(readFileSync(path, 'utf8')).toBe('{ not json ');
   });
 
@@ -331,7 +333,8 @@ describe('ProjectConfigStore.save', () => {
 
     expect(() => store.save({ organizationUid: 'org2' })).toThrow(UsageError);
     expect(() => store.save({ organizationUid: 'org2' })).toThrow(
-      `${store.path} links to more than one project. Pass --org and --project to choose one.`,
+      `Config file ${store.path} does not agree on one project (blocks: main, staging). ` +
+        'Pass --org and --project to choose one.',
     );
     expect(fileAt(store)).toEqual({
       main: { uid: 'p1', organizationUid: 'org1' },
@@ -344,7 +347,7 @@ describe('ProjectConfigStore.save', () => {
 
     expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow(UsageError);
     expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow(
-      `Already linked to project p1 by ${store.path}. Remove that file to create a new project.`,
+      `Config file ${store.path} already links this folder to project p1. Remove that file to create a new project.`,
     );
     expect(fileAt(store)).toEqual({ main: { uid: 'p1', organizationUid: 'org1', name: 'other-site' } });
   });
@@ -355,7 +358,7 @@ describe('ProjectConfigStore.save', () => {
       staging: { uid: 'p1', organizationUid: 'org1' },
     });
 
-    expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow('Already linked to project p1');
+    expect(() => store.save({ uid: 'p2', organizationUid: 'org1' })).toThrow('already links this folder to project p1');
     expect(fileAt(store)).toEqual({
       main: { uid: 'p1', organizationUid: 'org1' },
       staging: { uid: 'p1', organizationUid: 'org1' },

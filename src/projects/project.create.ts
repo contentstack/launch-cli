@@ -1,8 +1,15 @@
+import { existsSync } from 'node:fs';
 import { basename, relative, resolve, sep } from 'node:path';
 
 import { LaunchError } from '../core/errors';
 import type { ProjectConfig } from '../core/project-config';
-import { ConfigFileError, DEFAULT_BLOCK_KEY, ProjectConfigStore, alreadyLinked } from '../core/project-config';
+import {
+  ConfigFileError,
+  DEFAULT_BLOCK_KEY,
+  ProjectConfigStore,
+  alreadyLinked,
+  systemReason,
+} from '../core/project-config';
 import { askText, needInput } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { WatchTiming } from '../deployments/deployment.watcher';
@@ -189,13 +196,15 @@ export class ProjectCreator {
     try {
       new ProjectConfigStore(path).save(config);
     } catch (error) {
-      const reason = error instanceof ConfigFileError ? error.reason : 'it could not be written';
+      const reason =
+        error instanceof ConfigFileError ? error.reason : (systemReason(error) ?? 'it could not be written');
       const where = shownPath(path);
+      const fix = existsSync(path) ? `Replace the content of ${where} with this` : `Create ${where} with this content`;
       const content = JSON.stringify({ [DEFAULT_BLOCK_KEY]: config }, null, 2);
 
       this.services.ux.print(
-        `Project created, but the link could not be saved to ${where}: ${reason}\n` +
-          `Add this content to ${where}:\n\n${content}`,
+        `Project created, but config file ${where} could not be saved: ${reason}\n` +
+          `${fix} so later commands find the project:\n\n${content}`,
       );
     }
   }
