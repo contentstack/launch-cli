@@ -196,7 +196,6 @@ const LATE_CHANGE_METHODS = [
 ] as const;
 
 interface Answering {
-  request: Readable;
   requestedUrl: string;
   handlerReturned: boolean;
   filesInFlight: number;
@@ -241,14 +240,18 @@ function settleReleased(source: Readable, request: Readable): void {
 }
 
 function pauseOnResume(source: Readable): void {
-  if (typeof source.once !== 'function' || typeof source.pause !== 'function') {
+  if (source.readableFlowing === true || typeof source.once !== 'function' || typeof source.pause !== 'function') {
     return;
   }
   const pause = (): void => {
     source.pause();
   };
   source.once('resume', pause);
-  setImmediate(() => source.removeListener('resume', pause));
+  setImmediate(() => {
+    if (typeof source.removeListener === 'function') {
+      source.removeListener('resume', pause);
+    }
+  });
 }
 
 function release(source: Readable, response: Response, request: Readable): void {
@@ -346,7 +349,6 @@ function endLikeDeployedFunctions(response: Response, answering: Answering): voi
 
 function trackAnswering(request: Request, response: Response): Answering {
   const answering: Answering = {
-    request,
     requestedUrl: request.originalUrl,
     handlerReturned: false,
     filesInFlight: 0,

@@ -135,6 +135,7 @@ afterEach(async () => {
   delete (globalThis as Record<string, unknown>).iterated;
   delete process.env.LAUNCH_TEST_PAGE;
   delete process.env.LAUNCH_TEST_UPSTREAM;
+  delete (globalThis as Record<string, unknown>).fakeSource;
 });
 
 function toDataURL(source: string): string {
@@ -904,7 +905,7 @@ describe('CloudFunctions serve routing', () => {
     );
     writeFunctionFile(
       'lateForeign.js',
-      'export default function lateForeign(request, response) { response.end("late"); setTimeout(() => { response.emit("pipe", { unpipe() {} }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {} }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {}, listenerCount() { return 0; } }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {}, pause() {} }); response.emit("pipe", { unpipe() {}, pause() {} }); globalThis.lateDone = true; }, 20); }',
+      'export default function lateForeign(request, response) { response.end("late"); setTimeout(() => { response.emit("pipe", { unpipe() {} }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {} }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {}, listenerCount() { return 0; } }); response.emit("pipe", { unpipe() {}, once(event, listener) { listener(); }, removeListener() {}, pause() {} }); response.emit("pipe", { unpipe() {}, pause() {} }); response.emit("pipe", { unpipe() {}, readableFlowing: false, once() {}, pause() {} }); globalThis.fakeSource = { unpipe() {}, readableFlowing: false, pause() {}, once(event, listener) { this.listener = listener; }, removeListener(event, listener) { if (this.listener === listener) { this.listener = undefined; } } }; response.emit("pipe", globalThis.fakeSource); globalThis.lateDone = true; }, 20); }',
     );
     writeFunctionFile('next.js', 'export default function next(request, response) { response.send("alive"); }');
     const port = await freePort();
@@ -924,6 +925,7 @@ describe('CloudFunctions serve routing', () => {
     expect((globalThis as Record<string, unknown>).lateResult).toBe('resumed');
     expect(foreign).toMatchObject({ status: 200, body: 'foreign' });
     expect(lateForeign).toMatchObject({ status: 200, body: 'late' });
+    expect((globalThis as Record<string, unknown>).fakeSource).toMatchObject({ listener: undefined });
     expect(next).toMatchObject({ status: 200, body: 'alive' });
     expect(loggedErrors).toEqual([]);
   }, 4000);
@@ -1033,6 +1035,22 @@ describe('CloudFunctions serve routing', () => {
     expect(next).toMatchObject({ status: 200, body: 'alive' });
     expect((globalThis as Record<string, unknown>).piped as { readableFlowing: boolean | null }).toMatchObject({ readableFlowing: false });
     expect((globalThis as Record<string, unknown>).lateResult).toBeLessThan(100);
+  }, 4000);
+
+  it('leaves the function its own resume of a stream that was already flowing into another destination when piped late', async () => {
+    writeFunctionFile(
+      'lateReroute.js',
+      'import { PassThrough, Writable } from "node:stream"; export default function lateReroute(request, response) { response.end("done"); setTimeout(() => { const other = new Writable({ write(chunk, encoding, done) { done(); } }); globalThis.hub = new PassThrough(); globalThis.hub.pipe(other); setImmediate(() => { globalThis.hub.pipe(response); Promise.resolve().then(() => { globalThis.hub.unpipe(other); globalThis.hub.resume(); globalThis.lateDone = true; }); }); }, 20); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const lateReroute = await sendRequest(port, '/lateReroute');
+    await eventually(() => (globalThis as Record<string, unknown>).lateDone === true);
+    await new Promise((done) => setTimeout(done, 20));
+
+    expect(lateReroute).toMatchObject({ status: 200, body: 'done' });
+    expect((globalThis as Record<string, unknown>).hub as { readableFlowing: boolean | null }).toMatchObject({ readableFlowing: true });
   }, 4000);
 
   it('drains only the request of the exchange, and leaves an upstream body piped into the response paused', async () => {
