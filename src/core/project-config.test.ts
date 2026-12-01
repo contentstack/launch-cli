@@ -74,6 +74,15 @@ describe('ProjectConfigStore.load from a path the user named', () => {
     expect(new ProjectConfigStore(path, true).load()).toEqual({ uid: 'p1', organizationUid: 'org1' });
   });
 
+  it('names a disagreeing config without a flag hint, since a named config is always read', () => {
+    const path = tempPath();
+    writeFileSync(path, JSON.stringify({ main: { uid: 'p1', organizationUid: 'org1' }, dev: { uid: 'p2', organizationUid: 'org1' } }));
+    const store = new ProjectConfigStore(path, true);
+
+    expect(() => store.load()).toThrow(`Config file ${path} does not agree on one project (blocks: main, dev).`);
+    expect(() => store.load()).not.toThrow('Pass --org');
+  });
+
   it.each([[false], [undefined]])('stays silent about an unusable file when required is %p', (required) => {
     const path = join(tempPath(), 'missing.json');
 
@@ -421,6 +430,52 @@ describe('ProjectConfigStore.save', () => {
     );
 
     expect(new ProjectConfigStore(path).load()).toEqual({ uid: 'p1', organizationUid: 'org1' });
+  });
+});
+
+describe('ProjectConfigStore config-file hints name only the given flags', () => {
+  it('names a single flag when the command declares only --org', () => {
+    const path = tempPath();
+    writeFileSync(path, '{ not json');
+    const store = new ProjectConfigStore(path, false, ['--org']);
+
+    expect(() => store.load()).toThrow(new UsageError(`Config file ${path} is not valid JSON. Pass --org to skip it.`));
+  });
+
+  it('names a single flag in the branch-disagreement hint too', () => {
+    const path = tempPath();
+    writeFileSync(path, JSON.stringify({ main: { uid: 'p1', organizationUid: 'org1' }, dev: { uid: 'p2', organizationUid: 'org1' } }));
+    const store = new ProjectConfigStore(path, false, ['--org']);
+
+    expect(() => store.load()).toThrow(
+      `Config file ${path} does not agree on one project (blocks: main, dev). Pass --org to choose one.`,
+    );
+  });
+
+  it('drops the sentence entirely when the command declares neither flag', () => {
+    const path = tempPath();
+    writeFileSync(path, '{ not json');
+    const store = new ProjectConfigStore(path, false, []);
+
+    const failure = (() => {
+      try {
+        store.load();
+      } catch (error) {
+        return error as UsageError;
+      }
+      throw new Error('expected load() to throw');
+    })();
+
+    expect(failure.message).toBe(`Config file ${path} is not valid JSON.`);
+    expect(failure.message).not.toContain('Pass');
+  });
+
+  it('defaults to --org and --project when no flags are given', () => {
+    const path = tempPath();
+    writeFileSync(path, '{ not json');
+    const store = new ProjectConfigStore(path);
+
+    expect(() => store.load()).toThrow(`Config file ${path} is not valid JSON. Pass --org and --project to skip it.`);
   });
 });
 

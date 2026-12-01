@@ -36,14 +36,17 @@ export class ConfigFileError extends UsageError {
   }
 }
 
-const SKIP_HINT = ' Pass --org and --project to skip it.';
+const DEFAULT_SKIP_FLAGS = ['--org', '--project'] as const;
 
-function disagreement(path: string, entries: [string, unknown][]): ConfigFileError {
+function flagHint(flags: readonly string[], ending: string): string {
+  return flags.length === 0 ? '' : ` Pass ${flags.join(' and ')} ${ending}.`;
+}
+
+function disagreement(path: string, entries: [string, unknown][], flags: readonly string[]): ConfigFileError {
   const blocks = entries.map(([branch]) => branch).join(', ');
 
   return new ConfigFileError(
-    `Config file ${path} does not agree on one project (blocks: ${blocks}). ` +
-      'Pass --org and --project to choose one.',
+    `Config file ${path} does not agree on one project (blocks: ${blocks}).${flagHint(flags, 'to choose one')}`,
     'its blocks do not agree on one project',
   );
 }
@@ -60,17 +63,17 @@ export function systemReason(error: unknown): string | undefined {
   return typeof message === 'string' ? SYSTEM_REASON.exec(message)?.[1] : undefined;
 }
 
-function unreadable(path: string, error: unknown, skippable: boolean): ConfigFileError {
+function unreadable(path: string, error: unknown, skipFlags: readonly string[]): ConfigFileError {
   const reason = systemReason(error);
   const problem =
     reason === undefined ? `Could not read config file ${path}.` : `Could not read config file ${path}: ${reason}.`;
 
-  return new ConfigFileError(`${problem}${skippable ? SKIP_HINT : ''}`, 'it could not be read');
+  return new ConfigFileError(`${problem}${flagHint(skipFlags, 'to skip it')}`, 'it could not be read');
 }
 
-function invalidJson(path: string, skippable: boolean): ConfigFileError {
+function invalidJson(path: string, skipFlags: readonly string[]): ConfigFileError {
   return new ConfigFileError(
-    `Config file ${path} is not valid JSON.${skippable ? SKIP_HINT : ''}`,
+    `Config file ${path} is not valid JSON.${flagHint(skipFlags, 'to skip it')}`,
     'it is not valid JSON',
   );
 }
@@ -108,7 +111,7 @@ function configFrom(block: Record<string, unknown>): ProjectConfig {
   return config;
 }
 
-function agreedBlock(entries: [string, unknown][], path: string): ProjectConfig {
+function agreedBlock(entries: [string, unknown][], path: string, flags: readonly string[]): ProjectConfig {
   const identities = new Set(entries.map(([, block]) => identityOf(block)));
   const [[, first]] = entries;
 
@@ -116,20 +119,25 @@ function agreedBlock(entries: [string, unknown][], path: string): ProjectConfig 
     return configFrom(first);
   }
 
-  throw disagreement(path, entries);
+  throw disagreement(path, entries, flags);
 }
 
 export class ProjectConfigStore {
   constructor(
     readonly path: string,
     private readonly required = false,
+    private readonly skipFlags: readonly string[] = DEFAULT_SKIP_FLAGS,
   ) {}
+
+  private get hintFlags(): readonly string[] {
+    return this.required ? [] : this.skipFlags;
+  }
 
   load(): ProjectConfig {
     const entries = Object.entries(this.blocks());
 
     if (entries.length > 1) {
-      return agreedBlock(entries, this.path);
+      return agreedBlock(entries, this.path, this.hintFlags);
     }
 
     const [only] = entries;
@@ -142,7 +150,7 @@ export class ProjectConfigStore {
     const entries = Object.entries(blocks);
 
     if (entries.length > 1) {
-      agreedBlock(entries, this.path);
+      agreedBlock(entries, this.path, this.hintFlags);
     }
 
     this.refuseOtherProject(entries, config);
@@ -236,7 +244,7 @@ export class ProjectConfigStore {
     try {
       contents = readFileSync(this.path, 'utf8');
     } catch (error) {
-      return unreadable(this.path, error, !this.required);
+      return unreadable(this.path, error, this.hintFlags);
     }
 
     let parsed: unknown;
@@ -244,7 +252,7 @@ export class ProjectConfigStore {
     try {
       parsed = JSON.parse(contents);
     } catch {
-      return invalidJson(this.path, !this.required);
+      return invalidJson(this.path, this.hintFlags);
     }
 
     return isBlock(parsed) ? parsed : notProjectConfig(this.path);

@@ -107,7 +107,7 @@ describe('integration: end-to-end command flows', () => {
   });
 
   it.each([
-    ['not valid JSON', '{ "project": ', 'is not valid JSON. Pass --org and --project to skip it.'],
+    ['not valid JSON', '{ "project": ', 'is not valid JSON. Pass --org to skip it.'],
     [
       'an array',
       '[]',
