@@ -251,9 +251,9 @@ fileignoreconfig:
     - "a test passes `var`, `env-file` and `from-stack`"
     - "an in-flight secret registry to redact against"
 - filename: src/core/project-config.ts
-  checksum: c868984a8255d872fc90ef8d8579e8bc52b185d8aa198a690741511319b736a7
+  checksum: d012703b84a336aa0cd31f0b833322c2c6a476a3e0286464de47d1c912e5184c
 - filename: src/core/project-config.test.ts
-  checksum: fa4baad54f853d2cbae62003d44bd33b4dd902b138a711985feae2f5d2094478
+  checksum: 949cb2bd94defa44b8800f3232ffbc524d1752267c5451a0cd778b98dd9bdc69
 - filename: src/core/resolve.ts
   checksum: 9034fd367a409bde09545b372e3dd1e7d0e69b83c7386870dabd7c9c2945344e
 - filename: src/core/resolve.test.ts
@@ -269,13 +269,13 @@ fileignoreconfig:
 - filename: test/integration/projects-delete.test.ts
   checksum: 6c19b9babbb8eeded4f28ad2cad829e02ca42af1f1f3136de86dcac1e0296adb
 - filename: src/core/launch-command.ts
-  checksum: 9928b75e246384b78ba74b4a073e5e5bca24806161d201b58acc10a18672345f
+  checksum: daa4d7298b3eb7f5540512ae72cfa0034898a1c97f1129c47f1c92d0ec627fa4
 - filename: src/core/launch-command.test.ts
-  checksum: a6cf969cf7fe7e302485cfa67d9a19a038a506ba3710088a5881f2a8658db520
+  checksum: 106d0c0ebd0c3bac366391264ef34ad4b8c5bffdd58767a5dfef7193b09878ab
 - filename: src/projects/project.inputs.test.ts
   checksum: 6a4b323f9d6f147d0773ec608ce6313442518c1bcaf18f9e86225d5772472c8d
 - filename: test/integration/projects-command-flows.test.ts
-  checksum: dcf6fbe79967fc2bd7548a82b17e623303b805e31939cff1fd0bf03c725860cb
+  checksum: e73e87628bf04ad75eade059802ce04d732eb06baad4f68d5936f38ea8ee03db
 - filename: src/core/redact.test.ts
   checksum: ae497ea8c3a4c3f12217d2c4c028a1da3d1324e18362d68c355ba8120902bcb3
 - filename: src/commands/launch/projects/list.test.ts
@@ -285,7 +285,7 @@ fileignoreconfig:
 - filename: src/commands/launch/projects/get.test.ts
   checksum: 914afb97915df7afdaa3a5d2d1c276454407f008a3f012aeb8f9856a9180dba0
 - filename: test/integration/projects-list-command.test.ts
-  checksum: d8cfbc903a99f0b7367ecc4ac3f8b5c092ad9396b176203b93a6a110aadb85d7
+  checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
   checksum: 43e0c8fb15273ffb77d6aee61ed8f132d584ef8b71122ba34d620dfbcc6d5cb2
 - filename: src/functions/function.errors.ts

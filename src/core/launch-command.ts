@@ -14,6 +14,7 @@ import type { FlagKey } from '../resources';
 import { catalog, resolutionTable } from '../resources';
 import type { AnyInputs, Resolved } from './inputs';
 import { resolveInputsTraced } from './resolve';
+import { isAbsent } from './values';
 import type { Rule } from './rules';
 import { cancelOnInterrupt } from './interruptible-ux';
 import { refusePasswordOnArgv } from './password-argv';
@@ -55,6 +56,8 @@ export async function resolveLaunchContext<S extends AnyInputs>(
   const namedConfig = stringFlag(args.flags.config);
   const configPath = namedConfig || resolvePath(dataDir, PROJECT_CONFIG_FILE);
 
+  const skipFlags = missingConfigFlags(args.inputs, args.flags);
+
   const services = buildServiceContext({
     launchHubUrl: args.launchHubUrl,
     cma: args.cma,
@@ -65,12 +68,13 @@ export async function resolveLaunchContext<S extends AnyInputs>(
     outputIsTTY: args.outputIsTTY,
   });
 
+  const named = Boolean(namedConfig);
   const { resolved, sources } = await resolveInputsTraced(args.inputs, {
     parsed: args.flags,
     projectConfig:
       !namedConfig && namedDataDir && !isFolder(namedDataDir)
         ? missingDataDir(namedDataDir)
-        : projectConfigLoader(new ProjectConfigStore(configPath, Boolean(namedConfig)), Boolean(namedConfig)),
+        : projectConfigLoader(new ProjectConfigStore(configPath, named, skipFlags), named),
     services,
     rules: args.rules,
   });
@@ -110,6 +114,12 @@ function missingDataDir(path: string): () => ProjectConfig {
 
 function stringFlag(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+const CONFIG_FLAG_ORDER = ['org', 'project'] as const;
+
+function missingConfigFlags(inputs: AnyInputs, flags: Partial<Record<FlagKey, unknown>>): string[] {
+  return CONFIG_FLAG_ORDER.filter((key) => key in inputs && isAbsent(flags[key])).map((key) => `--${key}`);
 }
 
 export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Command {

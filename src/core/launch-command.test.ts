@@ -12,6 +12,7 @@ import { CancelledError, MissingInputError, UsageError } from './errors';
 import { exactlyOneOf } from './rules';
 import { LaunchApiError } from '../transport/errors';
 import type { UxLike } from './prompt';
+import type { AnyInputs } from './inputs';
 import type { FlagKey } from '../resources';
 import { LaunchCommand, projectConfigLoader, resolveLaunchContext } from './launch-command';
 import * as serviceContext from './service-context';
@@ -795,6 +796,60 @@ describe('resolveLaunchContext', () => {
     const result = await contextInFolderHoldingAnOrg({ org: ORG_FROM_FLAG });
 
     expect(result.configNotice).toBeUndefined();
+  });
+
+  async function brokenConfigFor(inputs: AnyInputs, flags: Partial<Record<FlagKey, unknown>> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'launch-cli-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, PROJECT_CONFIG_FILE), '{ not json');
+    const cwdSpy = jest.spyOn(process, 'cwd').mockReturnValue(dir);
+
+    try {
+      return await resolveLaunchContext({
+        flags,
+        inputs,
+        launchHubUrl: 'https://launch-api.test',
+        analyticsInfo: 'cli/2.0.0',
+        ux: { print: () => undefined, inquire: async () => undefined as never },
+        isTTY: false,
+      }).catch((error: Error) => error);
+    } finally {
+      cwdSpy.mockRestore();
+    }
+  }
+
+  it('suggests only --org in a config-file error when the command reads org but not project', async () => {
+    const error = await brokenConfigFor({ org: {} });
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org to skip it.');
+  });
+
+  it('suggests both --org and --project when the command reads both from the config', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org and --project to skip it.');
+  });
+
+  it('drops a config-file hint flag the user already supplied, naming only the one still missing', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { org: 'blt2222222222222222' });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --project to skip it.');
+  });
+
+  it('names --org only when project is supplied but org is left to the config', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { project: 'a'.repeat(24) });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org to skip it.');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['whitespace-only', '   '],
+  ])('keeps an %s flag in the hint, since the config is still read for it', async (_kind, org) => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { org });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org and --project to skip it.');
   });
 });
 
