@@ -14,6 +14,7 @@ import type { FlagKey } from '../resources';
 import { catalog, resolutionTable } from '../resources';
 import type { AnyInputs, Resolved } from './inputs';
 import { resolveInputsTraced } from './resolve';
+import { isAbsent } from './values';
 import type { Rule } from './rules';
 import { cancelOnInterrupt } from './interruptible-ux';
 import { refusePasswordOnArgv } from './password-argv';
@@ -118,7 +119,7 @@ function stringFlag(value: unknown): string | undefined {
 const CONFIG_FLAG_ORDER = ['org', 'project'] as const;
 
 function missingConfigFlags(inputs: AnyInputs, flags: Partial<Record<FlagKey, unknown>>): string[] {
-  return CONFIG_FLAG_ORDER.filter((key) => key in inputs && flags[key] === undefined).map((key) => `--${key}`);
+  return CONFIG_FLAG_ORDER.filter((key) => key in inputs && isAbsent(flags[key])).map((key) => `--${key}`);
 }
 
 export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Command {

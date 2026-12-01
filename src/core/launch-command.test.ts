@@ -836,6 +836,21 @@ describe('resolveLaunchContext', () => {
 
     expect((error as UsageError).message).toContain('is not valid JSON. Pass --project to skip it.');
   });
+
+  it('names --org only when project is supplied but org is left to the config', async () => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { project: 'a'.repeat(24) });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org to skip it.');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['whitespace-only', '   '],
+  ])('keeps an %s flag in the hint, since the config is still read for it', async (_kind, org) => {
+    const error = await brokenConfigFor({ org: {}, project: {} }, { org });
+
+    expect((error as UsageError).message).toContain('is not valid JSON. Pass --org and --project to skip it.');
+  });
 });
 
 describe('projectConfigLoader', () => {
