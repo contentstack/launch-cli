@@ -548,6 +548,33 @@ The approved differences from V1 are these, and only these:
   `res.redirect(url)` with a 302 and a body, treat `res.send(404)` as a 404 status and an
   invalid one such as `res.send(42)` as a 500, and honour the two-argument forms of `res.send`
   and `res.json`.
+  A handler that returns (or whose promise settles) without ending its response is ended for it
+  at once with the status and headers it set, as AWS's `finalizeResponse` does (CL-8970). A
+  response whose headers were already sent, or that `res.sendFile`/`res.download` is still sending,
+  is left for the handler to end; a file send whose callback leaves the response open is ended once
+  the callback returns. Once a response has ended, any later change to it (`end` with a body,
+  `write`, header calls, a file send, and so `send`, `json` and `redirect`) is ignored with one
+  `warn:` line naming the requested URL instead of crashing serve, and a callback passed to it gets
+  `ERR_STREAM_WRITE_AFTER_END` or `ERR_STREAM_ALREADY_FINISHED`, as Node does. An `end()` with no
+  body is Node's own no-op and is not warned about. Each stream piped into a response is unpiped the
+  moment the response ends (or closes first), and one piped into a response that has already ended
+  is unpiped at once, so nothing it writes later reaches the ended response or is warned about.
+  Serve never resumes a stream the function owns: once unpiped it stays as Node leaves it (paused,
+  unless the response's backpressure had paused it and it still has a `'data'` reader), so a pause
+  the function holds stays held and a synchronous producer does not run. A stream that `pipe()`
+  resumes after the response had ended is paused again, unless another pipe or a `'data'` reader is
+  reading it by then and the function had not paused it before piping it. Serve settles only its
+  own: a file stream (`fs.ReadStream`, whose reads are asynchronous) that was flowing to a `'data'`
+  reader keeps flowing to it, and on the next turn the exchange's own request is resumed so the
+  keep-alive connection serves its next request, and a file stream that nothing reads is destroyed
+  so it does not keep its file descriptor open. If ending the response fails (an invalid status), or
+  a handler throws before its headers were sent, serve logs the error and answers a
+  `cache-control: no-store` 500 without the headers the handler had set, dropping the connection if
+  even that cannot be sent. So a callback that answers after the handler returned gets an empty
+  response, exactly as on AWS. Because serve wraps `res.sendFile`/`sendfile` to track them, Express's
+  deprecation warning for the lowercase `res.sendfile` names serve's file, not the function's. Azure
+  and GCP (V1) still deliver such a late answer as written, and answer a handler that never ends its
+  response with 504 CF005 after the timeout.
 - **A function that reaches a file outside `functions/` is warned about, not refused**, naming
   the function file that crosses the boundary.
 - **Errors name the user's file.** A function that fails to bundle or load stops serve with
@@ -1086,6 +1113,10 @@ and the agent would then wait forever for a port that never opens. Never replace
 2.x build without changing `SERVER_COMMAND` to `launch:functions:serve` in the same change. The same
 applies to any customer `package.json` script that runs `launch:functions`: it is a release-note line
 for 2.0, and the umbrella `@contentstack/cli` must keep pinning `cli-launch@^1` until 2.0 is GA.
+Moving Azure and GCP to 2.x also changes how their functions answer: 2.x serve ends a response the
+handler leaves open as AWS does (CL-8970), so a handler that answers from a callback after it
+returned, which those clouds deliver today, gets an empty response instead. Say so in the agent's
+release notes.
 
 **`this.dataDir`.** `LaunchCommand` already computed the data directory to find `.cs-launch.json`;
 it now exposes it, because `projects:create` has to zip that same directory and `--data-dir` is a

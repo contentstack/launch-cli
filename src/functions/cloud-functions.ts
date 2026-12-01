@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 import { parse as parseCookieHeader } from 'cookie';
 import dotenv from 'dotenv';
 import type {
@@ -7,7 +8,7 @@ import type {
 } from 'express';
 import express from 'express';
 import type { Express } from 'express-serve-static-core';
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { ReadStream, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
 import { isBuiltin } from 'module';
 import type { AddressInfo } from 'net';
@@ -182,6 +183,203 @@ function sendLikeDeployedFunctions(_request: Request, response: Response, next: 
   next();
 }
 
+const LATE_CHANGE_METHODS = [
+  'end',
+  'write',
+  'writeHead',
+  'setHeader',
+  'removeHeader',
+  'appendHeader',
+  'setHeaders',
+  'sendFile',
+  'download',
+  'sendfile',
+] as const;
+
+interface Answering {
+  requestedUrl: string;
+  handlerReturned: boolean;
+  sendingFile: boolean;
+  warned: boolean;
+}
+
+type ResponseMethods = Record<string, (...args: unknown[]) => unknown>;
+
+function warnLateChange(answering: Answering): void {
+  if (answering.warned) {
+    return;
+  }
+  answering.warned = true;
+  const warning =
+    `warn: ${answering.requestedUrl} changed its response after it had been ended. ` +
+    'The change was ignored; deployed AWS functions end the response when the handler returns.';
+  console.log(styled(warning, 'yellow', process.stdout.isTTY === true));
+}
+
+function answerServerError(response: Response): void {
+  if (!response.headersSent) {
+    response.getHeaderNames().forEach((name) => response.removeHeader(name));
+    response.setHeader('cache-control', 'no-store');
+  }
+  response.statusCode = 500;
+  response.statusMessage = '';
+  try {
+    response.end();
+  } catch (error) {
+    console.error(error);
+    response.destroy();
+  }
+}
+
+// When serve detaches a source, Node's unpipe pauses it if no other pipe is left (and resumes it if the
+// response's backpressure had paused it and it still has a 'data' reader). Serve never resumes a stream
+// the function owns, so a function's own pause holds and a synchronous producer does not run. It
+// restores only what is its own to restore: a file stream (fs.ReadStream, whose reads are asynchronous)
+// that was flowing to a 'data' reader keeps flowing to it, and on the next turn the exchange's request
+// is resumed so the keep-alive connection can serve its next request, and a file stream that nothing
+// reads is destroyed so it does not keep its descriptor open.
+function detach(source: Readable, response: Response, request: Request): void {
+  ignoringNonStreams(() => {
+    const wasFlowing = source.readableFlowing === true;
+    source.unpipe(response);
+    if (source instanceof ReadStream && wasFlowing && !source.readableFlowing && source.listenerCount('data') > 0) {
+      source.resume();
+    }
+    setImmediate(() => ignoringNonStreams(() => settleDetached(source, request)));
+  });
+}
+
+function settleDetached(source: Readable, request: Request): void {
+  if (source === request) {
+    request.resume();
+  } else if (
+    source instanceof ReadStream &&
+    !source.destroyed &&
+    source.listenerCount('data') === 0 &&
+    source.listenerCount('readable') === 0
+  ) {
+    source.destroy();
+  }
+}
+
+// pipe() resumes a source that the detach left paused. Pause it again from its 'resume' event, which
+// Node emits just before the source would start to flow: always if the function had paused it before
+// piping it, otherwise only if nothing (another pipe or a 'data' reader) reads it by then.
+function keepPaused(source: Readable, pausedByFunction: boolean): void {
+  const pauseAgain = (): void => {
+    if (pausedByFunction || source.listenerCount('data') === 0) {
+      source.pause();
+    }
+  };
+  ignoringNonStreams(() => source.once('resume', pauseAgain));
+  setImmediate(() => ignoringNonStreams(() => source.removeListener('resume', pauseAgain)));
+}
+
+// A stream-like object without the full Readable API is left to the function as it is.
+function ignoringNonStreams(step: () => void): void {
+  try {
+    step();
+  } catch {
+    // Nothing serve can settle on it.
+  }
+}
+
+// Each source is detached the moment the response ends (or closes first), so nothing it writes later
+// reaches the ended response. A source piped into a response that has already ended is detached at
+// once, and kept paused if the detach paused it.
+function detachWhenEnded(response: Response, request: Request): () => void {
+  const piped = new Set<Readable>();
+  const detachAll = (): void => {
+    piped.forEach((source) => detach(source, response, request));
+    piped.clear();
+  };
+  response.on('pipe', (source: Readable) => {
+    if (!response.writableEnded && !response.destroyed) {
+      piped.add(source);
+      return;
+    }
+    // Node's own 'data' listener has already resumed the source unless the function had paused it.
+    const pausedByFunction = source.readableFlowing === false;
+    detach(source, response, request);
+    if (source.readableFlowing === false) {
+      keepPaused(source, pausedByFunction);
+    }
+  });
+  response.on('unpipe', (source: Readable) => piped.delete(source));
+  response.once('close', detachAll);
+  return detachAll;
+}
+
+function trackAnswering(request: Request, response: Response): Answering {
+  const answering: Answering = {
+    requestedUrl: request.originalUrl,
+    handlerReturned: false,
+    sendingFile: false,
+    warned: false,
+  };
+  const methods = response as unknown as ResponseMethods;
+  const detachAll = detachWhenEnded(response, request);
+  (['sendFile', 'sendfile'] as const).forEach((method) => {
+    if (typeof methods[method] !== 'function') {
+      return;
+    }
+    const sendFile = methods[method].bind(response);
+    methods[method] = (...args: unknown[]): unknown => {
+      const callback = args[args.length - 1];
+      if (typeof callback === 'function') {
+        args[args.length - 1] = (error: unknown): void => {
+          answering.sendingFile = false;
+          try {
+            callback(error);
+          } finally {
+            endLikeDeployedFunctions(response, answering);
+          }
+        };
+      }
+      const sent = sendFile(...args);
+      answering.sendingFile = true;
+      return sent;
+    };
+  });
+  LATE_CHANGE_METHODS.forEach((method) => {
+    if (typeof methods[method] !== 'function') {
+      return;
+    }
+    const change = methods[method].bind(response);
+    methods[method] = (...args: unknown[]): unknown => {
+      const noOpEnd = method === 'end' && (typeof args[0] === 'function' || !args[0]);
+      if (!response.writableEnded || noOpEnd) {
+        const result = change(...args);
+        if (method === 'end' && response.writableEnded) {
+          detachAll();
+        }
+        return result;
+      }
+      warnLateChange(answering);
+      const callback = args[args.length - 1];
+      if (typeof callback === 'function') {
+        const code =
+          method === 'write' || method === 'end' ? 'ERR_STREAM_WRITE_AFTER_END' : 'ERR_STREAM_ALREADY_FINISHED';
+        process.nextTick(callback, Object.assign(new Error('The response was already ended.'), { code }));
+      }
+      return method === 'write' ? false : response;
+    };
+  });
+  return answering;
+}
+
+function endLikeDeployedFunctions(response: Response, answering: Answering): void {
+  if (!answering.handlerReturned || answering.sendingFile || response.writableEnded || response.headersSent) {
+    return;
+  }
+  try {
+    response.end();
+  } catch (error) {
+    console.error(error);
+    answerServerError(response);
+  }
+}
+
 export function answerRequestError(
   error: Error & { status?: number; type?: string },
   _request: Request,
@@ -305,12 +503,17 @@ export class CloudFunctions {
   private applyAppRouter(cloudFunctionResources: CloudFunctionResource[], app: Express): void {
     cloudFunctionResources.forEach((cloudFunctionResource) => {
       app.all(cloudFunctionResource.apiResourceURI, async (request: Request, response: Response) => {
+        const answering = trackAnswering(request, response);
         try {
           await cloudFunctionResource.handler(request, response);
         } catch (error) {
           console.error(error);
-          response.status(500).send();
+          if (!response.writableEnded) {
+            answerServerError(response);
+          }
         }
+        answering.handlerReturned = true;
+        endLikeDeployedFunctions(response, answering);
       });
     });
   }
