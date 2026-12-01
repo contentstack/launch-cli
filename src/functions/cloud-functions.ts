@@ -231,27 +231,83 @@ function answerServerError(response: Response): void {
   }
 }
 
-// After the response ends, Node unpipes each source but leaves it paused. Resume the request
-// so keep-alive can serve the next one, let a side reader finish, and close a file stream nothing reads.
-function releaseWhenEnded(source: Readable, response: Response, request: Request): void {
-  const release = (): void =>
-    void setImmediate(() => {
-      try {
-        source.unpipe(response);
-        if (source === request || source.listenerCount('data') > 0) {
-          source.resume();
-        } else if (source instanceof ReadStream && source.listenerCount('readable') === 0) {
-          source.destroy();
-        }
-      } catch {
-        // A stream-like object without the full Readable API is left to the function.
-      }
-    });
-  if (response.writableEnded || response.destroyed) {
-    release();
-  } else {
-    response.once('close', release);
+// When serve detaches a source, Node's unpipe pauses it if no other pipe is left (and resumes it if the
+// response's backpressure had paused it and it still has a 'data' reader). Serve never resumes a stream
+// the function owns, so a function's own pause holds and a synchronous producer does not run. It
+// restores only what is its own to restore: a file stream (fs.ReadStream, whose reads are asynchronous)
+// that was flowing to a 'data' reader keeps flowing to it, and on the next turn the exchange's request
+// is resumed so the keep-alive connection can serve its next request, and a file stream that nothing
+// reads is destroyed so it does not keep its descriptor open.
+function detach(source: Readable, response: Response, request: Request): void {
+  ignoringNonStreams(() => {
+    const wasFlowing = source.readableFlowing === true;
+    source.unpipe(response);
+    if (source instanceof ReadStream && wasFlowing && !source.readableFlowing && source.listenerCount('data') > 0) {
+      source.resume();
+    }
+    setImmediate(() => ignoringNonStreams(() => settleDetached(source, request)));
+  });
+}
+
+function settleDetached(source: Readable, request: Request): void {
+  if (source === request) {
+    request.resume();
+  } else if (
+    source instanceof ReadStream &&
+    !source.destroyed &&
+    source.listenerCount('data') === 0 &&
+    source.listenerCount('readable') === 0
+  ) {
+    source.destroy();
   }
+}
+
+// pipe() resumes a source that the detach left paused. Pause it again from its 'resume' event, which
+// Node emits just before the source would start to flow: always if the function had paused it before
+// piping it, otherwise only if nothing (another pipe or a 'data' reader) reads it by then.
+function keepPaused(source: Readable, pausedByFunction: boolean): void {
+  const pauseAgain = (): void => {
+    if (pausedByFunction || source.listenerCount('data') === 0) {
+      source.pause();
+    }
+  };
+  ignoringNonStreams(() => source.once('resume', pauseAgain));
+  setImmediate(() => ignoringNonStreams(() => source.removeListener('resume', pauseAgain)));
+}
+
+// A stream-like object without the full Readable API is left to the function as it is.
+function ignoringNonStreams(step: () => void): void {
+  try {
+    step();
+  } catch {
+    // Nothing serve can settle on it.
+  }
+}
+
+// Each source is detached the moment the response ends (or closes first), so nothing it writes later
+// reaches the ended response. A source piped into a response that has already ended is detached at
+// once, and kept paused if the detach paused it.
+function detachWhenEnded(response: Response, request: Request): () => void {
+  const piped = new Set<Readable>();
+  const detachAll = (): void => {
+    piped.forEach((source) => detach(source, response, request));
+    piped.clear();
+  };
+  response.on('pipe', (source: Readable) => {
+    if (!response.writableEnded && !response.destroyed) {
+      piped.add(source);
+      return;
+    }
+    // Node's own 'data' listener has already resumed the source unless the function had paused it.
+    const pausedByFunction = source.readableFlowing === false;
+    detach(source, response, request);
+    if (source.readableFlowing === false) {
+      keepPaused(source, pausedByFunction);
+    }
+  });
+  response.on('unpipe', (source: Readable) => piped.delete(source));
+  response.once('close', detachAll);
+  return detachAll;
 }
 
 function trackAnswering(request: Request, response: Response): Answering {
@@ -262,7 +318,7 @@ function trackAnswering(request: Request, response: Response): Answering {
     warned: false,
   };
   const methods = response as unknown as ResponseMethods;
-  response.on('pipe', (source: Readable) => releaseWhenEnded(source, response, request));
+  const detachAll = detachWhenEnded(response, request);
   (['sendFile', 'sendfile'] as const).forEach((method) => {
     if (typeof methods[method] !== 'function') {
       return;
@@ -293,7 +349,11 @@ function trackAnswering(request: Request, response: Response): Answering {
     methods[method] = (...args: unknown[]): unknown => {
       const noOpEnd = method === 'end' && (typeof args[0] === 'function' || !args[0]);
       if (!response.writableEnded || noOpEnd) {
-        return change(...args);
+        const result = change(...args);
+        if (method === 'end' && response.writableEnded) {
+          detachAll();
+        }
+        return result;
       }
       warnLateChange(answering);
       const callback = args[args.length - 1];

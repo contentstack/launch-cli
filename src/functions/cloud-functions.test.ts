@@ -4,9 +4,11 @@ import type { Server } from 'http';
 import { createServer } from 'http';
 import { Agent, request as httpRequest } from 'http';
 import type { AddressInfo } from 'net';
+import { connect } from 'net';
 import os, { tmpdir } from 'os';
 import { dirname, join, win32 } from 'path';
 import { pathToFileURL } from 'url';
+import type { Readable } from 'stream';
 
 import express from 'express';
 
@@ -915,14 +917,13 @@ describe('CloudFunctions serve routing', () => {
     await eventually(() => (globalThis as Record<string, unknown>).lateDone === true);
     const legacy = await sendRequest(port, '/legacy');
     const modernish = await sendRequest(port, '/modernish');
-    await eventually(() => (globalThis as Record<string, unknown>).lateResult === 'resumed');
     const foreign = await sendRequest(port, '/foreign');
     await new Promise((done) => setTimeout(done, 20));
     const next = await sendRequest(port, '/next');
 
     expect(legacy).toMatchObject({ status: 200, body: 'legacy' });
     expect(modernish).toMatchObject({ status: 200, body: 'v3' });
-    expect((globalThis as Record<string, unknown>).lateResult).toBe('resumed');
+    expect((globalThis as Record<string, unknown>).lateResult).toBeUndefined();
     expect(foreign).toMatchObject({ status: 200, body: 'foreign' });
     expect(lateForeign).toMatchObject({ status: 200, body: 'late' });
     expect(next).toMatchObject({ status: 200, body: 'alive' });
@@ -998,7 +999,7 @@ describe('CloudFunctions serve routing', () => {
     expect(queue.readableLength).toBe(4);
   }, 4000);
 
-  it('releases a stream piped into an already-ended response, keeps a shared hub feeding its other destination with one late-change warning, and leaves an endless one paused', async () => {
+  it('releases a stream piped into an already-ended response at once, so a shared hub writes nothing to it, and re-pauses an endless one', async () => {
     writeFunctionFile(
       'lateHub.js',
       'import { PassThrough, Writable } from "node:stream"; export default function lateHub(request, response) { response.end("done"); setTimeout(() => { globalThis.received = []; globalThis.hub = new PassThrough(); globalThis.hub.pipe(new Writable({ write(chunk, encoding, done) { globalThis.received.push(String(chunk)); done(); } })); globalThis.hub.pipe(response); globalThis.hub.write("x"); globalThis.lateDone = true; }, 20); }',
@@ -1030,10 +1031,26 @@ describe('CloudFunctions serve routing', () => {
 
     expect(ownResume).toBe(true);
     expect((globalThis as Record<string, unknown>).received).toEqual(['x', 'y']);
-    expect(loggedLines.filter((line) => line.startsWith('warn: /lateHub'))).toHaveLength(1);
+    expect(loggedLines.filter((line) => line.startsWith('warn: /lateHub'))).toEqual([]);
     expect(next).toMatchObject({ status: 200, body: 'alive' });
     expect((globalThis as Record<string, unknown>).piped as { readableFlowing: boolean | null }).toMatchObject({ readableFlowing: false });
     expect((globalThis as Record<string, unknown>).lateResult).toBeLessThan(100);
+  }, 4000);
+
+  it('leaves the function its own resume of a stream that was already flowing into another destination when piped late', async () => {
+    writeFunctionFile(
+      'lateReroute.js',
+      'import { PassThrough, Writable } from "node:stream"; export default function lateReroute(request, response) { response.end("done"); setTimeout(() => { const other = new Writable({ write(chunk, encoding, done) { done(); } }); globalThis.hub = new PassThrough(); globalThis.hub.pipe(other); setImmediate(() => { globalThis.hub.pipe(response); Promise.resolve().then(() => { globalThis.hub.unpipe(other); globalThis.hub.resume(); globalThis.lateDone = true; }); }); }, 20); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const lateReroute = await sendRequest(port, '/lateReroute');
+    await eventually(() => (globalThis as Record<string, unknown>).lateDone === true);
+    await new Promise((done) => setTimeout(done, 20));
+
+    expect(lateReroute).toMatchObject({ status: 200, body: 'done' });
+    expect((globalThis as Record<string, unknown>).hub as { readableFlowing: boolean | null }).toMatchObject({ readableFlowing: true });
   }, 4000);
 
   it('drains only the request of the exchange, and leaves an upstream body piped into the response paused', async () => {
@@ -1190,6 +1207,93 @@ describe('CloudFunctions serve routing', () => {
 
     expect(pipeThenEnd).toMatchObject({ status: 200, body: 'done' });
     expect(source.destroyed).toBe(true);
+  }, 4000);
+
+  it('detaches a file stream piped into a response as soon as serve ends it, while a pipelined request delays its close', async () => {
+    writeProjectFile('page.html', '<p>page</p>');
+    process.env.LAUNCH_TEST_PAGE = join(workspace, 'page.html');
+    writeFunctionFile(
+      'slow.js',
+      'export default function slow(request, response) { response.write("slow"); setTimeout(() => response.end(), 150); }',
+    );
+    writeFunctionFile(
+      'filed.js',
+      'import { createReadStream } from "node:fs"; export default function filed(request, response) { globalThis.filed = createReadStream(process.env.LAUNCH_TEST_PAGE); globalThis.filed.pipe(response); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const raw = await new Promise<string>((resolve, reject) => {
+      const socket = connect(port, '127.0.0.1', () => {
+        socket.write('GET /slow HTTP/1.1\r\nHost: x\r\n\r\nGET /filed HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+      });
+      let answered = '';
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk) => {
+        answered += chunk;
+      });
+      socket.on('end', () => resolve(answered));
+      socket.on('error', reject);
+    });
+    await eventually(() => ((globalThis as Record<string, unknown>).filed as fs.ReadStream).destroyed);
+
+    expect(raw.match(/HTTP\/1\.1 200/g)).toHaveLength(2);
+    expect(raw).not.toContain('<p>page</p>');
+    expect(loggedLines.filter((line) => line.startsWith('warn: /filed'))).toEqual([]);
+  }, 4000);
+
+  it('leaves a synchronous producer with a side reader paused once its response ends, so serve does not run it', async () => {
+    writeFunctionFile(
+      'counter.js',
+      'import { Readable } from "node:stream"; export default function counter(request, response) { globalThis.counted = 0; let pushed = 0; globalThis.producer = new Readable({ read() { pushed += 1; this.push(pushed > 10000 ? null : Buffer.alloc(1024)); } }); globalThis.producer.on("data", (chunk) => { globalThis.counted += chunk.length; }); globalThis.producer.pipe(response); response.end("done"); }',
+    );
+    writeFunctionFile('next.js', 'export default function next(request, response) { response.send("alive"); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const counter = await sendRequest(port, '/counter');
+    await new Promise((done) => setTimeout(done, 50));
+    const next = await sendRequest(port, '/next');
+
+    expect(counter).toMatchObject({ status: 200, body: 'done' });
+    expect(((globalThis as Record<string, unknown>).producer as Readable).readableFlowing).toBe(false);
+    expect((globalThis as Record<string, unknown>).counted).toBe(0);
+    expect(next).toMatchObject({ status: 200, body: 'alive' });
+  }, 4000);
+
+  it('keeps a stream the function paused before piping it into an already-ended response paused for its reader', async () => {
+    writeFunctionFile(
+      'lateHeld.js',
+      'import { PassThrough } from "node:stream"; export default function lateHeld(request, response) { response.end("done"); setTimeout(() => { globalThis.held = new PassThrough(); globalThis.held.on("data", () => { globalThis.heldRead = true; }); globalThis.held.pause(); globalThis.held.write("a"); globalThis.held.pipe(response); globalThis.lateDone = true; }, 20); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const lateHeld = await sendRequest(port, '/lateHeld');
+    await eventually(() => (globalThis as Record<string, unknown>).lateDone === true);
+    await new Promise((done) => setTimeout(done, 20));
+
+    expect(lateHeld).toMatchObject({ status: 200, body: 'done' });
+    expect(((globalThis as Record<string, unknown>).held as Readable).readableFlowing).toBe(false);
+    expect((globalThis as Record<string, unknown>).heldRead).toBeUndefined();
+    expect(loggedLines.filter((line) => line.startsWith('warn: /lateHeld'))).toEqual([]);
+  }, 4000);
+
+  it('keeps a pause the function holds on its own file reader when the response ends', async () => {
+    writeProjectFile('page.html', '<p>page</p>');
+    process.env.LAUNCH_TEST_PAGE = join(workspace, 'page.html');
+    writeFunctionFile(
+      'saver.js',
+      'import { createReadStream } from "node:fs"; export default function saver(request, response) { globalThis.overlap = false; globalThis.saved = 0; let saving = false; const file = createReadStream(process.env.LAUNCH_TEST_PAGE, { highWaterMark: 4 }); file.pipe(response); file.on("data", () => { if (saving) { globalThis.overlap = true; return; } saving = true; file.pause(); response.end(); setTimeout(() => { saving = false; globalThis.saved += 1; file.resume(); }, 40); }); return new Promise((done) => setTimeout(done, 300)); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const saver = await sendRequest(port, '/saver');
+    await eventually(() => (globalThis as Record<string, unknown>).saved === 3);
+
+    expect(saver).toMatchObject({ status: 200, body: '<p>p' });
+    expect((globalThis as Record<string, unknown>).overlap).toBe(false);
   }, 4000);
 
   it('answers with the request body when the handler pipes the request into its response', async () => {

@@ -556,21 +556,25 @@ The approved differences from V1 are these, and only these:
   `write`, header calls, a file send, and so `send`, `json` and `redirect`) is ignored with one
   `warn:` line naming the requested URL instead of crashing serve, and a callback passed to it gets
   `ERR_STREAM_WRITE_AFTER_END` or `ERR_STREAM_ALREADY_FINISHED`, as Node does. An `end()` with no
-  body is Node's own no-op and is not warned about. When a response closes, or a stream is piped
-  into one that has already ended, serve unpipes the stream on the next turn: the exchange's own
-  request is resumed so the keep-alive connection serves its next request, a stream that still has
-  a `'data'` reader is resumed for it, a file stream (`fs.ReadStream`) that nothing reads is
-  destroyed, and anything else is left paused for the function. Because that happens on the next
-  turn, a stream piped into an ended response that also feeds another destination can write to it
-  first (one `warn:` line), and a function that resumes such a stream in the same turn finds it
-  paused again. If ending the response fails (an invalid status), or a handler throws before its
-  headers were sent, serve logs the error and answers a `cache-control: no-store` 500 without the
-  headers the handler had set, dropping the connection if even that cannot be sent. So a callback
-  that answers after the handler returned gets an empty response, exactly as on AWS. Because serve
-  wraps `res.sendFile`/`sendfile` to track them, Express's deprecation warning for the lowercase
-  `res.sendfile` names serve's file, not the function's. Azure and GCP (V1) still deliver such a
-  late answer as written, and answer a handler that never ends its response with 504 CF005 after
-  the timeout.
+  body is Node's own no-op and is not warned about. Each stream piped into a response is unpiped the
+  moment the response ends (or closes first), and one piped into a response that has already ended
+  is unpiped at once, so nothing it writes later reaches the ended response or is warned about.
+  Serve never resumes a stream the function owns: once unpiped it stays as Node leaves it (paused,
+  unless the response's backpressure had paused it and it still has a `'data'` reader), so a pause
+  the function holds stays held and a synchronous producer does not run. A stream that `pipe()`
+  resumes after the response had ended is paused again, unless another pipe or a `'data'` reader is
+  reading it by then and the function had not paused it before piping it. Serve settles only its
+  own: a file stream (`fs.ReadStream`, whose reads are asynchronous) that was flowing to a `'data'`
+  reader keeps flowing to it, and on the next turn the exchange's own request is resumed so the
+  keep-alive connection serves its next request, and a file stream that nothing reads is destroyed
+  so it does not keep its file descriptor open. If ending the response fails (an invalid status), or
+  a handler throws before its headers were sent, serve logs the error and answers a
+  `cache-control: no-store` 500 without the headers the handler had set, dropping the connection if
+  even that cannot be sent. So a callback that answers after the handler returned gets an empty
+  response, exactly as on AWS. Because serve wraps `res.sendFile`/`sendfile` to track them, Express's
+  deprecation warning for the lowercase `res.sendfile` names serve's file, not the function's. Azure
+  and GCP (V1) still deliver such a late answer as written, and answer a handler that never ends its
+  response with 504 CF005 after the timeout.
 - **A function that reaches a file outside `functions/` is warned about, not refused**, naming
   the function file that crosses the boundary.
 - **Errors name the user's file.** A function that fails to bundle or load stops serve with
