@@ -240,7 +240,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 663151074f2625b2aaf9ddb6c311905893ec66052fd3feb0a89f8d4cf5e78ffd
+  checksum: 0b8f9f78e94d4faa9b3c719ad7bdb2904e2d82092f54e3f3fdd0c564056ece8d
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -287,7 +287,7 @@ fileignoreconfig:
 - filename: test/integration/projects-list-command.test.ts
   checksum: d8cfbc903a99f0b7367ecc4ac3f8b5c092ad9396b176203b93a6a110aadb85d7
 - filename: src/functions/cloud-functions.test.ts
-  checksum: 4313016056f230ce879b79fa2f1e69bd7a6a8b0a831e2d5a8f4709a401fbe29d
+  checksum: 43e0c8fb15273ffb77d6aee61ed8f132d584ef8b71122ba34d620dfbcc6d5cb2
 - filename: src/functions/function.errors.ts
   checksum: cad477cf24c97bf3395427235ca1de0f305369d05d61c21a83435654df2269e3
 - filename: src/transport/proxy.test.ts

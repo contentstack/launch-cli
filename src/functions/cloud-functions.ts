@@ -183,7 +183,6 @@ function sendLikeDeployedFunctions(_request: Request, response: Response, next: 
   next();
 }
 
-const FILE_ANSWER_METHODS = ['sendFile', 'download', 'sendfile'] as const;
 const LATE_CHANGE_METHODS = [
   'end',
   'write',
@@ -192,23 +191,19 @@ const LATE_CHANGE_METHODS = [
   'removeHeader',
   'appendHeader',
   'setHeaders',
-  ...FILE_ANSWER_METHODS,
+  'sendFile',
+  'download',
+  'sendfile',
 ] as const;
 
 interface Answering {
   requestedUrl: string;
   handlerReturned: boolean;
-  filesInFlight: number;
+  sendingFile: boolean;
   warned: boolean;
-  pipedSources: Set<Readable>;
 }
 
-type ResponseMethods = Record<string, unknown>;
-
-function alreadyFinished(method: string): NodeJS.ErrnoException {
-  const code = method === 'write' || method === 'end' ? 'ERR_STREAM_WRITE_AFTER_END' : 'ERR_STREAM_ALREADY_FINISHED';
-  return Object.assign(new Error('The response was already ended.'), { code });
-}
+type ResponseMethods = Record<string, (...args: unknown[]) => unknown>;
 
 function warnLateChange(answering: Answering): void {
   if (answering.warned) {
@@ -219,52 +214,6 @@ function warnLateChange(answering: Answering): void {
     `warn: ${answering.requestedUrl} changed its response after it had been ended. ` +
     'The change was ignored; deployed AWS functions end the response when the handler returns.';
   console.log(styled(warning, 'yellow', process.stdout.isTTY === true));
-}
-
-function settleReleased(source: Readable, request: Readable): void {
-  if (source === request) {
-    source.resume();
-    return;
-  }
-  if (typeof source.listenerCount !== 'function' || source.listenerCount('readable') > 0) {
-    return;
-  }
-  const read = source.listenerCount('data') > 0;
-  if (source instanceof ReadStream && !read) {
-    source.destroy();
-    return;
-  }
-  if (read && typeof source.resume === 'function') {
-    source.resume();
-  }
-}
-
-function pauseOnResume(source: Readable): void {
-  if (source.readableFlowing === true || typeof source.once !== 'function' || typeof source.pause !== 'function') {
-    return;
-  }
-  const pause = (): void => {
-    source.pause();
-  };
-  source.once('resume', pause);
-  setImmediate(() => {
-    if (typeof source.removeListener === 'function') {
-      source.removeListener('resume', pause);
-    }
-  });
-}
-
-function release(source: Readable, response: Response, request: Readable): void {
-  if (typeof source.unpipe !== 'function') {
-    return;
-  }
-  source.unpipe(response);
-  setImmediate(() => settleReleased(source, request));
-}
-
-function isNoOpEnd(method: string, args: unknown[]): boolean {
-  const chunk = args[0];
-  return method === 'end' && (typeof chunk === 'function' || !chunk);
 }
 
 function answerServerError(response: Response): void {
@@ -282,61 +231,85 @@ function answerServerError(response: Response): void {
   }
 }
 
-function guardLateChanges(response: Response, answering: Answering): void {
+// After the response ends, Node unpipes each source but leaves it paused. Resume the request
+// so keep-alive can serve the next one, let a side reader finish, and close a file stream nothing reads.
+function releaseWhenEnded(source: Readable, response: Response, request: Request): void {
+  const release = (): void =>
+    void setImmediate(() => {
+      try {
+        source.unpipe(response);
+        if (source === request || source.listenerCount('data') > 0) {
+          source.resume();
+        } else if (source instanceof ReadStream && source.listenerCount('readable') === 0) {
+          source.destroy();
+        }
+      } catch {
+        // A stream-like object without the full Readable API is left to the function.
+      }
+    });
+  if (response.writableEnded || response.destroyed) {
+    release();
+  } else {
+    response.once('close', release);
+  }
+}
+
+function trackAnswering(request: Request, response: Response): Answering {
+  const answering: Answering = {
+    requestedUrl: request.originalUrl,
+    handlerReturned: false,
+    sendingFile: false,
+    warned: false,
+  };
   const methods = response as unknown as ResponseMethods;
+  response.on('pipe', (source: Readable) => releaseWhenEnded(source, response, request));
+  (['sendFile', 'sendfile'] as const).forEach((method) => {
+    if (typeof methods[method] !== 'function') {
+      return;
+    }
+    const sendFile = methods[method].bind(response);
+    methods[method] = (...args: unknown[]): unknown => {
+      const callback = args[args.length - 1];
+      if (typeof callback === 'function') {
+        args[args.length - 1] = (error: unknown): void => {
+          answering.sendingFile = false;
+          try {
+            callback(error);
+          } finally {
+            endLikeDeployedFunctions(response, answering);
+          }
+        };
+      }
+      const sent = sendFile(...args);
+      answering.sendingFile = true;
+      return sent;
+    };
+  });
   LATE_CHANGE_METHODS.forEach((method) => {
     if (typeof methods[method] !== 'function') {
       return;
     }
-    const change = (methods[method] as (...args: unknown[]) => unknown).bind(response);
+    const change = methods[method].bind(response);
     methods[method] = (...args: unknown[]): unknown => {
-      if (!response.writableEnded || isNoOpEnd(method, args)) {
+      const noOpEnd = method === 'end' && (typeof args[0] === 'function' || !args[0]);
+      if (!response.writableEnded || noOpEnd) {
         return change(...args);
       }
       warnLateChange(answering);
       const callback = args[args.length - 1];
       if (typeof callback === 'function') {
-        process.nextTick(callback, alreadyFinished(method));
+        const code =
+          method === 'write' || method === 'end' ? 'ERR_STREAM_WRITE_AFTER_END' : 'ERR_STREAM_ALREADY_FINISHED';
+        process.nextTick(callback, Object.assign(new Error('The response was already ended.'), { code }));
       }
       return method === 'write' ? false : response;
     };
   });
-}
-
-function trackFileAnswers(response: Response, answering: Answering): void {
-  const methods = response as unknown as ResponseMethods;
-  FILE_ANSWER_METHODS.forEach((method) => {
-    if (typeof methods[method] !== 'function') {
-      return;
-    }
-    const sendFile = (methods[method] as (...args: unknown[]) => void).bind(response);
-    methods[method] = (...args: unknown[]): void => {
-      const callback = args[args.length - 1];
-      if (typeof callback !== 'function') {
-        sendFile(...args);
-        answering.filesInFlight += 1;
-        return;
-      }
-      sendFile(...args.slice(0, -1), (error: unknown) => {
-        answering.filesInFlight -= 1;
-        try {
-          callback(error);
-        } finally {
-          endLikeDeployedFunctions(response, answering);
-        }
-      });
-      answering.filesInFlight += 1;
-    };
-  });
+  return answering;
 }
 
 function endLikeDeployedFunctions(response: Response, answering: Answering): void {
-  if (
-    !answering.handlerReturned ||
-    answering.filesInFlight > 0 ||
-    response.writableEnded ||
-    response.headersSent
-  ) {
+  if (!answering.handlerReturned || answering.sendingFile || response.writableEnded || response.headersSent) {
     return;
   }
   try {
@@ -345,32 +318,6 @@ function endLikeDeployedFunctions(response: Response, answering: Answering): voi
     console.error(error);
     answerServerError(response);
   }
-}
-
-function trackAnswering(request: Request, response: Response): Answering {
-  const answering: Answering = {
-    requestedUrl: request.originalUrl,
-    handlerReturned: false,
-    filesInFlight: 0,
-    warned: false,
-    pipedSources: new Set(),
-  };
-  response.on('pipe', (source: Readable) => {
-    if (response.writableEnded || response.destroyed) {
-      release(source, response, request);
-      pauseOnResume(source);
-      return;
-    }
-    answering.pipedSources.add(source);
-  });
-  response.once('close', () => {
-    answering.pipedSources.forEach((source) => {
-      release(source, response, request);
-    });
-  });
-  trackFileAnswers(response, answering);
-  guardLateChanges(response, answering);
-  return answering;
 }
 
 export function answerRequestError(
