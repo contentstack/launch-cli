@@ -231,10 +231,11 @@ fileignoreconfig:
   allowed_patterns:
     - "FlagKey"
 - filename: src/resources.ts
+  checksum: 527cbaf7a41201c1b739f635b309c48d1bf5cff87d0643975ede990612ba6d51
   allowed_patterns:
     - "FlagKey"
 - filename: src/resources.test.ts
-  checksum: 4574756938e66ba1f2379c096bef5c50947cc60059c7dd9615c0f5104f8ac775
+  checksum: 6c2a0938d406767bbc80890aece988fbef1b01f809bd4b488403946aaef2ad37
   allowed_patterns:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
@@ -260,7 +261,7 @@ fileignoreconfig:
 - filename: src/git/local-repository.ts
   checksum: b9091ed135dfebdf590a5412bbfba2b2f96d4a177cf944a20909b93405268e9f
 - filename: test/guards/layering.test.ts
-  checksum: e75b5dbe065e8061cba9c92d7b27ed0297e8ec2aace7beda6657ac9767d77040
+  checksum: 7bac022f4db5bd85e05cc8949bd60a90ff53edeee9cc9246fe7bf9124d8356cf
 - filename: src/commands/launch/projects/create.test.ts
   checksum: fc7097703f1068e125596daebf6db539ed15643f75e1d240da8e059b4fe5e8a4
 - filename: src/commands/launch/projects/delete.test.ts
@@ -491,4 +492,22 @@ fileignoreconfig:
   checksum: b71ca5a072dc5a1ecc18ba9f2460fe33285404a7e10c19d454c0697d0fc91d3d
 - filename: src/variables/variable.files.ts
   checksum: 2a8df02d571a14f88fc9127eef0359dbbf5e8c61331466bb22143dfd4745d7ce
+- filename: src/secrets/secrets.api.ts
+  checksum: 97726c06d37466fc18eddf8581e814ca9f981af507cb31b8065a4fe6e89ffc6d
+- filename: src/secrets/secret.rules.test.ts
+  checksum: 97684adae48270c9b8d06292d622c654138351d5db7c76e6a033da70a9b0e0be
+- filename: src/secrets/secret.rules.ts
+  checksum: 1b80dd54bd4ace1b312175c0a461e0c9faf6bbb4bc6963b2b41cf1b82b64236b
+- filename: src/secrets/types.ts
+  checksum: 4d146539c1e02afb6d1bd6eb5ccd04a53c387802daeac6d6e2eafe7dbb43a322
+- filename: src/secrets/secrets.errors.ts
+  checksum: ecdd6bf2233cf14312238aca6d8863a4621641b3ed465c0dd0c49e93c5b345e9
+- filename: src/core/secret-input.ts
+  checksum: 72b3b0d121ad9e0fc0ef84dc2a85fe90f308835eabadf013732e2e71ffaaf9ab
+- filename: src/secrets/secrets.api.test.ts
+  checksum: 0490d8a5bc12139a44503cf92f4568ca45f1de8a36d78cd90791d76ead1dab93
+- filename: src/core/secret-input.test.ts
+  checksum: e9b9179635cc4848923d37c153eb1515ca260f4bf8d92e326709c749315c3d26
+- filename: src/secrets/secrets.errors.test.ts
+  checksum: c116485896375f3317e1d1e57bf9f3ccfdbb3ccbe759eff4ac1c3bf79cc19a89
 version: "1.0"
