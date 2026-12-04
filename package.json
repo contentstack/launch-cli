@@ -93,9 +93,6 @@
       "launch:variables": {
         "description": "List, set and remove the environment variables of a Launch environment"
       },
-      "launch:secrets": {
-        "description": "List, set and remove the secrets of a Launch environment"
-      },
       "launch:functions": {
         "description": "Run cloud functions locally"
       }
@@ -195,9 +192,6 @@
       "launch:projects:list": "LNCH-PRJ-LS",
       "launch:projects:update": "LNCH-PRJ-UPD",
       "launch:rollback": "LNCH-RLBK",
-      "launch:secrets:list": "LNCH-SEC-LS",
-      "launch:secrets:set": "LNCH-SEC-SET",
-      "launch:secrets:unset": "LNCH-SEC-UNSET",
       "launch:site:open": "LNCH-SITE-OPN",
       "launch:variables:list": "LNCH-VAR-LS",
       "launch:variables:set": "LNCH-VAR-SET",
