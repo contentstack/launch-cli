@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { authHandler, configHandler } from '@contentstack/cli-utilities';
+import { settings } from '@oclif/core';
 import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import nock from 'nock';
@@ -12,6 +14,7 @@ import cmsFixture from '../fixtures/cms-environment-variables.json';
 import getFixture from '../fixtures/environment-get.json';
 import { answerPrompts, onTerminal } from '../support/terminal';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
+import { gluedValue } from '../support/glued-value';
 import { projectOwnership } from '../support/project-ownership';
 
 const LAUNCH_HUB_URL = 'https://launch-api.integration.test';
@@ -40,6 +43,7 @@ const SCOPE = ['--org', ORG_UID, '--project', PROJECT_UID, '--env', ENV_UID];
 interface Wire {
   order: string[];
   patch: unknown[];
+  deleted: { body: string; contentType: unknown }[];
 }
 
 function scopedHub() {
@@ -73,16 +77,62 @@ function patchEndpoint(wire: Wire, status = 200, body: unknown = undefined) {
     });
 }
 
-function unsetEndpoints(wire: Wire, status = 200, body: unknown = undefined) {
+function unsetReads(wire: Wire, variableKeys: string[], secretKeys: string[], secretsRead = true) {
   scopedHub()
     .get(ENV_PATH)
     .reply(200, () => {
       wire.order.push('get');
-      return getFixture;
+      return {
+        environment: { ...getFixture.environment, environmentVariables: variableKeys.map((key) => ({ key, value: 'value1' })) },
+      };
     });
+
+  if (!secretsRead) {
+    return;
+  }
+
+  scopedHub()
+    .get(`${ENV_PATH}/secrets`)
+    .reply(200, () => {
+      wire.order.push('secrets');
+      return {
+        secrets: secretKeys.map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' })),
+        count: secretKeys.length,
+      };
+    });
+}
+
+function unsetEndpoints(wire: Wire, status = 200, body: unknown = undefined) {
+  unsetReads(wire, ['key1'], [], false);
 
   return patchEndpoint(wire, status, body);
 }
+
+function secretDeletion(wire: Wire, key: string, status = 204) {
+  return scopedHub()
+    .delete(`${ENV_PATH}/secrets/${key}`)
+    .reply(status, function reply(_uri, requestBody) {
+      wire.order.push(`delete ${key}`);
+      wire.deleted.push({ body: String(requestBody), contentType: this.req.headers['content-type'] });
+
+      return status === 204 ? '' : { errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.WRITE_FORBIDDEN' }], status };
+    });
+}
+
+function secretsEndpoint(keys: string[], status = 200) {
+  return scopedHub()
+    .get(`${ENV_PATH}/secrets`)
+    .reply(status, () =>
+      status === 200
+        ? { secrets: keys.map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' })), count: keys.length }
+        : { errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN' }], status },
+    );
+}
+
+const SECRET_KEY_CONFLICT = {
+  errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT' }],
+  status: 409,
+};
 
 function cmsEndpoint(sent: Wire) {
   return nock(LAUNCH_HUB_URL)
@@ -94,8 +144,33 @@ function cmsEndpoint(sent: Wire) {
     });
 }
 
+function envEndpoint(variableKeys: string[]) {
+  return scopedHub()
+    .get(ENV_PATH)
+    .reply(200, {
+      environment: { ...getFixture.environment, environmentVariables: variableKeys.map((key) => ({ key })) },
+    });
+}
+
+function pipedStdin(stream: Readable): () => void {
+  const original = Object.getOwnPropertyDescriptor(process, 'stdin');
+
+  Object.defineProperty(process, 'stdin', { value: stream, configurable: true });
+
+  return () => {
+    Object.defineProperty(process, 'stdin', original as PropertyDescriptor);
+  };
+}
+
+function filesIn(directory: string, except: string[] = []): string {
+  return readdirSync(directory)
+    .filter((name) => !except.includes(name))
+    .map((name) => readFileSync(join(directory, name), 'utf8'))
+    .join('\n');
+}
+
 function wire(): Wire {
-  return { order: [], patch: [] };
+  return { order: [], patch: [], deleted: [] };
 }
 
 describe('integration: launch:variables:set and :unset driven through oclif runCommand', () => {
@@ -454,7 +529,11 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toContain('Run the command again.');
-    expect(stdout).not.toContain('removed');
+    expect(stdout).toContain(
+      'Variable key1 was not removed: The change was not saved because another update to this environment was in progress. ' +
+        'Run the command again.',
+    );
+    expect(stdout).not.toContain('\u2714');
   });
 
   it('exits 2 with the not-set wording when the key is gone by the time the PATCH lands', async () => {
@@ -468,7 +547,27 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe('key1 is not set in this environment.');
-    expect(stdout).not.toContain('removed');
+    expect(stdout).toContain('Variable key1 was not removed: key1 is not set in this environment.');
+    expect(stdout).not.toContain('\u2714');
+  });
+
+  it('exits 1 naming the variables and the secrets left in place when the PATCH and a DELETE both fail', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+    patchEndpoint(sent, 404, {
+      errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND' }],
+      status: 404,
+    });
+    secretDeletion(sent, 'DB_PASSWORD', 403);
+
+    const { error } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD', '--yes'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toContain('Variables left in place: DEBUG');
+    expect(error?.message).toContain('Secrets left in place: DB_PASSWORD.');
   });
 
   it('removes only the named key with --yes, patching out only that key', async () => {
@@ -484,15 +583,182 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(stdout).not.toContain('value1');
   });
 
+  it('works out each key kind, sending one PATCH for the variable and a bodyless DELETE for the secret', async () => {
+    const sent = wire();
+    const unmatched: string[] = [];
+    const record = (request: { method?: string; path?: string }) => unmatched.push(`${request.method} ${request.path}`);
+    nock.emitter.on('no match', record);
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+    const patch = patchEndpoint(sent);
+    const deletion = secretDeletion(sent, 'DB_PASSWORD');
+
+    try {
+      const { error, stdout } = await runCommand(
+        ['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD', '--yes'],
+        config,
+      );
+
+      expect(error).toBeUndefined();
+      expect([patch.isDone(), deletion.isDone()]).toEqual([true, true]);
+      expect(sent.order).toEqual(['get', 'secrets', 'patch', 'delete DB_PASSWORD']);
+      expect(sent.patch).toEqual([{ unset: ['DEBUG'] }]);
+      expect(sent.deleted).toEqual([{ body: '', contentType: undefined }]);
+      expect(unmatched).toEqual([]);
+      expect(stdout).toContain('\u2714 Variable DEBUG removed from the "production" environment.');
+      expect(stdout).toContain('\u2714 Secret DB_PASSWORD removed from the "production" environment.');
+      expect(stdout.split('\n').filter((line) => line.includes('removed'))).toHaveLength(2);
+    } finally {
+      nock.emitter.removeListener('no match', record);
+    }
+  });
+
+  it('exits 1 naming the secret the server refused to delete, and still reports the variable removed', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+    patchEndpoint(sent);
+    secretDeletion(sent, 'DB_PASSWORD', 403);
+
+    const { error, stdout } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD', '--yes'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe('1 of 1 secret was not removed: DB_PASSWORD.');
+    expect(stdout).toContain('\u2714 Variable DEBUG removed from the "production" environment.');
+    expect(stdout).toContain('Secret DB_PASSWORD was not removed: Permission is needed to change the secrets of this environment.');
+    expect(sent.order).toEqual(['get', 'secrets', 'patch', 'delete DB_PASSWORD']);
+  });
+
+  it('names the variable the refused PATCH left in place, and still deletes the secret', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+    patchEndpoint(sent, 409, {
+      errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }],
+      status: 409,
+    });
+    const deletion = secretDeletion(sent, 'DB_PASSWORD');
+
+    const { error, stdout } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD', '--yes'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toContain('Run the command again.');
+    expect(stdout).toContain('Variable DEBUG was not removed: The change was not saved');
+    expect(stdout).toContain('\u2714 Secret DB_PASSWORD removed from the "production" environment.');
+    expect(deletion.isDone()).toBe(true);
+    expect(sent.order).toEqual(['get', 'secrets', 'patch', 'delete DB_PASSWORD']);
+  });
+
+  it('stops before deleting any secret when the variables PATCH gets no API answer, naming where it stopped', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD', 'STRIPE_KEY']);
+    scopedHub().patch(`${ENV_PATH}/variables`).replyWithError({ code: 'ECONNRESET', message: 'socket hang up' });
+    const deletions = [secretDeletion(sent, 'DB_PASSWORD'), secretDeletion(sent, 'STRIPE_KEY')];
+
+    const { error, stdout } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD', '--key', 'STRIPE_KEY', '--yes'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toContain('Stopped at the variables: ');
+    expect(error?.message).toContain('Removed: none.\nFailed: DEBUG.\nNot attempted: DB_PASSWORD, STRIPE_KEY.');
+    expect(deletions.map((deletion) => deletion.isDone())).toEqual([false, false]);
+    expect(sent.order).toEqual(['get', 'secrets']);
+    expect(stdout).not.toContain('\u2714');
+  });
+
+  it('deletes only secrets without sending a variables PATCH when every key is a secret', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD', 'STRIPE_KEY']);
+    secretDeletion(sent, 'DB_PASSWORD');
+    secretDeletion(sent, 'STRIPE_KEY');
+
+    const { error, stdout } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DB_PASSWORD', '--key', 'STRIPE_KEY', '--yes'],
+      config,
+    );
+
+    expect(error).toBeUndefined();
+    expect(sent.order).toEqual(['get', 'secrets', 'delete DB_PASSWORD', 'delete STRIPE_KEY']);
+    expect(sent.patch).toEqual([]);
+    expect(stdout).toContain('\u2714 Secret DB_PASSWORD removed');
+    expect(stdout).toContain('\u2714 Secret STRIPE_KEY removed');
+  });
+
+  it('exits 2 for a key that is neither a variable nor a secret and writes nothing, even beside a held secret', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+
+    const { error } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'DB_PASSWORD', '--key', 'NOPE', '--yes'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(error?.message).toBe('NOPE is not set in this environment.');
+    expect(sent.order).toEqual(['get', 'secrets']);
+  });
+
+  it('asks one question naming the variable and the secret and removes neither when the user declines', async () => {
+    const sent = wire();
+    unsetReads(sent, ['DEBUG'], ['DB_PASSWORD']);
+    answerPrompts({
+      'Are you sure you want to remove the variable DEBUG and the secret DB_PASSWORD from the "production" environment?':
+        false,
+    });
+
+    const { error, stdout } = await onTerminal(() =>
+      runCommand(['launch:variables:unset', ...SCOPE, '--key', 'DEBUG', '--key', 'DB_PASSWORD'], config),
+    );
+
+    expect(error?.oclif?.exit).toBe(3);
+    expect(stdout).toContain('Variables not removed.');
+    expect(sent.order).toEqual(['get', 'secrets']);
+  });
+
+  it('exits 1 with the secrets wording and writes nothing when a key needs the secrets that cannot be read', async () => {
+    const sent = wire();
+    scopedHub().get(ENV_PATH).reply(200, getFixture);
+    secretsEndpoint([], 403);
+    const patch = patchEndpoint(sent);
+
+    const { error } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'DB_PASSWORD', '--yes'], config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe('Permission is needed to view the secrets of this environment.');
+    expect(patch.isDone()).toBe(false);
+  });
+
+  it('removes a variable without reading the secrets, so a refused secrets read cannot block it', async () => {
+    const sent = wire();
+    scopedHub().get(ENV_PATH).reply(200, () => {
+      sent.order.push('get');
+      return getFixture;
+    });
+    const secrets = secretsEndpoint([], 403);
+    patchEndpoint(sent);
+
+    const { error, stdout } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'key1', '--yes'], config);
+
+    expect(error).toBeUndefined();
+    expect(secrets.isDone()).toBe(false);
+    expect(sent.order).toEqual(['get', 'patch']);
+    expect(stdout).toContain('\u2714 Variable key1 removed from the "production" environment.');
+  });
+
   it('exits 2 for a key that is not set and sends no PATCH', async () => {
     const sent = wire();
-    unsetEndpoints(sent);
+    unsetReads(sent, ['key1'], []);
 
     const { error } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'NOPE', '--yes'], config);
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe('NOPE is not set in this environment.');
-    expect(sent.order).toEqual(['get']);
+    expect(sent.order).toEqual(['get', 'secrets']);
   });
 
   it('exits 2 naming --yes without a terminal and sends no PATCH', async () => {
@@ -615,6 +881,577 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(error?.oclif?.exit).toBe(2);
       expect(error?.message).toBe('--alias is only used with --from-stack.');
       expect(sent.order).toEqual([]);
+    });
+  });
+
+  describe('with --secret', () => {
+    let onWire: string[];
+    let restoreStdin: (() => void) | undefined;
+    let debugBefore: boolean;
+
+    function setArgs(...args: string[]): string[] {
+      return ['launch:variables:set', ...SCOPE, ...args, '--data-dir', workDir];
+    }
+
+    function pipe(text: string): void {
+      restoreStdin = pipedStdin(Readable.from([text]));
+    }
+
+    function pipeCountingReads(): string[] {
+      const reads: string[] = [];
+
+      restoreStdin = pipedStdin(
+        new Readable({
+          read() {
+            reads.push('read');
+            this.push(null);
+          },
+        }),
+      );
+
+      return reads;
+    }
+
+    function endpoints(options: { variables?: string[]; secrets?: string[]; patch?: Wire } = {}) {
+      const sent = options.patch ?? wire();
+
+      return {
+        sent,
+        environment: envEndpoint(options.variables ?? []),
+        secrets: secretsEndpoint(options.secrets ?? []),
+        patch: patchEndpoint(sent),
+      };
+    }
+
+    function leaked(value: string, result: { error?: Error; stdout: string; stderr: string }): boolean {
+      return `${result.error?.message ?? ''}${result.error?.stack ?? ''}${result.stdout}${result.stderr}`.includes(
+        value,
+      );
+    }
+
+    beforeEach(() => {
+      onWire = [];
+      debugBefore = settings.debug === true;
+      nock.emitter.on('no match', (request: { method?: string; path?: string }) => {
+        onWire.push(`${request.method ?? 'UNKNOWN'} ${request.path ?? ''}`);
+      });
+    });
+
+    afterEach(() => {
+      restoreStdin?.();
+      restoreStdin = undefined;
+      settings.debug = debugBefore;
+      nock.emitter.removeAllListeners('no match');
+    });
+
+    it('names the held secret and exits 1 when an auto-detected .env holds its key, printing no value', async () => {
+      const value = gluedValue();
+      const sent = wire();
+      const patch = patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
+      const secrets = secretsEndpoint(['STRIPE_KEY', 'DB_PASSWORD']);
+      writeFileSync(join(workDir, '.env'), `API_URL=https://example.test\nSTRIPE_KEY=${value}\n`);
+
+      const { error, stdout, stderr } = await runCommand(['launch:variables:set', ...SCOPE, '--data-dir', workDir], config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe('STRIPE_KEY is a secret. Use --secret STRIPE_KEY to replace its value.');
+      expect(sent.patch).toEqual([
+        { set: [{ key: 'API_URL', value: 'https://example.test' }, { key: 'STRIPE_KEY', value }] },
+      ]);
+      expect(patch.isDone()).toBe(true);
+      expect(secrets.isDone()).toBe(true);
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+      expect(stdout).not.toContain('variables set');
+    });
+
+    it('names the held secret and exits 1 when --var holds its key, printing no value', async () => {
+      const value = gluedValue();
+      const sent = wire();
+      patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
+      const secrets = secretsEndpoint(['STRIPE_KEY']);
+
+      const { error, stdout, stderr } = await runCommand(
+        ['launch:variables:set', ...SCOPE, '--var', `STRIPE_KEY=${value}`, '--data-dir', workDir],
+        config,
+      );
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe('STRIPE_KEY is a secret. Use --secret STRIPE_KEY to replace its value.');
+      expect(secrets.isDone()).toBe(true);
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+    });
+
+    it('says a --secret key is a variable when it became one between the first read and the refused PATCH', async () => {
+      const value = gluedValue();
+      const sent = wire();
+      pipe(`${value}\n`);
+      envEndpoint([]);
+      secretsEndpoint([]);
+      const patch = patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
+      const reread = envEndpoint(['STRIPE_KEY']);
+
+      const result = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toBe('STRIPE_KEY is a variable.');
+      expect(patch.isDone()).toBe(true);
+      expect(reread.isDone()).toBe(true);
+      expect(leaked(value, result)).toBe(false);
+    });
+
+    it('keeps the API message for a conflict that no key of the run explains', async () => {
+      const value = gluedValue();
+      const sent = wire();
+      pipe(`${value}\n`);
+      envEndpoint([]);
+      secretsEndpoint([]);
+      patchEndpoint(sent, 409, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT', message: 'That key already exists.' }],
+        status: 409,
+      });
+      const reread = envEndpoint(['UNRELATED']);
+
+      const result = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(result.error?.oclif?.exit).toBe(1);
+      expect(result.error?.message).toBe('That key already exists.');
+      expect(reread.isDone()).toBe(true);
+      expect(leaked(value, result)).toBe(false);
+    });
+
+    it('says generically that a key is a secret when the secrets cannot be read after the conflict', async () => {
+      const value = gluedValue();
+      const sent = wire();
+      patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
+      const secrets = secretsEndpoint([], 403);
+
+      const { error, stdout, stderr } = await runCommand(
+        ['launch:variables:set', ...SCOPE, '--var', `STRIPE_KEY=${value}`, '--data-dir', workDir],
+        config,
+      );
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe('A key you passed is a secret. Use --secret <KEY> to replace its value.');
+      expect(secrets.isDone()).toBe(true);
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+    });
+
+    it('keeps the run-again wording for a concurrent update and reads no secrets', async () => {
+      const sent = wire();
+      patchEndpoint(sent, 409, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }],
+        status: 409,
+      });
+      const secrets = secretsEndpoint(['STRIPE_KEY']);
+
+      const { error } = await runCommand(['launch:variables:set', ...SCOPE, '--var', 'A=1', '--data-dir', workDir], config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe(
+        'The change was not saved because another update to this environment was in progress. Run the command again.',
+      );
+      expect(secrets.isDone()).toBe(false);
+    });
+
+    it.each([
+      ['on a terminal', true],
+      ['without a terminal', false],
+    ])('exits 2 for --secret KEY=value %s, echoing no value, asking nothing and sending nothing', async (_label, terminal) => {
+      const value = gluedValue();
+      const prompts = answerPrompts({});
+      const wired = endpoints();
+
+      const run = () => runCommand(setArgs('--secret', `STRIPE_KEY=${value}`), config);
+      const result = terminal ? await onTerminal(run) : await run();
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toBe(
+        '--secret takes a key only. Give the value at the prompt, on standard input or with --dotenv.',
+      );
+      expect(leaked(value, result)).toBe(false);
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 for a --secret token with a value after a space, naming neither the key nor the value, sending nothing', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({});
+      const wired = endpoints();
+
+      const result = await onTerminal(() => runCommand(setArgs('--secret', `"DB_PASSWORD ${value}"`), config));
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toBe(
+        '--secret takes a key made of letters, digits, _, . and -, starting with a letter or _. ' +
+          'Give the value at the prompt, on standard input or with --dotenv.',
+      );
+      expect(leaked(value, result)).toBe(false);
+      expect(leaked('DB_PASSWORD', result)).toBe(false);
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 for --dotenv - on a terminal, asking to pipe the dotenv text in, reading and sending nothing', async () => {
+      const prompts = answerPrompts({});
+      const wired = endpoints();
+
+      const { error } = await onTerminal(() => runCommand(setArgs('--dotenv', '-', '--secret', 'STRIPE_KEY'), config));
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--dotenv - reads the dotenv text from standard input, and this is a terminal.');
+      expect(error?.message).toContain('Pipe it in');
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 naming a --var key that is a held secret before any prompt, sending no PATCH', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({});
+      const wired = endpoints({ secrets: ['STRIPE_KEY'] });
+
+      const result = await onTerminal(() =>
+        runCommand(setArgs('--var', `STRIPE_KEY=${value}`, '--secret', 'DB_PASSWORD'), config),
+      );
+
+      expect(result.error?.oclif?.exit).toBe(1);
+      expect(result.error?.message).toBe('STRIPE_KEY is a secret. Use --secret STRIPE_KEY to replace its value.');
+      expect(leaked(value, result)).toBe(false);
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([true, true, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 for a value typed after the --secret key, not taking it for a second key, echoing it nowhere', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({});
+      const wired = endpoints();
+
+      const result = await onTerminal(() => runCommand(setArgs('--secret', 'STRIPE_KEY', value), config));
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(leaked(value, result)).toBe(false);
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('reads one piped value without a terminal, drops its newline and sends one PATCH with only secrets', async () => {
+      const value = gluedValue();
+      pipe(`${value}\n`);
+      const wired = endpoints();
+
+      const { error, stdout, stderr } = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(error).toBeUndefined();
+      expect(wired.sent.order).toEqual(['patch']);
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value }] }]);
+      expect(stdout).toContain('✔ 1 secret added: STRIPE_KEY');
+      expect(`${stdout}${stderr}`).not.toContain(value);
+      expect(onWire).toEqual([]);
+    });
+
+    it('replaces a held secret on a terminal with no confirmation', async () => {
+      const typed = gluedValue();
+      const prompts = answerPrompts({ 'Value for STRIPE_KEY': typed });
+      const wired = endpoints({ secrets: ['STRIPE_KEY'] });
+
+      const { error, stdout } = await onTerminal(() => runCommand(setArgs('--secret', 'STRIPE_KEY'), config));
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for STRIPE_KEY']);
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value: typed }] }]);
+      expect(stdout).toContain('✔ 1 secret updated: STRIPE_KEY');
+      expect(onWire).toEqual([]);
+    });
+
+    it('replaces a held secret piped without a terminal and without --yes', async () => {
+      const piped = gluedValue();
+      pipe(piped);
+      const wired = endpoints({ secrets: ['STRIPE_KEY'] });
+
+      const { error, stdout } = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(error).toBeUndefined();
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value: piped }] }]);
+      expect(stdout).toContain('✔ 1 secret updated: STRIPE_KEY');
+      expect(onWire).toEqual([]);
+    });
+
+    it('sets every secret of one run from a --dotenv - stream, with no prompt and no variable', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      pipe(`STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`);
+      const wired = endpoints();
+
+      const { error, stdout } = await runCommand(
+        setArgs('--dotenv', '-', '--secret', 'STRIPE_KEY,DB_PASSWORD'),
+        config,
+      );
+
+      expect(error).toBeUndefined();
+      expect(wired.sent.patch).toEqual([
+        {
+          secrets: [
+            { key: 'STRIPE_KEY', value: stripe },
+            { key: 'DB_PASSWORD', value: password },
+          ],
+        },
+      ]);
+      expect(stdout).toContain('✔ 2 secrets added: STRIPE_KEY, DB_PASSWORD');
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 naming a --dotenv - key that --secret does not name, sending nothing and printing no value', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      pipe(`STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`);
+      const wired = endpoints();
+
+      const result = await runCommand(setArgs('--dotenv', '-', '--secret', 'STRIPE_KEY'), config);
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toContain('holds DB_PASSWORD, which is not named in --secret');
+      expect(result.error?.message).not.toContain('STRIPE_KEY,');
+      expect(leaked(stripe, result)).toBe(false);
+      expect(leaked(password, result)).toBe(false);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(wired.sent.patch).toEqual([]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('takes secrets from a --dotenv file and leaves the secret keys out of set', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      const path = join(workDir, 'ci.env');
+      writeFileSync(path, `API_URL=https://x\nSTRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`);
+      const wired = endpoints();
+
+      const { error } = await runCommand(setArgs('--dotenv', path, '--secret', 'STRIPE_KEY,DB_PASSWORD'), config);
+
+      expect(error).toBeUndefined();
+      expect(wired.sent.patch).toEqual([
+        {
+          set: [{ key: 'API_URL', value: 'https://x' }],
+          secrets: [
+            { key: 'STRIPE_KEY', value: stripe },
+            { key: 'DB_PASSWORD', value: password },
+          ],
+        },
+      ]);
+    });
+
+    it('exits 2 naming --dotenv - when a second key needs stdin, reading nothing and sending nothing', async () => {
+      const reads = pipeCountingReads();
+      const wired = endpoints();
+
+      const { error } = await runCommand(setArgs('--secret', 'STRIPE_KEY,DB_PASSWORD'), config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--dotenv -');
+      expect(reads).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 for --secret with a bare --var KEY without a terminal, reading nothing and sending nothing', async () => {
+      const reads = pipeCountingReads();
+      const wired = endpoints();
+
+      const { error } = await runCommand(setArgs('--secret', 'STRIPE_KEY', '--var', 'API_TOKEN'), config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('API_TOKEN has no value');
+      expect(reads).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it.each([
+      ['on a terminal', true],
+      ['without a terminal', false],
+    ])('exits 2 for a key in both --var KEY=value and --secret %s, naming the key and not the value', async (_label, terminal) => {
+      const value = gluedValue();
+      const prompts = answerPrompts({});
+      const wired = endpoints();
+
+      const run = () => runCommand(setArgs('--var', `STRIPE_KEY=${value}`, '--secret', 'STRIPE_KEY'), config);
+      const result = terminal ? await onTerminal(run) : await run();
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toContain('STRIPE_KEY is in both --var and --secret');
+      expect(leaked(value, result)).toBe(false);
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 with "KEY is a variable." for a held variable, before any prompt, writing nothing', async () => {
+      const prompts = answerPrompts({});
+      const wired = endpoints({ variables: ['API_URL'] });
+
+      const { error } = await onTerminal(() => runCommand(setArgs('--secret', 'API_URL'), config));
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toBe('API_URL is a variable.');
+      expect(prompts.messages).toEqual([]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([true, true, false]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('sends one PATCH with the variables and both secrets, asks numbered prompts and prints three lines', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      const prompts = answerPrompts({
+        'Value for STRIPE_KEY (1/2)': stripe,
+        'Value for DB_PASSWORD (2/2)': password,
+      });
+      const wired = endpoints({ secrets: ['DB_PASSWORD'] });
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand(setArgs('--var', 'API_URL=https://x', '--secret', 'STRIPE_KEY,DB_PASSWORD'), config),
+      );
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for STRIPE_KEY (1/2)', 'Value for DB_PASSWORD (2/2)']);
+      expect(wired.sent.order).toEqual(['patch']);
+      expect(wired.sent.patch).toEqual([
+        {
+          set: [{ key: 'API_URL', value: 'https://x' }],
+          secrets: [
+            { key: 'STRIPE_KEY', value: stripe },
+            { key: 'DB_PASSWORD', value: password },
+          ],
+        },
+      ]);
+      expect(stdout).toContain('✔ 1 variable set: API_URL\n');
+      expect(stdout).toContain('✔ 1 secret added: STRIPE_KEY\n');
+      expect(stdout).toContain('✔ 1 secret updated: DB_PASSWORD\n');
+      expect(`${stdout}${stderr}`).not.toContain(stripe);
+      expect(`${stdout}${stderr}`).not.toContain(password);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 with the run-again wording, prints no result line and tries nothing else when the one PATCH is refused', async () => {
+      pipe(`${gluedValue()}\n`);
+      const sent = wire();
+      envEndpoint([]);
+      secretsEndpoint([]);
+      patchEndpoint(sent, 409, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }],
+        status: 409,
+      });
+
+      const { error, stdout } = await runCommand(
+        setArgs('--var', 'API_URL=https://x', '--secret', 'STRIPE_KEY'),
+        config,
+      );
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe(
+        'The change was not saved because another update to this environment was in progress. Run the command again.',
+      );
+      expect(stdout).not.toMatch(/ set| added| updated/);
+      expect(sent.order).toEqual(['patch']);
+      expect(onWire).toEqual([]);
+    });
+
+    it('prints no value in stdout, stderr or the debug fallback when the PATCH is refused with debug on', async () => {
+      const value = gluedValue();
+      settings.debug = true;
+      pipe(`${value}\n`);
+      const sent = wire();
+      envEndpoint([]);
+      secretsEndpoint([]);
+      patchEndpoint(sent, 400, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.VALUE.INVALID', message: `rejected ${value}` }],
+        status: 400,
+      });
+
+      const result = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(result.error).toBeDefined();
+      expect(result.error?.oclif?.exit).not.toBe(0);
+      expect(sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value }] }]);
+      expect(leaked(value, result)).toBe(false);
+    });
+
+    it('lists the --secret flag with both help sentences', async () => {
+      const { error, stdout } = await runCommand(['launch:variables:set', '--help'], config);
+      const help = stdout.replace(/\s+/g, ' ');
+
+      expect(error).toBeUndefined();
+      expect(help).toContain('--secret=<value>...');
+      expect(help).toContain('variable, the value can be read in the UI');
+      expect(help).toContain("write-only, the value can't be read back. Replaces the value if KEY is already a secret.");
+      expect(help).toContain('launch:variables:set');
+      expect(help).toMatch(/--secret STRIPE_KEY/);
+    });
+
+    it('does not open the source chooser or read .env on a terminal when only --secret is given', async () => {
+      const value = gluedValue();
+      writeFileSync(join(workDir, '.env'), 'API_URL=https://x\n');
+      const prompts = answerPrompts({ 'Value for STRIPE_KEY': value });
+      const wired = endpoints();
+
+      const { error, stdout } = await onTerminal(() => runCommand(setArgs('--secret', 'STRIPE_KEY'), config));
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for STRIPE_KEY']);
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value }] }]);
+      expect(stdout).not.toContain('Using variables from');
+    });
+
+    it.each([
+      ['a data dir holding .env.local', true],
+      ['an empty data dir', false],
+    ])('ignores .env.local and still succeeds without a terminal with %s', async (_label, hasEnvFile) => {
+      const value = gluedValue();
+
+      if (hasEnvFile) {
+        writeFileSync(join(workDir, '.env.local'), 'API_URL=https://x\n');
+      }
+
+      pipe(`${value}\n`);
+      const wired = endpoints();
+
+      const { error, stdout } = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
+
+      expect(error).toBeUndefined();
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value }] }]);
+      expect(stdout).not.toContain('Using variables from');
+      expect(stdout).not.toContain('No variables to set');
+    });
+
+    it.each([
+      ['a prompt', 'prompt'],
+      ['standard input', 'stdin'],
+      ['a dotenv file', 'dotenv'],
+    ])('puts a value given by %s in no stdout, stderr, prompt or written file', async (_label, how) => {
+      const value = gluedValue();
+      const prompts = answerPrompts({ 'Value for STRIPE_KEY': value });
+      const wired = endpoints();
+      const dotenv = 'ci.env';
+
+      if (how === 'dotenv') {
+        writeFileSync(join(workDir, dotenv), `STRIPE_KEY=${value}\n`);
+      }
+
+      if (how === 'stdin') {
+        pipe(`${value}\n`);
+      }
+
+      const argv = how === 'dotenv' ? setArgs('--dotenv', join(workDir, dotenv), '--secret', 'STRIPE_KEY') : setArgs('--secret', 'STRIPE_KEY');
+      const result = how === 'prompt' ? await onTerminal(() => runCommand(argv, config)) : await runCommand(argv, config);
+
+      expect(result.error).toBeUndefined();
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'STRIPE_KEY', value }] }]);
+      expect(leaked(value, result)).toBe(false);
+      expect(JSON.stringify(prompts.payloads)).not.toContain(value);
+      expect(prompts.messages.join('\n')).not.toContain(value);
+      expect(filesIn(workDir, [dotenv])).not.toContain(value);
     });
   });
 

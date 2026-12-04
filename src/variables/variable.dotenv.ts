@@ -17,7 +17,7 @@ export class DotenvLineError extends Error {
 
 const INLINE_COMMENT = /[ \t]#/;
 const EXPORT_PREFIX = /^export[ \t]+/;
-const VALID_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+export const VALID_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 const QUOTES = ['"', "'", '`'];
 
 function findClosingQuote(text: string, quote: string): number {

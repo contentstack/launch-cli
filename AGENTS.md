@@ -151,11 +151,15 @@ src/
   stacks/       the Contentstack stack and delivery-token lookups behind --from-stack, through the
                 CmaSession (no Launch endpoint)
   variables/    the shared variable-source resolver (--var, --dotenv, --from-stack, a detected .env file), the
-                writer behind launch:variables:set / :unset, and the masked presenter behind :list. Its
-                VariablesApi owns the per-variable PATCH and the stack template read; the
-                pre-confirmation read for unset and the list read go through environments.
+                writer behind launch:variables:set / :unset, and the presenter behind :list (variables and
+                secrets in one table). Its VariablesApi owns the per-variable PATCH and the stack template
+                read; the reads for unset and list go through environments and the shared api surface's
+                secrets list.
                 EnvironmentBuilder calls back into it for the create commands, so the two folders
                 each name the other in the layering allow-list
+  secrets/      SecretsApi (list and remove one secret) and the wording of the secret errors, reached through the
+                api surface by variables:list and variables:unset. It has no commands of its own: launch:secrets:*
+                was removed and answers as an unknown command, with no alias
   deployments/  the deployment repository, the status classification, the
                 wait/stream loop and LogTail that projects:create, deployments:create
                 and logs:get all drive, the DeploymentFollower that watches one
@@ -341,8 +345,10 @@ the green `✔ Project deleted successfully.`, matching `projects:update`.
 `PATCH .../environments/:uid/variables` (`VariablesApi.patch`, CL-7179) with a body of `{set: [{key, value}]}`
 or `{unset: [key]}`, never both, so the CLI no longer reads the environment to merge and cannot overwrite a
 concurrent change to another key. The server merges under a compare-and-swap and its response carries keys
-only, which the CLI ignores. `unset` still reads the environment once, before it asks, to name it in the
-question and to refuse a key that is not set with exit 2 before any prompt; a key that disappears after that
+only, which the CLI ignores. `unset` reads the environment once, before it asks, to name it in the
+question and to work out whether each `--key` is a variable or a secret, and reads `GET .../secrets` only when at least one
+`--key` is not a held variable (a variables-only unset makes no secrets read, so a refused or missing secrets route cannot block it),
+and refuses a key that is neither with exit 2 before any prompt; a key that disappears after that
 read comes back as 404 `KEY.NOT_FOUND`, which `VariablesApi.patch` rewords to the same not-set usage error
 (`variable.errors.ts`). A 409 `CONCURRENT_UPDATE` (the server gave up after its retries) exits 1 with advice to run the
 command again; `PATCH_EMPTY` and `CONFLICTING_KEYS` cannot be sent by this CLI and read as a CLI bug. A PUT or
@@ -357,11 +363,43 @@ prints a yellow `Skipped adding variables.` and sends nothing (sources that supp
 under `--data-dir`, always printing the file it chose, and fails with exit 2 when there is none. A bare `--var KEY` is a hidden prompt on a terminal, a stdin read for exactly one bare key without one, and
 exit 2 naming `--var <KEY>=<value>` and `--dotenv <path>` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
 the key, and an empty value inside a dotenv file is skipped with its key reported. No value reaches stdout, a
-prompt message, a confirmation or an error: `list` masks through `redactedColumn`, and a failed `PATCH` is worded from
+prompt message, a confirmation or an error: `list` masks through `REDACTED` and shows a secret as `(write-only)`, and a failed `PATCH` is worded from
 `ENVIRONMENT_ERROR_MESSAGES`. A code with no entry there falls back to the API's own message, which the
 service words from keys at most, never from a value (CL-7179). The stack and delivery-token lookups behind
 `--from-stack` walk the Management API 100 per page and raise `CmaScanLimitError` after `MAX_PAGES` pages rather
 than return a truncated list.
+
+`set --secret KEY` (repeatable, or `--secret A,B`; one key per occurrence, so a value typed after it is a stray argument,
+exit 2) marks keys write-only and still sends **one** `PATCH .../variables` with `set` for the variables and `secrets`
+for every secret with a value, so all of it is saved or none of it. `--secret` counts as a given source: no source
+chooser, no `.env` auto-detection, no `Using variables from` line. `VariableSetter.setWithSecrets` takes a key's value
+from `--dotenv <file>`, `--dotenv -` (the dotenv text on standard input, read only when `--secret` is given; without it `-`
+is a file named `-`) or `--from-stack`, else a masked `Value for KEY (1/2)` prompt on a terminal, else one piped value
+(`readWithin`, 30 s). Every check runs before the first write and, where possible, before the first prompt, in
+`src/variables/variable.secrets.ts`: a key twice, a key in both `--var` and `--secret`, a bare `--var KEY` or a second key that needs
+standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty or
+multi-line value, the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the
+server stays the authority on the environment-wide size). With `--dotenv -`, any key of the stream that `--secret` does not name is a
+usage error naming the keys, since it would otherwise be saved as a readable variable; a `--dotenv <file>` or `--from-stack` keeps
+sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,
+before the first prompt or standard input read, and there is no confirmation or `--yes`. A 409 `KEY.CONFLICT` names each `set` key that is
+a held secret (`KEY is a secret.`), else each `--secret` key that has become a variable (`KEY is a variable.`), else shows the API's own
+message. A `--secret` run reads the environment and `GET .../secrets` first; a run without
+`--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`), never a
+value. `src/core/secret-input.ts` holds the secret input pieces `variables` uses (`readWithin`, the stdin timeout error, whose
+hint names `launch:variables:set --secret <KEY>`, the empty-value error and the client-exposed-prefix warning) because
+`variables` may not import `secrets`.
+
+`variables:list` fetches the environment and `GET .../secrets` and prints one `KEY | TYPE | VALUE | UPDATED` table: a
+variable row is `variable`, masked, with the environment's `updatedAt`; a secret row is `secret`, `(write-only)`, with the
+secret's own `updatedAt` (`-` when absent). `pageOfVariables` pages both lists in memory together, variables first, so
+`--limit`/`--skip` and the `Showing a-b of n` footer count both; a secrets read the API answers with an error (403, 404) still prints the
+variables table, then a yellow warning line with the read-failure wording and exit 0. `variables:unset --key` sends the variable keys in one `PATCH .../variables {unset}` (none when there are
+none) and each secret key as its own `DELETE .../secrets/<key>`, one result line per key. A secret delete the API refuses
+is reported and the rest are still attempted (`SecretsNotRemovedError`, exit 1); when the variables PATCH was refused as well, one
+`RemovalFailedError` (exit 1) names the variables and the secrets left in place; a delete that fails without an API answer
+stops the run (`SecretsRemovalStoppedError`, which also lists the variables already removed). These error classes live in
+`src/core/secret-input.ts` because `variables` may not import `secrets`.
 
 `projects:create` and `env:create` take `--var` and `--dotenv` and reach the same resolver through
 `EnvironmentBuilder`, which asks last - after Contentstack Authentication, where V1 asked - with no auto-detection.

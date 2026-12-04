@@ -63,6 +63,7 @@ describe('integration: retired V1 command names', () => {
 
   afterEach(() => {
     process.exitCode = 0;
+    nock.emitter.removeAllListeners('no match');
     nock.cleanAll();
   });
 
@@ -199,6 +200,29 @@ describe('integration: retired V1 command names', () => {
   ])('lists %s with a one-line summary for %s', async (topic, command, summary) => {
     const { stdout } = await runCommand([topic, '--help'], config);
     expect(stdout).toMatch(new RegExp(`\\n\\s+${command}\\s+${summary}\\n`));
+  });
+
+  it.each(['launch:secrets:list', 'launch:secrets:set', 'launch:secrets:unset'])(
+    'does not register %s and answers it as an unknown command with exit 2 and no request',
+    async (name) => {
+      const registered = config.commands.map((command) => command.id);
+      const requests: string[] = [];
+      nock.emitter.on('no match', (request: { path?: string }) => requests.push(String(request.path)));
+
+      const { error, stderr } = await runCommand([name], config);
+
+      expect(registered).not.toContain(name);
+      expect(stderr).toBe('error: Run csdx launch --help to see all commands.\n');
+      expect(error?.oclif?.exit).toBe(2);
+      expect(requests).toEqual([]);
+      expect(nock.pendingMocks()).toEqual([]);
+    },
+  );
+
+  it('lists no launch:secrets topic under launch --help', async () => {
+    const { stdout } = await runCommand(['launch', '--help'], config);
+
+    expect(stdout).not.toContain('launch:secrets');
   });
 
   it('registers launch:site:open and no launch:site:view', () => {
