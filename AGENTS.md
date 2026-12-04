@@ -575,7 +575,9 @@ The approved differences from V1 are these, and only these:
   Buffer, all up to Lambda's 6mb cap. `request.cookies` is the parsed `Cookie` header, or `{}`.
   `request.query` also holds the path parameters, which win over a query value of the same name
   (`/items/abc?id=zzz` → `{ id: 'abc' }`), as on AWS (CL-8970); Azure and GCP (V1) keep them only
-  in `request.params`.
+  in `request.params`. The query string and an urlencoded body are parsed flat with Node's
+  `querystring`, as on AWS (CL-8970): `a[b]=1` stays the key `'a[b]'` and a repeated key becomes an
+  array; Azure and GCP (V1) nest them (`{ a: { b: '1' } }`).
   The project `.env` is loaded before the functions are bundled. Azure and GCP still run the
   vendored V1 server, which leaves text and octet-stream bodies unparsed; locally a handler
   that reads the raw request stream for those two types gets an empty stream.
