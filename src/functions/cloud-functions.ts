@@ -401,7 +401,7 @@ function applyRequestMiddleware(app: Express): void {
   app.use(redirectLikeDeployedFunctions);
   app.use(sendLikeDeployedFunctions);
   app.use(express.json({ limit: DEPLOYED_PAYLOAD_LIMIT }));
-  app.use(express.urlencoded({ extended: true, limit: DEPLOYED_PAYLOAD_LIMIT }));
+  app.use(express.urlencoded({ extended: false, limit: DEPLOYED_PAYLOAD_LIMIT }));
   app.use(express.text({ limit: DEPLOYED_PAYLOAD_LIMIT }));
   app.use(express.raw({ limit: DEPLOYED_PAYLOAD_LIMIT }));
 }
@@ -456,6 +456,7 @@ export class CloudFunctions {
 
     const app = express();
     app.disable('x-powered-by');
+    app.set('query parser', 'simple');
     applyRequestMiddleware(app);
     this.applyAppRouter(exactRouteResources, app);
     this.applyAppRouter(dynamicRouteResources, app);

@@ -334,6 +334,16 @@ describe('CloudFunctions serve routing', () => {
     expect(JSON.parse(response.body)).toEqual({ id: 'abc' });
   });
 
+  it('keeps the query string flat, as deployed functions do', async () => {
+    writeFunctionFile('query.js', 'export default function query(request, response) { response.json(request.query); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/query?a[b]=1&list=1&list=2');
+
+    expect(JSON.parse(response.body)).toEqual({ 'a[b]': '1', list: ['1', '2'] });
+  });
+
   it('answers a post request on an exact route', async () => {
     writeFunctionFile('echo.js', 'export default function echo(request, response) { response.json({ method: request.method }); }');
     const port = await freePort();
@@ -366,7 +376,7 @@ describe('CloudFunctions serve routing', () => {
 
   it.each([
     ['application/json', '{"name":"launch","tags":["a","b"]}'],
-    ['application/x-www-form-urlencoded', 'name=launch&tags[]=a&tags[]=b'],
+    ['application/x-www-form-urlencoded', 'name=launch&tags=a&tags=b'],
   ])('hands a %s body to the handler as a parsed object', async (contentType, body) => {
     writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ body: request.body }); }');
     const port = await freePort();
@@ -375,6 +385,20 @@ describe('CloudFunctions serve routing', () => {
     const response = await sendRequest(port, '/body', { method: 'POST', headers: { 'content-type': contentType }, body });
 
     expect(JSON.parse(response.body)).toEqual({ body: { name: 'launch', tags: ['a', 'b'] } });
+  });
+
+  it('keeps an urlencoded form flat, as deployed functions do', async () => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ body: request.body }); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/body', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'a[b]=1&c=2&list=1&list=2',
+    });
+
+    expect(JSON.parse(response.body)).toEqual({ body: { 'a[b]': '1', c: '2', list: ['1', '2'] } });
   });
 
   it.each(['text/plain', 'application/octet-stream'])(
