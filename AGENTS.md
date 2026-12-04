@@ -593,10 +593,13 @@ The approved differences from V1 are these, and only these:
   response with 504 CF005 after the timeout.
 - **A function that reaches a file outside `functions/` is warned about, not refused**, naming
   the function file that crosses the boundary.
-- **Errors name the user's file.** A function that fails to bundle or load stops serve with
-  `Could not load functions/<file>.js: <cause>` (`FunctionLoadError`). A package that is not
-  installed is `MissingPackageError`, naming the importing file and the package and saying to
-  run `npm install`. Each function is bundled with a source map into a temporary `.mjs` file
+- **Errors name the user's file.** A function that fails to bundle or load is logged as
+  `Could not load functions/<file>.js: <cause>` (`FunctionLoadError`), when serve starts and on
+  each request to its route. That route answers a bare 502 and every other function keeps
+  serving, as on AWS, where each deployed function is its own Lambda (CL-8970). Azure and GCP
+  (V1) run every function in one server, which fails to start, so every route answers 500 CF001.
+  A package that is not installed still stops serve: it is `MissingPackageError`, naming the
+  importing file and the package and saying to run `npm install`. Each function is bundled with a source map into a temporary `.mjs` file
   and imported by file URL, not from a `data:` URL, and serve enables Node's source-map support,
   so a handler's stack trace points at `functions/<file>.js:<line>`.
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
