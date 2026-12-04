@@ -424,9 +424,9 @@ function bufferBody(request: Request): Promise<Buffer> {
       request.off('readable', read);
       request.off('error', fail);
     };
-    const fail = (error: Error): void => {
+    const fail = (): void => {
       settle();
-      reject(error);
+      reject(requestError(400, 'request.aborted', 'request aborted'));
     };
     const read = (): void => {
       let chunk: Buffer | null;
@@ -477,18 +477,38 @@ function parseBody(request: Request, body: Buffer): unknown {
   return undefined;
 }
 
-function readBodyLikeDeployedFunctions(request: Request, _response: Response, next: NextFunction): void {
+/**
+ * Reading the body marks the request as consumed, so Node no longer dumps it when the response finishes. Drain
+ * what the function left unread, as Node would, so its 'end' and 'close' events still fire.
+ */
+function drainUnreadBody(request: Request): void {
+  if (!request.readableEnded && request.listenerCount('data') === 0 && request.listenerCount('readable') === 0) {
+    request.resume();
+  }
+}
+
+function readBodyLikeDeployedFunctions(request: Request, response: Response, next: NextFunction): void {
   if (!hasBody(request)) {
     request.body = undefined;
     next();
     return;
   }
-  bufferBody(request)
-    .then((body) => parseBody(request, body))
-    .then((parsed) => {
-      request.body = parsed;
-      process.nextTick(next);
-    }, next);
+  setImmediate(() => {
+    if (request.complete && request.readableLength === 0) {
+      request.body = undefined;
+      next();
+      return;
+    }
+    bufferBody(request)
+      .then((body) => {
+        response.once('finish', () => drainUnreadBody(request));
+        return parseBody(request, body);
+      })
+      .then((parsed) => {
+        request.body = parsed;
+        process.nextTick(next);
+      }, next);
+  });
 }
 
 import { loadDataURL } from './load-data-url';
