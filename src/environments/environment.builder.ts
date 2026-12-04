@@ -12,6 +12,8 @@ import {
   SERVER_COMMAND_FRAMEWORKS,
 } from './frameworks';
 import { variablesForCreate } from '../variables/variable.create';
+import { DEFAULT_VARIABLE_IO } from '../variables/variable.io';
+import type { VariableIo } from '../variables/variable.io';
 import type { CreateEnvironmentInput, DetectedFramework, EnvironmentRequest, EnvironmentSource } from './types';
 
 export function frameworkLabelOf(detected: unknown): string | undefined {
@@ -25,7 +27,10 @@ export function frameworkLabelOf(detected: unknown): string | undefined {
 }
 
 export class EnvironmentBuilder {
-  constructor(private readonly services: ServiceContext) {}
+  constructor(
+    private readonly services: ServiceContext,
+    private readonly io: VariableIo = DEFAULT_VARIABLE_IO,
+  ) {}
 
   async build(
     request: EnvironmentRequest,
@@ -57,17 +62,25 @@ export class EnvironmentBuilder {
       environment.isContentstackAuthenticationEnabled = csAuth === 'enable';
     }
 
-    environment.environmentVariables = await variablesForCreate(
+    const { environmentVariables, secrets } = await variablesForCreate(
       {
         org: request.org,
         vars: request.vars,
         envFiles: request.envFiles,
+        secrets: request.secrets,
         fromStack: request.fromStack,
         alias: request.alias,
         dataDir: request.dataDir ?? '.',
       },
       this.services,
+      this.io,
     );
+
+    environment.environmentVariables = environmentVariables;
+
+    if (secrets.length > 0) {
+      environment.secrets = secrets;
+    }
 
     return environment;
   }

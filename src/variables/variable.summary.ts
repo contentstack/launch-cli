@@ -1,18 +1,36 @@
 import { styled } from '../core/style';
+import type { EnvironmentVariableInput } from '../environments/types';
 import type { MergedVariables } from './variable.merge';
 
 function plural(count: number): string {
   return count === 1 ? 'variable' : 'variables';
 }
 
-export function variablesSetLine(merged: MergedVariables, outputIsTTY: boolean, state = 'set'): string {
+function secretsPart(secrets: EnvironmentVariableInput[]): string {
+  const noun = secrets.length === 1 ? 'secret' : 'secrets';
+
+  return `${secrets.length} ${noun} (${secrets.map(({ key }) => key).join(', ')})`;
+}
+
+export function variablesSetLine(
+  merged: MergedVariables,
+  outputIsTTY: boolean,
+  state = 'set',
+  secrets: EnvironmentVariableInput[] = [],
+): string {
   const total = merged.variables.length;
   const provenance = [
     ...merged.added.map(({ label, count }) => `${count} from ${label}`),
     ...merged.overrides.map(({ label, keys }) => `${keys.join(', ')} overridden by ${label}`),
   ];
 
-  const origin = provenance.length > 0 ? ` — ${provenance.join(', ')}` : '';
+  const attached = total > 0 && secrets.length > 0 && provenance.length > 0;
+  const origin = provenance.length > 0 && !attached ? ` — ${provenance.join(', ')}` : '';
+  const variablesPart = `${total} ${plural(total)}${attached ? ` (${provenance.join(', ')})` : ''}`;
+  const counted = [
+    ...(total > 0 || secrets.length === 0 ? [variablesPart] : []),
+    ...(secrets.length > 0 ? [secretsPart(secrets)] : []),
+  ];
 
-  return styled(`✔ ${total} ${plural(total)} ${state}${origin}`, 'green', outputIsTTY);
+  return styled(`✔ ${counted.join(' and ')} ${state}${origin}`, 'green', outputIsTTY);
 }

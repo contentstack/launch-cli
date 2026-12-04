@@ -370,6 +370,32 @@ combined with the others; a bare Enter with nothing ticked skips the same way, a
 empty list. There is no `--no-vars` flag: variables are never required, so a fully flagged create on a terminal
 stops only at that checkbox, and a pipe or CI run skips it.
 
+`projects:create` and `env:create` also take `--secret`, repeatable or comma separated (`--secret A --secret B`,
+`--secret A,B`), key only. The flag is `multipleNonGreedy`, so a word after a key (`--secret KEY value`) is an
+unexpected argument that exits 2, never a second key, and both create commands pass parse failures through
+`asSafeCreateFailure` so no argv token is echoed. Its value comes from a masked prompt on a terminal, or from standard input when there is
+a single `--secret` and no terminal, never from argv; `--dotenv` and `--from-stack` always give variables, whether
+or not `--secret` is passed. The secrets go in `secrets: [{key, value}]` on the create-environment body (and in
+`environment.secrets` of `POST /projects`), next to `environmentVariables`, with no follow-up secrets call, and
+`variablesForCreate` returns both lists. Usage errors are raised before the create's own requests (the project read,
+framework detection, the upload and the create POST), but after the lookups the resolution chain makes for `--org`,
+`--project` and `--env`, because the chain resolves every input before `run()`. `secretFlag`
+(`src/variables/variable.rules.ts`, a `static rules` entry) refuses `KEY=value`, `KEY:value`, a repeated key, `.` and
+`..`, and a key also given by `--var` or by `--from-stack` (`STACK_VARIABLE_KEYS`). `prepareSecretInput`
+(`src/variables/variable.secrets.ts`), which `EnvironmentCreator` and `ProjectCreator` run first, refuses a key that
+is also in the `--dotenv` file (an empty value counts), more than one secret without a terminal (the error, `SECRETS_WITHOUT_TERMINAL_MESSAGE`, says to create it with one `--secret`, then names
+`launch:variables:set --secret <KEY>` for each remaining key; that flag is planned, delivered by CL-8991, and does not exist yet), a bare `--var KEY` beside a secret without a terminal (both read
+standard input), and an empty or multi-line piped value. It reads the one piped value before those requests, so a
+stalled pipe ends in `SecretInputTimeoutError` with nothing created; raised from a create command it says to pipe the value into
+that same command (`launch:env:create` or `launch:projects:create`) with `--secret <KEY>` (`createPipeExample`). On a terminal the values are asked
+last, after Contentstack Authentication, as `Value for A (1/2)`; `--secret` alone skips the `Add variables from`
+checklist, and a prompt-only run offers `Add secrets (write-only)` there, with its own wording (`PROMPT_KEY_WORDING`, `chosenVariableError`) that never names
+`--secret`. A key with a client-exposed prefix prints
+`clientExposedWarning`. `EnvironmentsApi.create` and `ProjectsApi.create` word the secret key conflict, the
+multi-line value and the combined 128-entry / 14 KB limits with the secrets wording only when the request carried
+secrets, and mask every secret value in the error they rethrow (`asRedactedFailure`). The create summary names the
+secret keys and never a value.
+
 **`--from-stack` and `--alias`.** `--from-stack` is a bare flag on `variables:set`, `projects:create` and
 `env:create`; `--alias <name>` (`-a`) names a delivery token saved with `csdx auth:tokens:add`, and is a usage error
 without `--from-stack` (`aliasRequiresFromStack`). With an alias the token is read from the `tokens` config object
@@ -380,8 +406,8 @@ plus the stack's API key, the token and its environment. `src/stacks/` owns the 
 `CmaSession.fetchStacks` / `fetchDeliveryTokens`, which page 100 at a time. `fetchStacks` scopes by organization on the
 stack handle (`stack({ organization_uid })`), which the SDK sends as the `organization_uid` header and an `org_uid`
 query filter (inside `query()` it would be a plain query parameter), and `StacksApi.list` also drops
-any stack whose `org_uid` names another organization; `variables` may import `stacks` and
-`environments` and nothing else (`RESOURCE_EDGES`). A delivery token value is never printed or logged.
+any stack whose `org_uid` names another organization; `variables` may import `stacks`,
+`environments` and `secrets` and nothing else (`RESOURCE_EDGES`). A delivery token value is never printed or logged.
 
 Two harness traps. `@oclif/test`'s `runCommand` joins argv with spaces and splits it again, so a value containing a
 space must be passed pre-quoted there (`'"MSG=hello world"'`); the real parser keeps it whole, which
@@ -1023,25 +1049,29 @@ silently pass.
 `--since` with the default deployment type is refused. Write the next rule when a command needs it; a rule
 kept alive only by its own test proves nothing.
 
-**Built ahead of use.** Four pieces of production code have no caller yet, on purpose, each held
+**Built ahead of use.** Three pieces of production code have no caller yet, on purpose, each held
 for a named ticket whose shape it already fits. Nothing else in `src` is uncalled; add to this list
 rather than leave an orphan unexplained.
 
 | Code | Held for | Why its API fits |
 |---|---|---|
 | `DeploymentsApi.list` | CL-7170 (`deployments:*`) | a `DeploymentScope` plus paging -> `DeploymentsPage` |
-| `src/core/redact.ts` | CL-7169 (variables) | see below |
 | `exactlyOneOf` | the next command that requires one of several flags and cannot prompt for it - `cache:purge` now uses `atMostOneOf` because it asks on a terminal | "exactly one of these flags", judging what the user supplied; `oneOfMessage` is shared with `atMostOneOf` and `cache:purge`'s no-terminal refusal |
 | `atLeastOneOf` | no ticket yet - its caller, `projects:update`, now prompts for missing fields instead | "at least one of these flags" for the next command that must not prompt - and it judges what the user supplied, not defaults |
 
-**Redaction.** `src/core/redact.ts` (`REDACTED`, `redactedColumn`) has no caller yet; it is kept
-ahead of its first use on purpose, so the easy path for the first presenter that renders an
-environment variable's value in a table or a detail block is the redacted one. Confirmation text
-and error text are not covered: nothing stops a future `variables:*` command from interpolating a
-value straight into `this.confirm(...)` or a thrown error's message. Building that guard needs a
-debug logger and an in-flight secret registry to redact against, neither of which exists yet - until
-one does, a command handling variable values must redact them itself before they reach `confirm()`
-or an error message.
+**Redaction.** `src/core/redact.ts` has `REDACTED`, `redactedColumn` and `withoutValues`.
+`variable.presenter.ts` renders a variable's value through `redactedColumn`, so a table never prints it.
+`withoutValues(text, values)` masks every value in a text in its raw, trimmed, JSON-escaped and
+URL-encoded forms, longest form first; a form shorter than `MASK_ANYWHERE_MIN_LENGTH` (6) characters
+matches whole tokens only (letters, digits and underscore are word characters), so a short secret does not
+mask the digits and words around it. `asRedactedFailure` (`environment.errors.ts`) runs it
+over a failure before `EnvironmentsApi.create` and `ProjectsApi.create` rethrow it: it keeps the error's
+class, name, redacted stack and redacted cause. A `LaunchApiError` is rebuilt with its entries redacted
+(its `rawErrors` become those redacted entries) and carries the original's redacted stack, so the printed
+frames are the original's, not `asRedactedFailure`'s. Every other own field is dropped, as is a cause that is
+neither text nor an `Error`; a `LaunchError` that is not an API or network failure passes through unchanged. Confirmation
+text is not covered: nothing stops a command from interpolating a value straight into `this.confirm(...)`,
+so a command handling variable values must redact them itself before they reach `confirm()`.
 
 **The environment commands (CL-7168).** `launch:env:list`, `:get`, `:create`, `:update` and
 `:delete` - `launch:env:*` by product decision, not the `launch:environments:*` the Commands Details

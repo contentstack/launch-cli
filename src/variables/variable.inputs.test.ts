@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Parser } from '@oclif/core';
 
 import { catalog } from '../resources';
@@ -5,14 +7,14 @@ import { variableFlags, variableResolution } from './variable.inputs';
 
 describe('variable inputs', () => {
   it('names each flag as the Commands Details "All flags" tables name it', () => {
-    expect(Object.keys(variableFlags)).toEqual(['var', 'dotenv', 'key', 'from-stack', 'alias']);
+    expect(Object.keys(variableFlags)).toEqual(['var', 'dotenv', 'key', 'secret', 'from-stack', 'alias']);
   });
 
-  it.each(['var', 'dotenv', 'key'] as const)('declares %s repeatable so each occurrence and each value is kept', (name) => {
+  it.each(['var', 'dotenv', 'key', 'secret'] as const)('declares %s repeatable so each occurrence and each value is kept', (name) => {
     expect(variableFlags[name].multiple).toBe(true);
   });
 
-  it.each(['var', 'dotenv', 'key', 'from-stack', 'alias'] as const)('never marks %s required at parse time', (name) => {
+  it.each(['var', 'dotenv', 'key', 'secret', 'from-stack', 'alias'] as const)('never marks %s required at parse time', (name) => {
     expect(variableFlags[name].required).toBeFalsy();
   });
 
@@ -75,5 +77,42 @@ describe('variable inputs', () => {
 
     expect(parsed.flags['dotenv']).toEqual(['a.env', 'b.env']);
     expect(parsed.flags.key).toEqual(['X', 'Y']);
+  });
+
+  it('reads --secret A,B and a repeated --secret as the same keys, in argv order', async () => {
+    const flags = { secret: variableFlags.secret };
+
+    const commaList = await Parser.parse(['--secret', 'A,B', '--secret', 'C'], { flags });
+    const repeated = await Parser.parse(['--secret', 'A', '--secret', 'B', '--secret', 'C'], { flags });
+    const pair = await Parser.parse(['--secret', 'A,B'], { flags });
+    const twice = await Parser.parse(['--secret', 'A', '--secret', 'B'], { flags });
+
+    expect(commaList.flags.secret).toEqual(['A', 'B', 'C']);
+    expect(repeated.flags.secret).toEqual(commaList.flags.secret);
+    expect(twice.flags.secret).toEqual(pair.flags.secret);
+  });
+
+  it('refuses a token after --secret KEY as an unexpected argument instead of taking it as a second key', async () => {
+    const value = randomUUID();
+    const flags = { secret: variableFlags.secret };
+
+    const parsing = Parser.parse(['--secret', 'STRIPE_KEY', value], { flags });
+
+    await expect(parsing).rejects.toThrow('Unexpected argument');
+  });
+
+  it('stops --secret at a flag and keeps a comma list and a repeat after a lone key', async () => {
+    const flags = { secret: variableFlags.secret, project: catalog.project };
+
+    const parsed = await Parser.parse(['--secret', 'A,B', '--project', 'x', '--secret', 'C'], { flags });
+
+    expect(parsed.flags.secret).toEqual(['A', 'B', 'C']);
+    expect(parsed.flags.project).toBe('x');
+  });
+
+  it('describes --secret as a key only, with the value from a masked prompt or standard input', () => {
+    expect(variableFlags.secret.description).toContain('key only');
+    expect(variableFlags.secret.description).toContain('masked prompt');
+    expect(variableFlags.secret.description).toContain('standard input');
   });
 });

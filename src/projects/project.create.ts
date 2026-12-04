@@ -16,6 +16,8 @@ import type { WatchTiming } from '../deployments/deployment.watcher';
 import { EnvironmentBuilder } from '../environments/environment.builder';
 import { ENVIRONMENT_NAME_MAX_LENGTH } from '../environments/environment.inputs';
 import { withoutRepositoryFlags } from '../environments/environment.rules';
+import { DEFAULT_SECRET_INTAKE_IO, prepareSecretInput } from '../variables/variable.secrets';
+import type { SecretIntakeIo } from '../variables/variable.secrets';
 import { repositoryLabel } from '../git/git.presenter';
 import { repositorySearchTerm } from '../git/git.prompt';
 import type { LocalGitHubRepository } from '../git/local-repository';
@@ -55,21 +57,21 @@ function shownPath(path: string): string {
 
 export class ProjectCreator {
   private readonly source: ProjectSource;
-  private readonly environments: EnvironmentBuilder;
   private readonly follower: FirstDeploymentFollower;
 
   constructor(
     private readonly services: ServiceContext,
     private readonly timing: WatchTiming,
+    private readonly io: SecretIntakeIo = DEFAULT_SECRET_INTAKE_IO,
   ) {
     this.source = new ProjectSource(services);
-    this.environments = new EnvironmentBuilder(services);
     this.follower = new FirstDeploymentFollower(services, this.timing);
   }
 
   async create(request: CreateRequest): Promise<void> {
     this.refuseLinkedFolder(request);
 
+    const variableIo = await prepareSecretInput(request, this.services, this.io, 'launch:projects:create');
     const choice = await this.projectType(request);
     this.warnGitFlagsOffGitHub(request, choice);
 
@@ -88,7 +90,12 @@ export class ProjectCreator {
     );
     const source =
       upload ?? (await this.source.selectGitSource(request, local as LocalGitHubRepository, namespace as string));
-    const environment = await this.environments.build(request, envName, source, autoDeploy);
+    const environment = await new EnvironmentBuilder(this.services, variableIo).build(
+      request,
+      envName,
+      source,
+      autoDeploy,
+    );
 
     const input: CreateProjectInput = {
       name,

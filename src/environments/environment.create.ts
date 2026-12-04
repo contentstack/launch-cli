@@ -8,6 +8,8 @@ import { asSentence, messageOf } from '../core/values';
 import { askBranch } from '../git/git.prompt';
 import { LaunchApiError } from '../transport/errors';
 import { FolderUploader } from '../uploads/upload.folder';
+import { DEFAULT_SECRET_INTAKE_IO, prepareSecretInput } from '../variables/variable.secrets';
+import type { SecretIntakeIo } from '../variables/variable.secrets';
 import { EnvironmentBuilder } from './environment.builder';
 import type { GitScope } from './environment.rules';
 import { gitScopeOf, withoutRepositoryFlags } from './environment.rules';
@@ -59,10 +61,12 @@ export class EnvironmentCreator {
   constructor(
     private readonly services: ServiceContext,
     private readonly timing: WatchTiming,
+    private readonly io: SecretIntakeIo = DEFAULT_SECRET_INTAKE_IO,
   ) {}
 
   async create(given: EnvironmentCreateRequest): Promise<void> {
     const { org, project } = given;
+    const variableIo = await prepareSecretInput(given, this.services, this.io, 'launch:env:create');
     const current = await this.services.api.projects.get({ org, project });
     const request = withoutRepositoryFlags(
       given,
@@ -76,7 +80,12 @@ export class EnvironmentCreator {
         ? await this.fromUpload(request)
         : await this.fromRepository(request, gitScopeOf(org, current.repository));
 
-    const input = await new EnvironmentBuilder(this.services).build(request, name, source, request.autoDeploy);
+    const input = await new EnvironmentBuilder(this.services, variableIo).build(
+      request,
+      name,
+      source,
+      request.autoDeploy,
+    );
 
     const environment = await this.services.api.environments.create({ org, project, input });
 

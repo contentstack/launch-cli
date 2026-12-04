@@ -1,10 +1,15 @@
+import { Parser } from '@oclif/core';
+import type { Errors } from '@oclif/core';
+
 import { UsageError } from '../../../core/errors';
 import { ENVIRONMENT_NAME_MAX_LENGTH } from '../../../environments/environment.inputs';
 import { catalog, resolution } from '../../../resources';
 import { DEPLOYMENT_WAIT_TIMEOUT_MS } from '../../../deployments/deployment.watcher';
 import { EnvironmentCreator } from '../../../environments/environment.create';
 import { serverCommandFrameworkGate } from '../../../environments/environment.inputs';
-import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, secretFlag, singleDotenv } from '../../../variables/variable.rules';
+import { gluedValue } from '../../../../test/support/glued-value';
+import { variableFlags } from '../../../variables/variable.inputs';
 import EnvironmentsCreate from './create';
 
 function commandUnderTest(resolved: Record<string, unknown>) {
@@ -44,6 +49,7 @@ describe('launch:env:create', () => {
       'cs-auth': 'disable',
       var: ['A=1', 'B'],
       dotenv: ['a.env'],
+      secret: ['C', 'D'],
       'from-stack': true,
       alias: 'my-prod',
     }).run();
@@ -65,6 +71,7 @@ describe('launch:env:create', () => {
         csAuth: 'disable',
         vars: ['A=1', 'B'],
         envFiles: ['a.env'],
+        secrets: ['C', 'D'],
         fromStack: true,
         alias: 'my-prod',
       },
@@ -94,11 +101,12 @@ describe('launch:env:create', () => {
       'cs-auth': {},
       var: {},
       dotenv: {},
+      secret: {},
       'from-stack': {},
       alias: {},
     });
     expect(Object.keys(EnvironmentsCreate.flags).sort()).toEqual(Object.keys(EnvironmentsCreate.inputs).sort());
-    expect(EnvironmentsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack, singleDotenv]);
+    expect(EnvironmentsCreate.rules).toEqual([serverCommandFrameworkGate, aliasRequiresFromStack, singleDotenv, secretFlag]);
   });
 
   it('describes --name as the environment its own, leaving the project wording alone', () => {
@@ -116,5 +124,60 @@ describe('launch:env:create', () => {
     );
     await expect(nameSpec.normalize('n'.repeat(ENVIRONMENT_NAME_MAX_LENGTH + 1))).rejects.toThrow(UsageError);
   });
-});
 
+  it('documents --secret as a repeatable, optional key-only flag whose value comes from a prompt or standard input', () => {
+    const flag = EnvironmentsCreate.flags.secret as { multiple?: boolean; required?: boolean; type: string; description?: string };
+
+    expect(EnvironmentsCreate.flags.secret).toBe(variableFlags.secret);
+    expect(flag.multiple).toBe(true);
+    expect(flag.required).toBeFalsy();
+    expect(flag.type).toBe('option');
+    expect(flag.description).toContain('key only');
+    expect(flag.description).toContain('masked prompt');
+    expect(flag.description).toContain('standard input');
+  });
+
+  it('shows --secret in the examples, with a prompt and with a piped value that carries what a GitHub environment needs without a terminal', () => {
+    const examples = EnvironmentsCreate.examples as string[];
+    const piped = examples.find((example) => example.startsWith("$ printf '%s' \"$STRIPE_KEY\" | csdx launch:env:create"));
+
+    expect(examples.some((example) => example.includes('--secret STRIPE_KEY,DB_PASSWORD'))).toBe(true);
+    expect(piped).toContain('--secret STRIPE_KEY');
+    expect(piped).toContain('--org <org-uid> --project <name-or-uid> --name staging');
+    expect(piped).toContain('--branch <branch>');
+    expect(piped).toContain('--framework NextJs');
+  });
+
+  it('passes the secret keys on as they were resolved, leaving the values to the creator', async () => {
+    const requests: { secrets?: string[] }[] = [];
+    jest.spyOn(EnvironmentCreator.prototype, 'create').mockImplementation(async (request) => {
+      requests.push(request);
+    });
+
+    await commandUnderTest({ secret: ['STRIPE_KEY'] }).run();
+
+    expect(requests[0].secrets).toEqual(['STRIPE_KEY']);
+  });
+
+  it('replaces a parse failure that would echo a token with its help line, writing the token nowhere', async () => {
+    const value = gluedValue();
+    const raw = (await Parser.parse(['--secret', 'STRIPE_KEY', value], { flags: { secret: variableFlags.secret } }).catch(
+      (error: unknown) => error,
+    )) as Error;
+    const written: string[] = [];
+    jest.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      written.push(String(chunk));
+      return true;
+    });
+
+    const error = (await (commandUnderTest({}) as unknown as { catch(e: Error): Promise<unknown> })
+      .catch(raw)
+      .catch((thrown: unknown) => thrown)) as Errors.CLIError;
+
+    expect(raw.message).toContain(value);
+    expect(error.oclif.exit).toBe(2);
+    expect(error.message).toBe('Run csdx launch:env:create --help to see its flags.');
+    expect(written).toEqual(['error: Run csdx launch:env:create --help to see its flags.\n']);
+    expect(written.join('')).not.toContain(value);
+  });
+});
