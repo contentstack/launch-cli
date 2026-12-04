@@ -308,6 +308,32 @@ describe('CloudFunctions serve routing', () => {
     expect(loggedLines).toContain('  λ /api/items/:id');
   });
 
+  it('adds path parameters to the query, as deployed functions do', async () => {
+    writeFunctionFile(
+      join('api', 'items', '[id].js'),
+      'export default function item(request, response) { response.json({ query: request.query, params: request.params }); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/api/items/abc?x=1');
+
+    expect(JSON.parse(response.body)).toEqual({ query: { x: '1', id: 'abc' }, params: { id: 'abc' } });
+  });
+
+  it('lets a path parameter win over a query value of the same name, as deployed functions do', async () => {
+    writeFunctionFile(
+      join('api', 'items', '[id].js'),
+      'export default function item(request, response) { response.json(request.query); }',
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/api/items/abc?id=zzz');
+
+    expect(JSON.parse(response.body)).toEqual({ id: 'abc' });
+  });
+
   it('answers a post request on an exact route', async () => {
     writeFunctionFile('echo.js', 'export default function echo(request, response) { response.json({ method: request.method }); }');
     const port = await freePort();
