@@ -343,7 +343,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 47317e2767ecf41a22f3ba728f2c5a8098f8d17879af095199504e4eab54081f
+  checksum: 3524b1a41a4b570545f4a3b866cb0d488d55aea333ad751569e44851e819da7c
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
