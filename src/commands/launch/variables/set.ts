@@ -17,7 +17,9 @@ const setInputs = inputs({
 export default class VariablesSet extends LaunchCommand<typeof setInputs> {
   static description =
     'Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. ' +
-    'Mark a key as a secret with --secret KEY: its value is write-only and is never a flag';
+    'Mark a key as a secret with --secret KEY: its value is write-only and is never a flag. ' +
+    'A new secret is added, and one that already exists is replaced, with no confirmation and no --yes; ' +
+    'a key with a client-exposed prefix such as NEXT_PUBLIC_ prints a warning first';
 
   static examples = [
     '$ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> ' +
