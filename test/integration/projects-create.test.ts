@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { authHandler, configHandler } from '@contentstack/cli-utilities';
 import type { Interfaces } from '@oclif/core';
@@ -12,6 +13,9 @@ import open from 'open';
 
 import { DEPLOYMENT_LOG_LOOKBACK_MS } from '../../src/deployments/deployment.log-tail';
 import * as watcher from '../../src/deployments/deployment.watcher';
+import { terminalUx } from '../../src/core/terminal-ux';
+import { gluedValue } from '../support/glued-value';
+import { keyEqualsValue } from '../support/key-value';
 import { CTRL_C, answerPrompts, onTerminal } from '../support/terminal';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
 
@@ -105,6 +109,32 @@ function carriesEveryFormField(signed: ReturnType<typeof awsSignedUpload>, body:
 let config: Interfaces.Config;
 let onWire: string[];
 let dataDir: string;
+let restoreStdin: (() => void) | undefined;
+
+function pipedStdin(stream: Readable): () => void {
+  const original = Object.getOwnPropertyDescriptor(process, 'stdin');
+
+  Object.defineProperty(process, 'stdin', { value: stream, configurable: true });
+
+  return () => {
+    Object.defineProperty(process, 'stdin', original as PropertyDescriptor);
+  };
+}
+
+function stdinThatRecordsReads(): string[] {
+  const reads: string[] = [];
+
+  restoreStdin = pipedStdin(
+    new Readable({
+      read() {
+        reads.push('read');
+        this.push(null);
+      },
+    }),
+  );
+
+  return reads;
+}
 
 function hub(): nock.Scope {
   return nock(LAUNCH_HUB_URL).matchHeader('x-organization-uid', ORG_UID);
@@ -295,6 +325,8 @@ describe('integration: launch:projects:create on the wire', () => {
 
   afterEach(() => {
     process.exitCode = 0;
+    restoreStdin?.();
+    restoreStdin = undefined;
     rmSync(dataDir, { recursive: true, force: true });
     nock.emitter.removeAllListeners('no match');
     nock.cleanAll();
@@ -536,7 +568,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory': './public',
       'Response mode': 'buffered',
       'Contentstack Authentication': 'enable',
-      'Add environment variables': ['Skip adding environment variables'],
+      'Add variables from': ['Skip adding environment variables'],
     });
     const organizations = nock('https://cma.integration.test')
       .get('/v3/organizations')
@@ -573,7 +605,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory',
       'Response mode',
       'Contentstack Authentication',
-      'Add environment variables',
+      'Add variables from',
     ]);
     expect(prompts.payloads[2].default).toBe(basename(dataDir));
     expect(onWire).toEqual([]);
@@ -629,7 +661,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory': '.next',
       'Response mode': 'streaming',
       'Contentstack Authentication': 'disable',
-      'Add environment variables': ['Skip adding environment variables'],
+      'Add variables from': ['Skip adding environment variables'],
     });
     nock('https://cma.integration.test')
       .get('/v3/organizations')
@@ -668,7 +700,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory',
       'Response mode',
       'Contentstack Authentication',
-      'Add environment variables',
+      'Add variables from',
     ]);
     expect(prompts.payloads.map((payload) => payload.default)).toEqual([
       undefined,
@@ -719,7 +751,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory': '.next',
       'Response mode': 'buffered',
       'Contentstack Authentication': 'enable',
-      'Add environment variables': ['Skip adding environment variables'],
+      'Add variables from': ['Skip adding environment variables'],
     });
     stubRepositoryLookup();
     const branches = hub()
@@ -751,7 +783,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Output directory',
       'Response mode',
       'Contentstack Authentication',
-      'Add environment variables',
+      'Add variables from',
     ]);
     expect([branches.isDone(), create.isDone()]).toEqual([true, true]);
     expect((body as { repository: unknown }).repository).toEqual({
@@ -766,7 +798,7 @@ describe('integration: launch:projects:create on the wire', () => {
   it('asks on a terminal only for what argv left out, and nothing that a flag supplied', async () => {
     const prompts = answerPrompts({
       'Framework preset': 'NextJs',
-      'Add environment variables': ['Skip adding environment variables'],
+      'Add variables from': ['Skip adding environment variables'],
     });
     stubGitLookups();
     const create = hub().post('/manage/projects').query({}).reply(201, { project: CREATED_PROJECT });
@@ -776,14 +808,14 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await onTerminal(() => runCommand(args, config));
 
     expect(error).toBeUndefined();
-    expect(prompts.messages).toEqual(['Framework preset', 'Add environment variables']);
+    expect(prompts.messages).toEqual(['Framework preset', 'Add variables from']);
     expect(create.isDone()).toBe(true);
     expect(onWire).toEqual([]);
   });
 
   it('asks only for variables on a terminal when every other value is a flag, and a bare Enter skips them', async () => {
     let body: { environment?: { environmentVariables?: unknown } } | undefined;
-    const prompts = answerPrompts({ 'Add environment variables': [] });
+    const prompts = answerPrompts({ 'Add variables from': [] });
     stubGitLookups();
     const create = hub()
       .post('/manage/projects', (sent: typeof body) => {
@@ -797,7 +829,7 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await onTerminal(() => runCommand(gitFlags(), config));
 
     expect(error).toBeUndefined();
-    expect(prompts.messages).toEqual(['Add environment variables']);
+    expect(prompts.messages).toEqual(['Add variables from']);
     expect(create.isDone()).toBe(true);
     expect(body?.environment?.environmentVariables).toEqual([]);
     expect(onWire).toEqual([]);
@@ -939,7 +971,7 @@ describe('integration: launch:projects:create on the wire', () => {
       const file = join(dataDir, 'picked.env');
       writeFileSync(file, 'API_URL=from-file\nFROM_FILE=1\n');
       const prompts = answerPrompts({
-        'Add environment variables': ['Import variables from a dotenv file', 'Manually add custom variables'],
+        'Add variables from': ['Import variables from a dotenv file', 'Manually add custom variables'],
         'Path to the dotenv file': file,
         'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
       });
@@ -951,7 +983,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
       expect(error).toBeUndefined();
       expect(prompts.messages).toEqual([
-        'Add environment variables',
+        'Add variables from',
         'Path to the dotenv file',
         'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
@@ -970,7 +1002,7 @@ describe('integration: launch:projects:create on the wire', () => {
       const file = join(dataDir, 'picked.env');
       writeFileSync(file, 'CONTENTSTACK_ENVIRONMENT=from-file\nFROM_FILE=1\n');
       const prompts = answerPrompts({
-        'Add environment variables': [
+        'Add variables from': [
           'Import variables from a stack',
           'Import variables from a dotenv file',
           'Manually add custom variables',
@@ -989,7 +1021,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
       expect(error).toBeUndefined();
       expect(prompts.messages).toEqual([
-        'Add environment variables',
+        'Add variables from',
         'Stack',
         'Delivery token',
         'Path to the dotenv file',
@@ -1011,7 +1043,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     it('refuses Skip combined with another source before creating anything', async () => {
       answerPrompts({
-        'Add environment variables': ['Skip adding environment variables', 'Manually add custom variables'],
+        'Add variables from': ['Skip adding environment variables', 'Manually add custom variables'],
       });
       stubGitLookups();
       const create = captureBody();
@@ -1020,6 +1052,239 @@ describe('integration: launch:projects:create on the wire', () => {
 
       expect(error?.message).toContain("'Skip adding environment variables' cannot be combined with the other options.");
       expect(create.scope.isDone()).toBe(false);
+    });
+  });
+
+  describe('with --secret', () => {
+    it('T4 asks the masked prompt for a Git project and sends the secret in environment.secrets, printing no value', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({ 'Value for A': value });
+      stubGitLookups();
+      const created = captureCreate();
+      stubFollowUp('LIVE');
+
+      const { error, stdout, stderr } = await onTerminal(() => runCommand([...gitFlags(), '--secret', 'A'], config));
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for A']);
+      expect(prompts.payloads[0]).toMatchObject({ type: 'password' });
+      expect(created.body()).toMatchObject({ environment: { environmentVariables: [], secrets: [{ key: 'A', value }] } });
+      expect(stdout).toContain('✔ 1 secret (A) ready to set');
+      expect(`${stdout}${stderr}`).not.toContain(value);
+      expect(onWire).toEqual([]);
+    });
+
+    it('refuses a value given as its own argument after --secret KEY with exit 2, saving and printing it nowhere', async () => {
+      const value = gluedValue();
+      const reads = stdinThatRecordsReads();
+      const prompts = answerPrompts({});
+      stubGitLookups();
+      const created = captureCreate();
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand([...gitFlags(), '--secret', 'STRIPE_KEY', value], config),
+      );
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toBe('Run csdx launch:projects:create --help to see its flags.');
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain('Value for');
+      expect(prompts.messages).toEqual([]);
+      expect(reads).toEqual([]);
+      expect(created.scope.isDone()).toBe(false);
+      expect(nock.pendingMocks().some((mock) => mock.startsWith('POST ') && mock.endsWith('/manage/projects'))).toBe(true);
+      expect(onWire).toEqual([]);
+    });
+
+    it.each([
+      ['an empty string', ['--secret', '""']],
+      ['a whitespace string', ['--secret', '" "']],
+      ['a trailing comma', ['--secret', 'A,']],
+      ['an empty entry beside a key', ['--secret', 'A', '--secret', '""']],
+    ])('refuses a blank --secret from %s with exit 2 before any request, instead of dropping it', async (_label, secretArgs) => {
+      const reads = stdinThatRecordsReads();
+      const prompts = answerPrompts({});
+      stubGitLookups();
+      const created = captureCreate();
+
+      const { error, stdout, stderr } = await onTerminal(() => runCommand([...gitFlags(), ...secretArgs], config));
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--secret cannot be blank');
+      expect(stdout).not.toContain('ready to set');
+      expect(`${stdout}${stderr}`).not.toContain('created successfully');
+      expect(prompts.messages).toEqual([]);
+      expect(reads).toEqual([]);
+      expect(created.scope.isDone()).toBe(false);
+      expect(onWire).toEqual([]);
+    });
+
+    it('T5 sends the secret in the environment of a FileUpload project, beside the upload uid and out of the archive', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({ 'Value for A': value });
+      const signedUpload = awsSignedUpload();
+      let uploaded: unknown;
+      hub().get('/manage/projects/upload/signed_url').query({}).reply(200, signedUpload);
+      nock(UPLOAD_HOST)
+        .post('/bucket', (sent: unknown) => {
+          uploaded = sent;
+          return true;
+        })
+        .reply(204);
+      hub().get('/manage/projects/file-framework').query({ uploadUid: 'upload-uid' }).reply(200, { framework: 'OTHER' });
+      const created = captureCreate();
+      stubFollowUp('DEPLOYED');
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand(
+          [
+            'launch:projects:create',
+            '--org',
+            ORG_UID,
+            '--type',
+            'FileUpload',
+            '--name',
+            '"My Site"',
+            '--env-name',
+            'Default',
+            '--framework',
+            'Other',
+            '--build-cmd',
+            '"npm run build"',
+            '--output-dir',
+            './',
+            '--res-mode',
+            'buffered',
+            '--server-cmd',
+            'serve',
+            '--cs-auth',
+            'enable',
+            '--secret',
+            'A',
+            '--data-dir',
+            dataDir,
+          ],
+          config,
+        ),
+      );
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for A']);
+      expect(created.body()).toMatchObject({
+        environment: { uploadUid: 'upload-uid', secrets: [{ key: 'A', value }] },
+      });
+      expect(created.body()).not.toHaveProperty('repository');
+      expect(asSent(uploaded)).not.toContain(value);
+      expect(`${stdout}${stderr}`).not.toContain(value);
+      expect(onWire).toEqual([]);
+    });
+
+    it('T15 refuses more than one secret without a terminal, saying to create it first, before any request', async () => {
+      const reads = stdinThatRecordsReads();
+      stubGitLookups();
+      captureCreate();
+
+      const { error } = await runCommand([...gitFlags(), '--secret', 'A,B'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('Create it first with a single --secret');
+      expect(error?.message).not.toContain('Create the environment first');
+      expect(error?.message).toContain('then run csdx launch:variables:set --secret <KEY> for each remaining key.');
+      expect(error?.message).not.toContain('launch:secrets');
+      expect(reads).toEqual([]);
+      expect(terminalUx.inquire).not.toHaveBeenCalled();
+      expect(nock.pendingMocks().filter((mock) => mock.includes('/manage/git-namespaces') || mock.includes('POST'))).toHaveLength(2);
+      expect(onWire).toEqual([]);
+    });
+
+    it('reads the one piped value without a terminal and sends it as the secret, apart from the dotenv variables', async () => {
+      const value = gluedValue();
+      const file = join(dataDir, 'staging.env');
+      writeFileSync(file, 'API_URL=from-file\n');
+      restoreStdin = pipedStdin(Readable.from([`${value}\n`]));
+      stubGitLookups();
+      const created = captureCreate();
+      stubFollowUp('LIVE');
+
+      const { error, stdout, stderr } = await runCommand([...gitFlags(), '--dotenv', file, '--secret', 'A'], config);
+
+      expect(error).toBeUndefined();
+      expect(terminalUx.inquire).not.toHaveBeenCalled();
+      expect(created.body()).toMatchObject({
+        environment: {
+          environmentVariables: [{ key: 'API_URL', value: 'from-file' }],
+          secrets: [{ key: 'A', value }],
+        },
+      });
+      expect(`${stdout}${stderr}`).not.toContain(value);
+    });
+
+    it('creates from the piped --secret example as written, with only the placeholders filled in', async () => {
+      const value = gluedValue();
+      restoreStdin = pipedStdin(Readable.from([`${value}\n`]));
+      stubGitLookups();
+      const created = captureCreate();
+      stubFollowUp('LIVE');
+
+      const { error } = await runCommand(
+        [
+          'launch:projects:create',
+          '--org',
+          ORG_UID,
+          '--type',
+          'GitHub',
+          '--name',
+          '"My Site"',
+          '--env-name',
+          'Default',
+          '--branch',
+          'main',
+          '--framework',
+          'NextJs',
+          '--secret',
+          'STRIPE_KEY',
+          '--data-dir',
+          dataDir,
+        ],
+        config,
+      );
+
+      expect(error).toBeUndefined();
+      expect(created.body()).toMatchObject({ environment: { secrets: [{ key: 'STRIPE_KEY', value }] } });
+      expect(onWire).toEqual([]);
+    });
+
+    it('refuses a key in both the dotenv file and --secret with exit 2 before any request', async () => {
+      const file = join(dataDir, 'staging.env');
+      writeFileSync(file, `${keyEqualsValue('A', gluedValue())}\n`);
+      const reads = stdinThatRecordsReads();
+      stubGitLookups();
+      captureCreate();
+
+      const { error } = await runCommand([...gitFlags(), '--dotenv', file, '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('A is given both in --dotenv and in --secret');
+      expect(reads).toEqual([]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('words an API refusal of the secrets with the secrets wording, printing no value', async () => {
+      const value = gluedValue();
+      restoreStdin = pipedStdin(Readable.from([value]));
+      stubGitLookups();
+      hub()
+        .post('/manage/projects')
+        .query({})
+        .reply(409, {
+          errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT', message: `conflict ${value}` }],
+        });
+
+      const { error, stdout, stderr } = await runCommand([...gitFlags(), '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(`${stdout}${stderr}`).toContain('A secret or a variable with that key already exists in this environment.');
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain(value);
     });
   });
 

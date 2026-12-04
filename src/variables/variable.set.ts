@@ -37,7 +37,7 @@ export class VariableSetter {
     const prompt = { message: CHOOSE_SOURCES_MESSAGE, skippable: false };
     const asked = !given(request.vars) && !given(request.envFiles) && request.fromStack !== true && this.services.isTTY;
     const merged: MergedVariables | undefined = asked
-      ? await chooseSources(request.dataDir, this.services, this.io, stack, prompt)
+      ? (await chooseSources(request.dataDir, this.services, this.io, stack, prompt))?.merged
       : await collectVariables(
         {
           vars: request.vars,

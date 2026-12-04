@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { CancelledError, MissingInputError, SessionExpiredError, UsageError } from '../core/errors';
+import { gluedValue } from '../../test/support/glued-value';
+import { emptyValueError, secretOverlapError, SECRETS_WITHOUT_TERMINAL_MESSAGE } from '../secrets/secret.rules';
+import { SecretInputTimeoutError } from '../secrets/secrets.errors';
+import type { SecretIntakeIo } from '../variables/variable.secrets';
 import type { UxLike } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
@@ -114,9 +118,10 @@ interface Scenario {
   environmentFails?: Error;
   latestFails?: Error;
   createdProject?: unknown;
+  io?: SecretIntakeIo;
 }
 
-const VARIABLES_PROMPT = 'Add environment variables';
+const VARIABLES_PROMPT = 'Add variables from';
 const SKIP_VARIABLES = 'Skip adding environment variables';
 const CONNECT_URL = 'https://dev11-app.csnonprod.com/#!/launch/settings/connected-accounts';
 const CONNECTION_IDENTIFIED = 'info: GitHub connection identified!';
@@ -308,7 +313,7 @@ function harness(scenario: Scenario = {}) {
   };
 
   return {
-    creator: new ProjectCreator(services, advancingTiming(timeline)),
+    creator: new ProjectCreator(services, advancingTiming(timeline), scenario.io),
     opened,
     timeline,
     printed,
@@ -2147,5 +2152,170 @@ describe('ProjectCreator when the project name is already taken', () => {
 
     await expect(creator.create(uploadRequest())).rejects.toBe(boom);
     expect(printed).not.toContain('error: New project creation failed!');
+  });
+});
+
+describe('ProjectCreator with --secret', () => {
+  function intake(options: { piped?: string | Promise<string>; files?: Record<string, string> } = {}) {
+    const stdinReads: number[] = [];
+    const closed: number[] = [];
+    const io: SecretIntakeIo = {
+      secrets: {
+        readStdin: async () => {
+          stdinReads.push(1);
+          return options.piped ?? '';
+        },
+        closeStdin: () => {
+          closed.push(1);
+        },
+        stdinTimeoutMs: 20,
+      },
+      variables: {
+        readFile: async (path: string) => {
+          if (!(path in (options.files ?? {}))) {
+            throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+          }
+
+          return (options.files ?? {})[path];
+        },
+        exists: () => false,
+        readStdin: async () => {
+          throw new Error('the base stdin must not be read');
+        },
+      },
+    };
+
+    return { io, stdinReads, closed };
+  }
+
+  function nothingSent(run: ReturnType<typeof harness>): void {
+    expect(run.created).toEqual([]);
+    expect(run.gitCalls).toEqual([]);
+    expect(run.calls.namespaces).toEqual([]);
+    expect(run.calls.signedUploadUrl).toEqual([]);
+  }
+
+  beforeEach(() => {
+    dataDir = mkdtempSync(join(tmpdir(), 'launch-create-'));
+    writeFileSync(join(dataDir, 'index.html'), SITE_PAGE);
+    cloneOf('my-org/my-repo');
+  });
+
+  afterEach(() => {
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  it('puts the one piped secret in environment.secrets next to an empty environmentVariables, for a GitHub project', async () => {
+    const value = gluedValue();
+    const { io } = intake({ piped: `${value}\n` });
+    const { creator, created, printed } = harness({ io });
+
+    await creator.create(gitRequest({ secrets: ['A'] }));
+
+    expect(bodyOf(created).environment).toMatchObject({
+      environmentVariables: [],
+      secrets: [{ key: 'A', value }],
+    });
+    expect(printed.join('\n')).not.toContain(value);
+  });
+
+  it('puts the secret in the environment of a FileUpload project beside the upload uid', async () => {
+    const value = gluedValue();
+    const { io } = intake({ piped: value });
+    const { creator, created } = harness({ io });
+
+    await creator.create(uploadRequest({ secrets: ['A'] }));
+
+    expect(bodyOf(created).environment).toMatchObject({
+      uploadUid: 'upload-uid',
+      secrets: [{ key: 'A', value }],
+    });
+    expect((bodyOf(created).environment as Record<string, unknown>).gitBranch).toBeUndefined();
+  });
+
+  it('sends the dotenv keys as variables and the secret apart', async () => {
+    const value = gluedValue();
+    const { io } = intake({ piped: value, files: { 'staging.env': 'API_URL=from-file\n' } });
+    const { creator, created } = harness({ io });
+
+    await creator.create(gitRequest({ secrets: ['A'], envFiles: ['staging.env'] }));
+
+    expect(bodyOf(created).environment).toMatchObject({
+      environmentVariables: [{ key: 'API_URL', value: 'from-file' }],
+      secrets: [{ key: 'A', value }],
+    });
+  });
+
+  it('refuses more than one secret without a terminal before the connection check, any lookup or upload', async () => {
+    const { io, stdinReads } = intake({ piped: gluedValue() });
+    const run = harness({ io });
+
+    await expect(run.creator.create(gitRequest({ secrets: ['A', 'B'] }))).rejects.toThrow(
+      SECRETS_WITHOUT_TERMINAL_MESSAGE,
+    );
+    nothingSent(run);
+    expect(stdinReads).toEqual([]);
+  });
+
+  it('refuses it before zipping a FileUpload folder too', async () => {
+    const { io } = intake({ piped: gluedValue() });
+    const run = harness({ io });
+
+    await expect(run.creator.create(uploadRequest({ secrets: ['A', 'B'] }))).rejects.toThrow(
+      SECRETS_WITHOUT_TERMINAL_MESSAGE,
+    );
+    nothingSent(run);
+  });
+
+  it('refuses a secret that is also a key of the --dotenv file before any request, reading no stdin', async () => {
+    const { io, stdinReads } = intake({ piped: gluedValue(), files: { 'staging.env': 'A=1\n' } });
+    const run = harness({ io });
+
+    await expect(run.creator.create(gitRequest({ secrets: ['A'], envFiles: ['staging.env'] }))).rejects.toThrow(
+      secretOverlapError('A', '--dotenv').message,
+    );
+    nothingSent(run);
+    expect(stdinReads).toEqual([]);
+  });
+
+  it('refuses an empty piped value before any request', async () => {
+    const { io } = intake({ piped: '' });
+    const run = harness({ io });
+
+    await expect(run.creator.create(gitRequest({ secrets: ['A'] }))).rejects.toThrow(emptyValueError('A').message);
+    nothingSent(run);
+  });
+
+  it('ends with the timeout error, closing stdin, before any request', async () => {
+    const { io, closed } = intake({ piped: new Promise<string>(() => undefined) });
+    const run = harness({ io });
+
+    const error: unknown = await run.creator.create(gitRequest({ secrets: ['A'] })).catch((failure: unknown) => failure);
+
+    expect(error).toBeInstanceOf(SecretInputTimeoutError);
+    expect((error as Error).message).toContain('csdx launch:projects:create <same flags> --secret <KEY>');
+    expect((error as Error).message).not.toContain('launch:secrets');
+    expect(closed).toEqual([1]);
+    nothingSent(run);
+  });
+
+  it('asks the masked prompt last on a terminal, after Contentstack Authentication, and never the variables checklist', async () => {
+    const value = gluedValue();
+    const { creator, created, everyPrompt } = harness({ isTTY: true, answers: [value] });
+
+    await creator.create(gitRequest({ secrets: ['A'] }));
+
+    expect(everyPrompt).toEqual(['Value for A']);
+    expect(bodyOf(created).environment).toMatchObject({ secrets: [{ key: 'A', value }] });
+  });
+
+  it('sends no secrets property and reads no stdin when none was passed', async () => {
+    const { io, stdinReads } = intake({ piped: gluedValue() });
+    const { creator, created } = harness({ io });
+
+    await creator.create(gitRequest());
+
+    expect(bodyOf(created).environment).not.toHaveProperty('secrets');
+    expect(stdinReads).toEqual([]);
   });
 });
