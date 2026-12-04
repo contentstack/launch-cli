@@ -372,7 +372,7 @@ fileignoreconfig:
 - filename: src/variables/variable.create.test.ts
   checksum: ffddc8f24f69d91746e06d4fd9c654d76f69fb976fe7f3e05cba2d9d8459cc49
 - filename: src/variables/variable.dotenv.test.ts
-  checksum: 052f2825b778402e199e64ec887dc13f8fc2748535b8d176eb73dc6528f14824
+  checksum: f90a4f1fa2ececb5c09669336119545d9ad9e9bcc07fac0af9ee363203f69dd0
 - filename: src/variables/variable.dotenv.ts
   checksum: 6f5c1557d332820862ff4c83d9a25e6f26bd7d1c1debf2c2c0e63a11482aa5ca
 - filename: src/variables/variable.errors.ts
@@ -484,7 +484,7 @@ fileignoreconfig:
 - filename: src/core/password-argv.ts
   checksum: 22a5aa7d95c6a5113a034d2cc9af4f152f8a366f1c271f86cd317ea2046f5b1d
 - filename: src/core/password-argv.test.ts
-  checksum: df87a19d09ff07b95d8118dd7e6bae5a13a86f0ecb8dce97e6022481d1e11256
+  checksum: 49aaf0938b2db30eb4d5b239a40e5ff4e19191baae2925bcef75c562909b2485
 - filename: test/integration/prompt-ctrl-c-on-a-terminal.test.ts
   checksum: f712885cded1bef4d64a8e1d7532f95b6696e7d7522dfeba55edf211d07fb837
 - filename: test/integration/usage-errors.test.ts
