@@ -130,6 +130,9 @@ afterEach(async () => {
   jest.restoreAllMocks();
   delete (globalThis as Record<string, unknown>).openStream;
   delete (globalThis as Record<string, unknown>).lateDone;
+  delete (globalThis as Record<string, unknown>).bodyRan;
+  delete (globalThis as Record<string, unknown>).requestEnded;
+  delete (globalThis as Record<string, unknown>).requestClosed;
   delete (globalThis as Record<string, unknown>).lateResult;
   delete (globalThis as Record<string, unknown>).piped;
   delete (globalThis as Record<string, unknown>).hub;
@@ -433,6 +436,197 @@ describe('CloudFunctions serve routing', () => {
 
     expect(response.status).toBe(200);
     expect(JSON.parse(response.body)).toEqual({ length: data.length });
+  });
+
+  it.each([
+    ['a GET', { method: 'GET' }],
+    ['an empty JSON POST', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '0' } }],
+    ['an empty chunked JSON POST', { method: 'POST', headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' } }],
+  ])('hands the handler an undefined body for %s with no body, as deployed functions do', async (_label, options) => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ type: typeof request.body }); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/body', options);
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ type: 'undefined' });
+  });
+
+  it('hands the handler an undefined body for a content type deployed functions do not parse', async () => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ type: typeof request.body }); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/body', { method: 'POST', headers: { 'content-type': 'application/xml' }, body: '<a/>' });
+
+    expect(JSON.parse(response.body)).toEqual({ type: 'undefined' });
+  });
+
+  it.each([
+    ['application/json', '{"event":"push"}', { event: 'push' }],
+    ['text/plain', 'hello', 'hello'],
+  ])('keeps a %s body in the request stream as well as in request.body, as deployed functions do', async (contentType, body, parsed) => {
+    writeFunctionFile(
+      'raw.js',
+      [
+        'export default async function raw(request, response) {',
+        '  const chunks = [];',
+        '  for await (const chunk of request) { chunks.push(chunk); }',
+        '  response.json({ raw: Buffer.concat(chunks).toString(), body: request.body });',
+        '}',
+      ].join('\n'),
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/raw', { method: 'POST', headers: { 'content-type': contentType }, body });
+
+    expect(JSON.parse(response.body)).toEqual({ raw: body, body: parsed });
+  });
+
+  it('lets a handler that waits for the end event read a text/plain body instead of hanging', async () => {
+    writeFunctionFile(
+      'events.js',
+      [
+        'export default async function events(request, response) {',
+        '  let bytes = 0;',
+        '  await new Promise((resolve, reject) => {',
+        '    request.on("data", (chunk) => { bytes += chunk.length; });',
+        '    request.on("end", resolve);',
+        '    request.on("error", reject);',
+        '  });',
+        '  response.json({ bytes });',
+        '}',
+      ].join('\n'),
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/events', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'hello' });
+
+    expect(JSON.parse(response.body)).toEqual({ bytes: 5 });
+  }, 4000);
+
+  it('hands the handler an undefined body for an empty chunked JSON body whose end arrives after its headers', async () => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ type: typeof request.body }); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const socket = connect(port, '127.0.0.1');
+    const answer = new Promise<string>((resolve) => {
+      let raw = '';
+      socket.on('data', (chunk) => {
+        raw += chunk;
+      });
+      socket.on('end', () => resolve(raw));
+    });
+    await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
+    socket.write('POST /body HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    socket.write('0\r\n\r\n');
+    const raw = await answer;
+
+    expect(raw.split('\r\n')[0]).toBe('HTTP/1.1 200 OK');
+    expect(raw.split('\r\n\r\n')[1]).toBe('{"type":"undefined"}');
+  });
+
+  it('lets a handler that waits for the end event answer an empty chunked body of a type serve does not parse', async () => {
+    writeFunctionFile(
+      'events.js',
+      [
+        'export default async function events(request, response) {',
+        '  let bytes = 0;',
+        '  await new Promise((resolve, reject) => {',
+        '    request.on("data", (chunk) => { bytes += chunk.length; });',
+        '    request.on("end", resolve);',
+        '    request.on("error", reject);',
+        '  });',
+        '  response.json({ bytes, type: typeof request.body });',
+        '}',
+      ].join('\n'),
+    );
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/xml', 'transfer-encoding': 'chunked' },
+    });
+
+    expect(JSON.parse(response.body)).toEqual({ bytes: 0, type: 'undefined' });
+  }, 4000);
+
+  it('ends and closes a request whose large body the handler leaves unread once its response is sent on a keep-alive connection, as Node does', async () => {
+    writeFunctionFile(
+      'unread.js',
+      [
+        'export default function unread(request, response) {',
+        '  request.on("end", () => { globalThis.requestEnded = true; });',
+        '  request.on("close", () => { globalThis.requestClosed = true; });',
+        '  response.send("ok");',
+        '}',
+      ].join('\n'),
+    );
+    const port = await freePort();
+
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+
+    try {
+      await new CloudFunctions(workspace).serve(port);
+      const body = await new Promise<string>((resolve, reject) => {
+        httpRequest(
+          { host: '127.0.0.1', port, path: '/unread', method: 'POST', agent, headers: { 'content-type': 'text/plain', 'content-length': String(1024 * 1024) } },
+          (response) => {
+            let text = '';
+            response.setEncoding('utf8');
+            response.on('data', (chunk) => {
+              text += chunk;
+            });
+            response.on('end', () => resolve(text));
+          },
+        )
+          .on('error', reject)
+          .end(Buffer.alloc(1024 * 1024, 'a'));
+      });
+      await eventually(() => (globalThis as Record<string, unknown>).requestClosed === true);
+
+      expect(body).toBe('ok');
+      expect((globalThis as Record<string, unknown>).requestEnded).toBe(true);
+      expect((globalThis as Record<string, unknown>).requestClosed).toBe(true);
+    } finally {
+      agent.destroy();
+    }
+  });
+
+  it('answers the next request on a keep-alive connection when the handler leaves the body unread', async () => {
+    writeFunctionFile('ignore.js', 'export default function ignore(request, response) { response.send("ignored"); }');
+    writeFunctionFile('next.js', 'export default function next(request, response) { response.send("alive"); }');
+    const port = await freePort();
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const send = (path: string, body?: Buffer): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const headers = body ? { 'content-type': 'text/plain', 'content-length': String(body.length) } : {};
+        httpRequest({ host: '127.0.0.1', port, path, method: body ? 'POST' : 'GET', agent, headers }, (response) => {
+          let text = '';
+          response.setEncoding('utf8');
+          response.on('data', (chunk) => {
+            text += chunk;
+          });
+          response.on('end', () => resolve(text));
+        })
+          .on('error', reject)
+          .end(body);
+      });
+
+    try {
+      await new CloudFunctions(workspace).serve(port);
+
+      expect(await send('/ignore', Buffer.alloc(1024 * 1024, 'a'))).toBe('ignored');
+      expect(await Promise.race([send('/next'), new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 1500))])).toBe('alive');
+    } finally {
+      agent.destroy();
+    }
   });
 
   it('hands a text/plain body to the handler as the raw string', async () => {
@@ -1623,6 +1817,54 @@ describe('CloudFunctions serve routing', () => {
     expect(response.contentType).toBeUndefined();
     expect(response.cacheControl).toBe('no-store');
     expect(loggedErrors).toEqual(['Request rejected before the function ran: 413 entity.too.large']);
+  });
+
+  it('keeps serving after a client drops its connection in the middle of sending a body', async () => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { globalThis.bodyRan = true; response.json({ body: request.body }); }');
+    writeFunctionFile('next.js', 'export default function next(request, response) { response.send("alive"); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const socket = connect(port, '127.0.0.1');
+    await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
+    socket.write('POST /body HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain\r\nContent-Length: 100\r\n\r\nonly ten b');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    socket.destroy();
+    await eventually(() => loggedErrors.length > 0);
+
+    expect((await sendRequest(port, '/next')).body).toBe('alive');
+    expect((globalThis as Record<string, unknown>).bodyRan).toBeUndefined();
+    expect(loggedErrors).toEqual(['Request rejected before the function ran: 400 request.aborted']);
+  });
+
+  it('answers the next request on a keep-alive connection after refusing a body over the payload limit', async () => {
+    writeFunctionFile('body.js', 'export default function body(request, response) { response.json({ body: request.body }); }');
+    writeFunctionFile('next.js', 'export default function next(request, response) { response.send("alive"); }');
+    const port = await freePort();
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const send = (path: string, body?: Buffer): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const headers = body ? { 'content-type': 'text/plain', 'content-length': String(body.length) } : {};
+        httpRequest({ host: '127.0.0.1', port, path, method: body ? 'POST' : 'GET', agent, headers }, (response) => {
+          let text = '';
+          response.setEncoding('utf8');
+          response.on('data', (chunk) => {
+            text += chunk;
+          });
+          response.on('end', () => resolve(`${response.statusCode} ${text}`));
+        })
+          .on('error', reject)
+          .end(body);
+      });
+
+    try {
+      await new CloudFunctions(workspace).serve(port);
+
+      expect(await send('/body', Buffer.alloc(7 * 1024 * 1024, 'x'))).toBe('413 ');
+      expect(await Promise.race([send('/next'), new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 2000))])).toBe('200 alive');
+    } finally {
+      agent.destroy();
+    }
   });
 
   it('answers a request error that carries no status with a bare 500', () => {

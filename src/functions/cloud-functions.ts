@@ -14,6 +14,7 @@ import { isBuiltin } from 'module';
 import type { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
+import { parse as parseQueryString } from 'querystring';
 import type { Plugin, RollupLog } from 'rollup';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -37,7 +38,7 @@ import type { CloudFunctionResource } from './types';
 
 type CloudFunctionHandler = CloudFunctionResource['handler'];
 
-const DEPLOYED_PAYLOAD_LIMIT = '6mb';
+const DEPLOYED_PAYLOAD_LIMIT_BYTES = 6 * 1024 * 1024;
 const DEPLOYED_REDIRECT_STATUS = 307;
 const INVALID_REDIRECT_MESSAGE =
   "Invalid redirect arguments. Please use a single argument URL, e.g. res.redirect('/destination') " +
@@ -404,10 +405,110 @@ function applyRequestMiddleware(app: Express): void {
   app.use(attachCookies);
   app.use(redirectLikeDeployedFunctions);
   app.use(sendLikeDeployedFunctions);
-  app.use(express.json({ limit: DEPLOYED_PAYLOAD_LIMIT }));
-  app.use(express.urlencoded({ extended: false, limit: DEPLOYED_PAYLOAD_LIMIT }));
-  app.use(express.text({ limit: DEPLOYED_PAYLOAD_LIMIT }));
-  app.use(express.raw({ limit: DEPLOYED_PAYLOAD_LIMIT }));
+  app.use(readBodyLikeDeployedFunctions);
+}
+
+function requestError(status: number, type: string, message: string): Error & { status: number; type: string } {
+  return Object.assign(new Error(message), { status, type });
+}
+
+function hasBody(request: Request): boolean {
+  return request.headers['transfer-encoding'] !== undefined || Number(request.headers['content-length']) > 0;
+}
+
+function bufferBody(request: Request): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const settle = (): void => {
+      request.off('readable', read);
+      request.off('error', fail);
+    };
+    const fail = (): void => {
+      settle();
+      reject(requestError(400, 'request.aborted', 'request aborted'));
+    };
+    const read = (): void => {
+      let chunk: Buffer | null;
+      while ((chunk = request.read() as Buffer | null) !== null) {
+        size += chunk.length;
+        if (size > DEPLOYED_PAYLOAD_LIMIT_BYTES) {
+          settle();
+          request.resume();
+          reject(requestError(413, 'entity.too.large', 'request entity too large'));
+          return;
+        }
+        chunks.push(chunk);
+      }
+      if (request.complete) {
+        settle();
+        const body = Buffer.concat(chunks);
+        if (body.length > 0) {
+          request.unshift(body);
+        }
+        resolve(body);
+      }
+    };
+    request.on('readable', read);
+    request.once('error', fail);
+  });
+}
+
+function parseBody(request: Request, body: Buffer): unknown {
+  if (body.length === 0) {
+    return undefined;
+  }
+  if (request.is('json')) {
+    try {
+      return JSON.parse(body.toString());
+    } catch {
+      throw requestError(400, 'entity.parse.failed', 'invalid json');
+    }
+  }
+  if (request.is('application/octet-stream')) {
+    return body;
+  }
+  if (request.is('urlencoded')) {
+    return parseQueryString(body.toString());
+  }
+  if (request.is('text/plain')) {
+    return body.toString();
+  }
+  return undefined;
+}
+
+/**
+ * Reading the body marks the request as consumed, so Node no longer dumps it when the response finishes. Drain
+ * what the function left unread, as Node would, so its 'end' and 'close' events still fire.
+ */
+function drainUnreadBody(request: Request): void {
+  if (!request.readableEnded && request.listenerCount('data') === 0 && request.listenerCount('readable') === 0) {
+    request.resume();
+  }
+}
+
+function readBodyLikeDeployedFunctions(request: Request, response: Response, next: NextFunction): void {
+  if (!hasBody(request)) {
+    request.body = undefined;
+    next();
+    return;
+  }
+  setImmediate(() => {
+    if (request.complete && request.readableLength === 0) {
+      request.body = undefined;
+      next();
+      return;
+    }
+    bufferBody(request)
+      .then((body) => {
+        response.once('finish', () => drainUnreadBody(request));
+        return parseBody(request, body);
+      })
+      .then((parsed) => {
+        request.body = parsed;
+        process.nextTick(next);
+      }, next);
+  });
 }
 
 import { loadDataURL } from './load-data-url';

@@ -534,7 +534,14 @@ The approved differences from V1 are these, and only these:
 - **Requests match AWS deployed functions** (`lambda-node-bridge/cf-sv-with-helpers.ts` in
   `contentfly-deployment-agent`), as agreed with CL-8791's reporter. JSON and urlencoded
   bodies are parsed, `text/plain` arrives as the raw string, `application/octet-stream` as a
-  Buffer, all up to Lambda's 6mb cap. `request.cookies` is the parsed `Cookie` header, or `{}`.
+  Buffer, all up to Lambda's 6mb cap; a request with no body, or a body of any other type, leaves
+  `request.body` undefined (CL-8970). Serve reads the body once before the function runs and puts
+  it back into the request stream, so a function can still read the raw stream (`for await`,
+  `'data'`/`'end'`, `pipe`, a webhook signature check) as well as `request.body` (CL-8970). A
+  body the function leaves unread is drained once its response finishes, as Node does, so the
+  request still ends and closes; a client that hangs up mid-body is logged as a 400
+  `request.aborted`, as body-parser logged it (CL-8970).
+  `request.cookies` is the parsed `Cookie` header, or `{}`.
   `request.query` also holds the path parameters, which win over a query value of the same name
   (`/items/abc?id=zzz` → `{ id: 'abc' }`), as on AWS (CL-8970); Azure and GCP (V1) keep them only
   in `request.params`. The query string and an urlencoded body are parsed flat with Node's
@@ -545,8 +552,8 @@ The approved differences from V1 are these, and only these:
   instead of Express's HTML page. Deployed, such a request never reaches the function and nginx
   answers it with its own 404 page.
   The project `.env` is loaded before the functions are bundled. Azure and GCP still run the
-  vendored V1 server, which leaves text and octet-stream bodies unparsed; locally a handler
-  that reads the raw request stream for those two types gets an empty stream.
+  vendored V1 server, which leaves text and octet-stream bodies unparsed, gives `request.body` as
+  `{}` when there is none, and leaves an empty request stream for a JSON or urlencoded body.
   `res.redirect(url)` answers a bare 307 with the location as given (CL-8970). `res.send`
   takes one argument, as on AWS and Vercel (CL-8970, chosen by the ticket owner): a number
   is sent as JSON with the current status (`res.send(42)` → `42`,
