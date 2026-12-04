@@ -380,6 +380,10 @@ function endLikeDeployedFunctions(response: Response, answering: Answering): voi
   }
 }
 
+export function answerNotFound(_request: Request, response: Response): void {
+  response.status(404).end();
+}
+
 export function answerRequestError(
   error: Error & { status?: number; type?: string },
   _request: Request,
@@ -457,9 +461,12 @@ export class CloudFunctions {
     const app = express();
     app.disable('x-powered-by');
     app.set('query parser', 'simple');
+    app.set('case sensitive routing', true);
+    app.set('strict routing', true);
     applyRequestMiddleware(app);
     this.applyAppRouter(exactRouteResources, app);
     this.applyAppRouter(dynamicRouteResources, app);
+    app.use(answerNotFound);
     app.use(answerRequestError);
 
     return this.startServer(app, servingPort, [

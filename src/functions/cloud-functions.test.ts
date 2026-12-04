@@ -603,13 +603,37 @@ describe('CloudFunctions serve routing', () => {
     ]);
   });
 
-  it('answers 404 for a path no function claims', async () => {
+  it('answers an empty 404 for a path no function claims, as deployed functions do', async () => {
+    writeFunctionFile('hello.js', 'export default function hello(request, response) { response.send("hi"); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/absent');
+
+    expect(response.status).toBe(404);
+    expect(response.body).toBe('');
+  });
+
+  it('matches a route only in its exact case, as deployed functions do', async () => {
     writeFunctionFile('hello.js', 'export default function hello(request, response) { response.send("hi"); }');
     const port = await freePort();
 
     await new CloudFunctions(workspace).serve(port);
 
-    expect((await sendRequest(port, '/absent')).status).toBe(404);
+    expect((await sendRequest(port, '/Hello')).status).toBe(404);
+    expect((await sendRequest(port, '/hello')).status).toBe(200);
+  });
+
+  it('does not match a route with a trailing slash, as deployed functions do', async () => {
+    writeFunctionFile('hello.js', 'export default function hello(request, response) { response.send("hi"); }');
+    writeFunctionFile(join('items', '[id].js'), 'export default function item(request, response) { response.send(request.params.id); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+
+    expect((await sendRequest(port, '/hello/')).status).toBe(404);
+    expect((await sendRequest(port, '/items/42/')).status).toBe(404);
+    expect((await sendRequest(port, '/items/42')).status).toBe(200);
   });
 
   it('defaults cache-control to no-store and keeps a header the handler set', async () => {

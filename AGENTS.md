@@ -539,7 +539,11 @@ The approved differences from V1 are these, and only these:
   (`/items/abc?id=zzz` → `{ id: 'abc' }`), as on AWS (CL-8970); Azure and GCP (V1) keep them only
   in `request.params`. The query string and an urlencoded body are parsed flat with Node's
   `querystring`, as on AWS (CL-8970): `a[b]=1` stays the key `'a[b]'` and a repeated key becomes an
-  array; Azure and GCP (V1) nest them (`{ a: { b: '1' } }`).
+  array; Azure and GCP (V1) nest them (`{ a: { b: '1' } }`). Routes match exactly, as nginx
+  routes a deployed function (CL-8970): case-sensitive (`/Hello` does not run `hello.js`) and with
+  no trailing slash (`/hello/` does not either), and a path no function claims gets an empty 404
+  instead of Express's HTML page. Deployed, such a request never reaches the function and nginx
+  answers it with its own 404 page.
   The project `.env` is loaded before the functions are bundled. Azure and GCP still run the
   vendored V1 server, which leaves text and octet-stream bodies unparsed; locally a handler
   that reads the raw request stream for those two types gets an empty stream.
