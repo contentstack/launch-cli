@@ -260,7 +260,7 @@ fileignoreconfig:
 - filename: src/git/local-repository.ts
   checksum: b9091ed135dfebdf590a5412bbfba2b2f96d4a177cf944a20909b93405268e9f
 - filename: test/guards/layering.test.ts
-  checksum: e75b5dbe065e8061cba9c92d7b27ed0297e8ec2aace7beda6657ac9767d77040
+  checksum: 78da549efd0bb8c03bb44428d384c3ecacc1b3ad2576b83bfe291d45d973beda
 - filename: src/commands/launch/projects/create.test.ts
   checksum: fc7097703f1068e125596daebf6db539ed15643f75e1d240da8e059b4fe5e8a4
 - filename: src/commands/launch/projects/delete.test.ts
@@ -276,7 +276,7 @@ fileignoreconfig:
 - filename: test/integration/projects-command-flows.test.ts
   checksum: e73e87628bf04ad75eade059802ce04d732eb06baad4f68d5936f38ea8ee03db
 - filename: src/core/redact.test.ts
-  checksum: ae497ea8c3a4c3f12217d2c4c028a1da3d1324e18362d68c355ba8120902bcb3
+  checksum: a650fbb36e48a2f9e03346a7e4377c64964e1c58e35677afd71180beefb61b6f
 - filename: src/commands/launch/projects/list.test.ts
   checksum: 90d2ed6f3170e7da64241116d20b2f3ff4e83e277f33be8fcfcba24096a604c3
 - filename: src/commands/launch/env/list.test.ts
@@ -491,4 +491,16 @@ fileignoreconfig:
   checksum: b71ca5a072dc5a1ecc18ba9f2460fe33285404a7e10c19d454c0697d0fc91d3d
 - filename: src/variables/variable.files.ts
   checksum: 2a8df02d571a14f88fc9127eef0359dbbf5e8c61331466bb22143dfd4745d7ce
+- filename: src/secrets/secret.rules.test.ts
+  checksum: 280e52bde2eac24cc8dd118ddfef17de216f31476ce5e29c56285047fab8238b
+- filename: src/secrets/secret.rules.ts
+  checksum: 0726123f22ba9b6320ed4e9d4a139add20e4da4ecd9d3834cad17335bfc21bab
+- filename: src/secrets/secret.value.test.ts
+  checksum: ed50308a197a72b17fb83cbac90efa73cfa7ec5ba78e372bc680d022d692886c
+- filename: src/secrets/secret.value.ts
+  checksum: 47b6f37c70292f34ac91d3fd9be1b49e271238461720f7a1681c4598c14ddfa8
+- filename: src/secrets/secrets.errors.test.ts
+  checksum: 28b6c1587831cf00daf2de4a4bae9a890368b3333423134976f00386583d30a5
+- filename: test/support/key-value.ts
+  checksum: 032885867d121de097336a3eb651f6f50ad1dbb4a4604198eec6c6346c02301e
 version: "1.0"
