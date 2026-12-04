@@ -14,12 +14,16 @@ const unsetInputs = inputs({
 });
 
 export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
-  static description = 'Remove environment variables from an environment, after asking for confirmation';
+  static description =
+    'Remove variables and secrets from an environment, after asking for confirmation. ' +
+    'Each --key may name a variable or a secret; the command works out which';
 
   static examples = [
     '$ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key API_KEY',
     '$ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> ' +
       '--key API_KEY --key DEBUG --yes',
+    '$ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> ' +
+      '--key DEBUG --key DB_PASSWORD',
   ];
 
   static inputs = unsetInputs;

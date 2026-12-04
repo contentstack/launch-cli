@@ -41,6 +41,22 @@ function environmentOfProject() {
     .reply(200, getFixture);
 }
 
+const SECRET_UPDATED_AT = '2026-12-03T07:53:26.577Z';
+
+function secretsOfEnvironment(status = 200) {
+  return nock(LAUNCH_HUB_URL)
+    .matchHeader('x-organization-uid', ORG_UID)
+    .matchHeader('x-project-uid', PROJECT_UID)
+    .matchHeader('x-cs-api-version', '1.0')
+    .get(`/manage/projects/${PROJECT_UID}/environments/${ENV_UID}/secrets`)
+    .reply(
+      status,
+      status === 200
+        ? { secrets: [{ key: 'STRIPE_KEY', updatedAt: SECRET_UPDATED_AT }], count: 1 }
+        : { errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN' }], status },
+    );
+}
+
 const LIST = ['launch:variables:list', '--org', ORG_UID, '--project', PROJECT_UID, '--env', ENV_UID, '--data-dir', DATA_DIR];
 
 describe('integration: launch:variables:list driven through oclif runCommand', () => {
@@ -66,22 +82,84 @@ describe('integration: launch:variables:list driven through oclif runCommand', (
     nock.restore();
   });
 
-  it('reads the variables from the environment endpoint and prints each key with its value masked', async () => {
+  it('prints variables and secrets in one table with a type column and no value or escape code', async () => {
     const restoreWidth = stdoutOfWidth(200);
 
     try {
-      const scope = environmentOfProject();
+      const environment = environmentOfProject();
+      const secrets = secretsOfEnvironment();
 
       const { error, stdout } = await runCommand(LIST, config);
 
       expect(error).toBeUndefined();
-      expect(scope.isDone()).toBe(true);
-      expect(stdout).toContain('\u2502  key1  \u2502  \u2022\u2022\u2022\u2022\u2022\u2022  \u2502  2025-11-06T07:39:53.582Z  \u2502');
+      expect(environment.isDone()).toBe(true);
+      expect(secrets.isDone()).toBe(true);
+      expect(stdout).toMatch(/KEY\s+\u2502\s+TYPE\s+\u2502\s+VALUE\s+\u2502\s+UPDATED/);
+      expect(stdout).toContain(
+        '\u2502  key1        \u2502  variable  \u2502  \u2022\u2022\u2022\u2022\u2022\u2022        \u2502  2025-11-06T07:39:53.582Z  \u2502',
+      );
+      expect(stdout).toContain(
+        `\u2502  STRIPE_KEY  \u2502  secret    \u2502  (write-only)  \u2502  ${SECRET_UPDATED_AT}  \u2502`,
+      );
       expect(stdout).not.toContain('value1');
-      expect(stdout.trimEnd().split('\n').pop()).toBe('Showing 1-1 of 1');
+      expect(stdout).not.toContain('\u001b[');
+      expect(stdout.trimEnd().split('\n').pop()).toBe('Showing 1-2 of 2');
     } finally {
       restoreWidth();
     }
+  });
+
+  it('pages the variables and the secrets together with --limit and --skip', async () => {
+    const restoreWidth = stdoutOfWidth(200);
+
+    try {
+      environmentOfProject();
+      secretsOfEnvironment();
+
+      const { error, stdout } = await runCommand([...LIST, '--limit', '1', '--skip', '1'], config);
+
+      expect(error).toBeUndefined();
+      expect(stdout).toContain('STRIPE_KEY');
+      expect(stdout).not.toContain('key1');
+      expect(stdout.trimEnd().split('\n').pop()).toBe('Showing 2-2 of 2');
+    } finally {
+      restoreWidth();
+    }
+  });
+
+  it('prints the variables table and a warning, and exits 0, when the secrets cannot be read', async () => {
+    const restoreWidth = stdoutOfWidth(200);
+
+    try {
+      environmentOfProject();
+      const secrets = secretsOfEnvironment(403);
+
+      const { error, stdout } = await runCommand(LIST, config);
+
+      expect(error).toBeUndefined();
+      expect(secrets.isDone()).toBe(true);
+      expect(stdout).toContain('key1');
+      expect(stdout).toContain('variable');
+      expect(stdout).not.toContain('value1');
+      expect(stdout).not.toContain('STRIPE_KEY');
+      expect(stdout).not.toContain('\u001b[');
+      expect(stdout.trimEnd().split('\n').pop()).toBe('Permission is needed to view the secrets of this environment.');
+    } finally {
+      restoreWidth();
+    }
+  });
+
+  it('prints the variables table and the not-found warning when the region has no secrets route', async () => {
+    environmentOfProject();
+    nock(LAUNCH_HUB_URL)
+      .get(`/manage/projects/${PROJECT_UID}/environments/${ENV_UID}/secrets`)
+      .reply(404, { errors: [{ code: 'launch.ENVIRONMENT.NOT_FOUND' }], status: 404 });
+
+    const { error, stdout } = await runCommand(LIST, config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain('key1');
+    expect(stdout.trimEnd().split('\n').pop()).toBe('The project or environment was not found.');
   });
 
   it('exits 1 with the CLI wording and no value when the environment does not exist', async () => {

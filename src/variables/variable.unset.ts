@@ -1,14 +1,25 @@
+import { UsageError } from '../core/errors';
+import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from '../core/secret-input';
 import type { ServiceContext } from '../core/service-context';
-import type { EnvironmentParams } from '../environments/environments.api';
 import { styled } from '../core/style';
+import type { EnvironmentParams } from '../environments/environments.api';
+import { LaunchApiError } from '../transport/errors';
 import { notSetError } from './variable.errors';
-import { missingKeys, unsetVariables } from './variable.writer';
+import { kindsOf, unsetVariables } from './variable.writer';
 
 export interface RemoveVariablesRequest extends EnvironmentParams {
   keys: string[];
 }
 
+function answered(error: unknown): error is Error {
+  return error instanceof LaunchApiError || error instanceof UsageError;
+}
+
 export type Confirm = (question: string) => Promise<boolean>;
+
+function described(noun: string, keys: string[]): string[] {
+  return keys.length === 0 ? [] : [`the ${keys.length === 1 ? noun : `${noun}s`} ${keys.join(', ')}`];
+}
 
 export class VariableRemover {
   constructor(
@@ -19,33 +30,91 @@ export class VariableRemover {
   async remove(request: RemoveVariablesRequest): Promise<boolean> {
     const { org, project, environment } = request;
     const scope = { org, project, environment };
-    const held = await this.services.api.environments.get(scope);
-    const missing = missingKeys(held, request.keys);
+    const { api, ux } = this.services;
+    const held = await api.environments.get(scope);
+    const heldVariables = new Set((held.environmentVariables ?? []).map(({ key }) => key));
+    const heldSecrets = request.keys.every((key) => heldVariables.has(key)) ? [] : await api.secrets.list(scope);
+    const { variables, secrets, missing } = kindsOf(held, heldSecrets, request.keys);
 
     if (missing.length > 0) {
       throw notSetError(missing);
     }
 
     const name = held.name ?? environment;
-    const keys = [...new Set(request.keys)];
-    const listed = keys.join(', ');
-    const single = keys.length === 1;
-    const subject = `${single ? 'variable' : 'variables'} ${listed}`;
-    const question = `Are you sure you want to remove the ${subject} from the "${name}" environment?`;
+    const subject = [...described('variable', variables), ...described('secret', secrets)].join(' and ');
+    const question = `Are you sure you want to remove ${subject} from the "${name}" environment?`;
 
     if (!(await this.confirm(question))) {
       return false;
     }
 
-    await unsetVariables(this.services.api.variables, scope, request.keys);
+    const colour = this.services.outputIsTTY === true;
+    const removed: string[] = [];
+    const failed: string[] = [];
 
-    this.services.ux.print(
-      styled(
-        `✔ ${single ? 'Variable' : 'Variables'} ${listed} removed from the "${name}" environment.`,
-        'green',
-        this.services.outputIsTTY === true,
-      ),
+    const patchFailure = await unsetVariables(api.variables, scope, variables).then(
+      () => undefined,
+      (error: unknown) => ({ error }),
     );
+    const patched = patchFailure === undefined;
+
+    if (patched) {
+      removed.push(...variables);
+      variables.forEach((key) =>
+        ux.print(styled(`✔ Variable ${key} removed from the "${name}" environment.`, 'green', colour)),
+      );
+    } else {
+      failed.push(...variables);
+
+      const { error } = patchFailure;
+
+      if (answered(error)) {
+        variables.forEach((key) =>
+          ux.print(styled(`Variable ${key} was not removed: ${error.message}`, 'red', colour)),
+        );
+      } else if (secrets.length > 0) {
+        throw new SecretsRemovalStoppedError({
+          removed,
+          failed,
+          notAttempted: secrets,
+          cause: error,
+          at: 'variables',
+        });
+      }
+    }
+
+    const stayed: string[] = [];
+
+    for (const [index, key] of secrets.entries()) {
+      try {
+        await api.secrets.remove({ org, project, environment, key });
+      } catch (error) {
+        stayed.push(key);
+
+        if (!(error instanceof LaunchApiError)) {
+          throw new SecretsRemovalStoppedError({
+            removed,
+            failed: [...failed, ...stayed],
+            notAttempted: secrets.slice(index + 1),
+            cause: error,
+          });
+        }
+
+        ux.print(styled(`Secret ${key} was not removed: ${error.message}`, 'red', colour));
+        continue;
+      }
+
+      removed.push(key);
+      ux.print(styled(`✔ Secret ${key} removed from the "${name}" environment.`, 'green', colour));
+    }
+
+    if (!patched) {
+      throw stayed.length > 0 ? new RemovalFailedError(variables, stayed, patchFailure.error) : patchFailure.error;
+    }
+
+    if (stayed.length > 0) {
+      throw new SecretsNotRemovedError(stayed, secrets.length);
+    }
 
     return true;
   }

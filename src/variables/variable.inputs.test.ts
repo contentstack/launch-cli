@@ -1,18 +1,19 @@
 import { Parser } from '@oclif/core';
 
 import { catalog } from '../resources';
+import { gluedValue } from '../../test/support/glued-value';
 import { variableFlags, variableResolution } from './variable.inputs';
 
 describe('variable inputs', () => {
   it('names each flag as the Commands Details "All flags" tables name it', () => {
-    expect(Object.keys(variableFlags)).toEqual(['var', 'dotenv', 'key', 'from-stack', 'alias']);
+    expect(Object.keys(variableFlags)).toEqual(['var', 'secret', 'dotenv', 'key', 'from-stack', 'alias']);
   });
 
-  it.each(['var', 'dotenv', 'key'] as const)('declares %s repeatable so each occurrence and each value is kept', (name) => {
+  it.each(['var', 'secret', 'dotenv', 'key'] as const)('declares %s repeatable so each occurrence and each value is kept', (name) => {
     expect(variableFlags[name].multiple).toBe(true);
   });
 
-  it.each(['var', 'dotenv', 'key', 'from-stack', 'alias'] as const)('never marks %s required at parse time', (name) => {
+  it.each(['var', 'secret', 'dotenv', 'key', 'from-stack', 'alias'] as const)('never marks %s required at parse time', (name) => {
     expect(variableFlags[name].required).toBeFalsy();
   });
 
@@ -75,5 +76,51 @@ describe('variable inputs', () => {
 
     expect(parsed.flags['dotenv']).toEqual(['a.env', 'b.env']);
     expect(parsed.flags.key).toEqual(['X', 'Y']);
+  });
+
+  it('parses --secret A,B and repeated --secret occurrences to the same keys in order', async () => {
+    const joined = await Parser.parse(['--secret', 'A,B', '--secret', 'C'], { flags: { secret: variableFlags.secret } });
+    const trailing = await Parser.parse(['--secret', 'A', '--secret', 'B,C'], {
+      flags: { secret: variableFlags.secret },
+    });
+
+    expect(joined.flags.secret).toEqual(['A', 'B', 'C']);
+    expect(trailing.flags.secret).toEqual(['A', 'B', 'C']);
+  });
+
+  it('stops --secret at the next flag instead of swallowing it', async () => {
+    const parsed = await Parser.parse(['--secret', 'STRIPE_KEY', '--project', 'x'], {
+      flags: { secret: variableFlags.secret, project: catalog.project },
+    });
+
+    expect(parsed.flags.secret).toEqual(['STRIPE_KEY']);
+    expect(parsed.flags.project).toBe('x');
+  });
+
+  it('takes one key per --secret occurrence, so a value typed after the key is a stray argument and not a key', async () => {
+    const value = gluedValue();
+
+    await expect(
+      Parser.parse(['--secret', 'STRIPE_KEY', value], { flags: { secret: variableFlags.secret }, strict: true }),
+    ).rejects.toThrow('Unexpected argument');
+  });
+
+  it('describes --var as a variable whose value can be read in the UI', () => {
+    expect(variableFlags.var.description).toContain('variable, the value can be read in the UI');
+  });
+
+  it('describes --secret as write-only and replacing, without a move sentence', () => {
+    const description = variableFlags.secret.description ?? '';
+
+    expect(description).toContain("write-only, the value can't be read back. Replaces the value if KEY is already a secret.");
+    expect(description).not.toMatch(/moves?/i);
+  });
+
+  it('describes --key as naming a variable or a secret to remove', () => {
+    expect(variableFlags.key.description).toBe('Key of a variable or a secret to remove, repeatable');
+  });
+
+  it('says --dotenv - reads standard input when --secret is given', () => {
+    expect(variableFlags.dotenv.description).toContain('with --secret, - reads the dotenv text from standard input');
   });
 });
