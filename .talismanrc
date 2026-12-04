@@ -354,13 +354,18 @@ fileignoreconfig:
 - filename: test/integration/environments-create.test.ts
   checksum: 9f4605af6c8d57ad36bb7707f67e6f704e78529a4819097e22d02fcc96323f5d
 - filename: src/commands/launch/variables/list.test.ts
-  checksum: 87ccb762f4931326fc50bca1c01aeb4a16d552e4dfa141d00370fdfafa4363be
+  checksum: b0f70fc2d9c60307ad4e2212c88ecc3f829d92f2bd09ee1de513c06a4a6b7e13
 - filename: src/commands/launch/variables/set.test.ts
   checksum: 3107c2f2dea12f17385f42d54d809c0ae7ce29a469a8e90e5b68373b1ecdf284
 - filename: src/commands/launch/variables/unset.test.ts
   checksum: 250e699ae74fcbf3a1af36fe94139bd4add6e37f56a935e50c6ce57abd58ecbf
 - filename: src/commands/launch/variables/unset.ts
   checksum: 430d8589aa544a206cede3d0207699a3544d7606fe8a8a3b2e9359cd67e21e66
+  checksum: 43afa41270573dc7d081159389d607ba1bbf4c983e1f5cccca07fdbe81dbb06a
+- filename: src/commands/launch/variables/unset.test.ts
+  checksum: 216cdf0e44419d55bf18e325acdd47d213faf716a372e9fd10878042b18690a9
+- filename: src/commands/launch/variables/unset.ts
+  checksum: 38d2c9bad2b1d5099cf23e79c01e6e284881b362cd8dcefe0b8eb25974d9a6c7
 - filename: src/environments/environment.errors.test.ts
   checksum: 79bb3c738e6169354f95fbcd72711fe7f35d8e05723d439c04dbe335800fcea2
 - filename: src/stacks/stacks.api.test.ts
@@ -374,31 +379,32 @@ fileignoreconfig:
 - filename: src/variables/variable.dotenv.test.ts
   checksum: 052f2825b778402e199e64ec887dc13f8fc2748535b8d176eb73dc6528f14824
 - filename: src/variables/variable.dotenv.ts
-  checksum: 9dae58ca744cf45332d054387fa0707169d01c1b57754af5133898c0c0efeb8c
+  checksum: 6f5c1557d332820862ff4c83d9a25e6f26bd7d1c1debf2c2c0e63a11482aa5ca
 - filename: src/variables/variable.errors.ts
-  checksum: f66b960365b83561f70b5fcef521bcc8a00d99b4415fb6a5df5bcf752a91d480
+  checksum: cd95d75b6f1b8a7887197fc9ee5e0575d6ab59e5012bfb5ea765752dd83e5186
 - filename: src/variables/variable.files.test.ts
   checksum: 301bc761c194453c0ec6fe073bf83960712e8f298f2fb6b782c1eadafd5089f5
 - filename: src/variables/variable.inputs.test.ts
-  checksum: 11f41a57e57d9fec46afddd9f8a62df76eaf6fec4afbccf39fe4bce23a978eaf
+  checksum: a8da4cc9157b94d9cb4fa4f5c211f785e3889b58b2ad78023b2e20ecf67e35ce
 - filename: src/variables/variable.inputs.ts
-  checksum: b29fcc7fdddc938507d060ff3590d1d0705f5e8f173b232a488fa09d4c96c177
+  checksum: 1d44e6482f6d3bbe34f82c0c81ea57a3e4bd099f9ea90c680eccb908035a0f00
 - filename: src/variables/variable.merge.test.ts
   checksum: 581a5cc5d9d23223643bd461525c6755205ebf16f33ae7388c8e88de19461fbf
 - filename: src/variables/variable.merge.ts
   checksum: f096c83e4894e6d96b620873815bc0f85c2a79c73b353c1a518bb870ca48976b
 - filename: src/variables/variable.page.test.ts
-  checksum: 9a4e63c0dbfd35b499149a98ce5642787097e9491746b4b874b2eda88f1d2b50
+  checksum: 0fe41bd944b6af04e2c9f824b43ef11cd8ab993a842b2d759ac394118d6350a2
 - filename: src/variables/variable.parse.test.ts
   checksum: e3d7a78e1ddb114b4a3c573c8201b74a6193a3a31bedec9823f0f21c547ae10c
 - filename: src/variables/variable.parse.ts
   checksum: 912ef100eaec7e08ffef90100f8559a224aed709bd4527dcf15653f8b4131287
 - filename: src/variables/variable.presenter.test.ts
-  checksum: 62e8b0eff16ed4408d929092ce6808aeabea001a6cc15780d46c4ac4226eec3d
+  checksum: 2b52d2638ca8eea42b14be3c498a7c86d171423ad1bf5240c35931befdf08841
 - filename: src/variables/variable.presenter.ts
-  checksum: ee8e4dcf75ad7e849d1e8e64ce6a6549d13fc62dc9aa322d96eb2e725d629db5
+  checksum: c2bc7c96e29e681d7c9338216c4d878fdfa076ddec9f1209151f3b920ef46180
 - filename: src/variables/variable.set.test.ts
   checksum: 5719cc90a0f90e3e36ea2a028e0d7a7770a0943411548481f4b7d0ac23a1314c
+  checksum: 7a4dda6e582c37b4e1752a80e756b1f3e5cff4fddc5459572c3a2d7e44084934
 - filename: src/variables/variable.sources.test.ts
   checksum: 92c0365b05a8aa16be74da225cb49b85612358acbaaa5c79688183254b160059
 - filename: src/variables/variable.sources.ts
@@ -415,24 +421,33 @@ fileignoreconfig:
   checksum: c9f6c3feafdd4f9425dbc342496faeda297e5738fae2844f521160f396de73b0
 - filename: src/variables/variable.unset.ts
   checksum: 71c20d0924f5dda21270639a70246f0bdaf7420d1bc67ef6833262bf9c3fdd95
+  checksum: 81289639b2d44d04844860a03b3d52cb4b1f5ac41b90d3b4a2feccf9dda84c03
+- filename: src/variables/variable.summary.ts
+  checksum: 8f8fbe30dccf5a19d609e7456612e09bedfc8d3d3f4525a8b7cd403cadcc5318
+- filename: src/variables/variable.unset.test.ts
+  checksum: a7cc82fccd133f00dec6bf6048095cbaff4020c892228b39a54152b820e6e2b4
+- filename: src/variables/variable.unset.ts
+  checksum: 81dc12abdd102f5bf1002df27cac9f70ac1e0b1707de392f29feb72baf35d241
 - filename: src/variables/variable.values.test.ts
   checksum: cdedaa03735077efdfac3cfdc8a05e7f13e1fc3f1bc2274b8ed9f493f496d43c
 - filename: src/variables/variable.values.ts
-  checksum: 9e078c80c9dd18d9cc9db43c58c702bf9e14d60bbd4d1d2efc41227e754c0fbc
+  checksum: a79563b50ab061e446550ddb673624678c29407d0ecf504ec506d4795dd10912
 - filename: src/variables/variable.writer.test.ts
-  checksum: 7991a4ba0c58f187dfebf01092642459ce89b297f453159ca8e0953a2ee7e2b8
+  checksum: f30f00af216c5912ac3d795465e7209af9b3ee2c2c0a179c781a79318952e873
 - filename: src/variables/variable.writer.ts
-  checksum: 11acfccfad30b66a44954e97127d2a7bcebdb80f92299da6d645ac847c97192a
+  checksum: 108c73c5a4b6f5266d33de103b214502c309027d89ea1fd15e3a2027ee6e83b4
 - filename: src/variables/variables.api.test.ts
   checksum: b974ab92e4ac13e84c20c0a3da0d275a7e950c1cfcc8c25ae001fb14e9795061
+  checksum: 25a5e54b304075622aebfc7fcb89cd000485ab979d168c05859fad8245e7b49b
 - filename: src/variables/variables.api.ts
-  checksum: 85ea6db36b1e588b0435155fd20f4ed8d2aafa790c6ed02bf1ceef366e6e9b8e
+  checksum: edd5a9f96f4ded0683a5f68f6642efc700962abc67db15e40ed6e03cc89f28d2
 - filename: test/fixtures/cms-environment-variables.json
   checksum: cb2cbb2d1d858b1cf2115c218a0ecca04ce04baf054fe11fe6123589c1afce27
 - filename: test/integration/variables-list.test.ts
-  checksum: 5ea6a0fcd331496ca19773e90dab81e09eb5290b8f22a1880bffc7916f3778b2
+  checksum: e4b28ea1deed65b6d9bbcbd147b07afd009a7ae5f4f82dcf61c03b80f0d01fe2
 - filename: test/integration/variables-set-unset.test.ts
   checksum: 9e837501ab16954cdf00b9c2a609c9194136b8e01bb5986073361106f86ba109
+  checksum: 32943eb4167f93810577356a8a83b6ce5bdf077099b42fc2fbd0db8c3954fe8b
 - filename: test/fixtures/deployments-list.json
   checksum: 2f10f24dc0ceb8e85f5201b7c1530c0c540c044ef50b732cc29e07289112316e
 - filename: test/integration/deployments-get.test.ts
@@ -531,4 +546,18 @@ fileignoreconfig:
   checksum: e9b9179635cc4848923d37c153eb1515ca260f4bf8d92e326709c749315c3d26
 - filename: src/secrets/secrets.errors.test.ts
   checksum: c116485896375f3317e1d1e57bf9f3ccfdbb3ccbe759eff4ac1c3bf79cc19a89
+- filename: src/commands/launch/variables/set.ts
+  checksum: 72281bb3dc2d665fd614082692a0f6e2ab09394e86295a6542c89f0f1294cc28
+- filename: src/variables/variable.rules.test.ts
+  checksum: 88e5e98a79584302390e97d65369616644653bbb9f74f6c6ddb38eaf7783b9af
+- filename: src/variables/variable.rules.ts
+  checksum: f87e18ed22a3eef31c997e0b3daf49547a56cea35dc3e278c000e7d5f6402cf0
+- filename: src/variables/variable.secrets.ts
+  checksum: 852c10918a9a0386e9567838ef0b40b0f5b4f0fbbbf28a9a327bac6aae9cd007
+- filename: src/variables/variable.set.ts
+  checksum: 0a08a0da82e37383345100f4f3d32f5c39734a84fd3b32a4d51326420c040f22
+- filename: src/commands/launch/variables/list.ts
+  checksum: a359e01ff4f7ef687df3e3c42672d5f794aa84ce8ebd4b33f84b43384617e76f
+- filename: src/variables/variable.page.ts
+  checksum: 20bb11e438d6d94aae9f4e100f810dc4dfed772685e29cc2c8e9364b5df4cb29
 version: "1.0"
