@@ -1,15 +1,18 @@
 import { MissingInputError, UsageError } from '../core/errors';
 import type { ServiceContext } from '../core/service-context';
 import type { ApiSurface } from '../resources';
+import { gluedValue } from '../../test/support/glued-value';
+import type { VariableIo } from '../variables/variable.io';
 import { EnvironmentBuilder } from './environment.builder';
 import type { EnvironmentRequest, EnvironmentSource } from './types';
 
 const ENV_NAME = 'Production';
 const GIT_SOURCE: EnvironmentSource = { detected: {}, branch: 'main' };
 
-function builder(options: { isTTY?: boolean; answers?: unknown[] } = {}) {
+function builder(options: { isTTY?: boolean; answers?: unknown[]; io?: VariableIo } = {}) {
   const printed: string[] = [];
   const asked: { message: string; default?: unknown }[] = [];
+  const types: unknown[] = [];
   const answers = [...(options.answers ?? [])];
 
   const services: ServiceContext = {
@@ -19,8 +22,9 @@ function builder(options: { isTTY?: boolean; answers?: unknown[] } = {}) {
         printed.push(message);
       },
       inquire: async (payload: unknown) => {
-        const { message, default: initial } = payload as { message: string; default?: unknown };
+        const { message, default: initial, type } = payload as { message: string; default?: unknown; type?: unknown };
         asked.push({ message, default: initial });
+        types.push(type);
         return answers.shift() as never;
       },
     },
@@ -28,7 +32,7 @@ function builder(options: { isTTY?: boolean; answers?: unknown[] } = {}) {
     outputIsTTY: false,
   };
 
-  return { environments: new EnvironmentBuilder(services), printed, asked };
+  return { environments: new EnvironmentBuilder(services, options.io), printed, asked, types };
 }
 
 const EVERY_FLAG: EnvironmentRequest = {
@@ -213,5 +217,69 @@ describe('EnvironmentBuilder', () => {
 
     expect(asked.map((question) => question.message)).not.toContain('Server command');
     expect(environment.serverCommand).toBeUndefined();
+  });
+
+  it('asks a masked prompt per secret, never the variables checklist, and sends the secrets next to the variables', async () => {
+    const [first, second] = [gluedValue(), gluedValue()];
+    const { environments, asked, types } = builder({ isTTY: true, answers: [first, second] });
+
+    const environment = await environments.build({ ...EVERY_FLAG, secrets: ['A', 'B'] }, ENV_NAME, GIT_SOURCE, undefined);
+
+    expect(asked.map((entry) => entry.message)).toEqual(['Value for A (1/2)', 'Value for B (2/2)']);
+    expect(types).toEqual(['password', 'password']);
+    expect(environment.environmentVariables).toEqual([]);
+    expect(environment.secrets).toEqual([
+      { key: 'A', value: first },
+      { key: 'B', value: second },
+    ]);
+  });
+
+  it('reads the one piped secret from the io it was given when there is no terminal', async () => {
+    const value = gluedValue();
+    const reads: number[] = [];
+    const io: VariableIo = {
+      readFile: async () => '',
+      exists: () => false,
+      readStdin: async () => {
+        reads.push(1);
+        return value;
+      },
+    };
+    const { environments, asked } = builder({ isTTY: false, io });
+
+    const environment = await environments.build({ ...EVERY_FLAG, secrets: ['A'] }, ENV_NAME, GIT_SOURCE, undefined);
+
+    expect(environment.secrets).toEqual([{ key: 'A', value }]);
+    expect(environment.environmentVariables).toEqual([]);
+    expect(reads).toEqual([1]);
+    expect(asked).toEqual([]);
+  });
+
+  it.each([[undefined], [[]]])('sends no secrets property, and asks only the checklist on a terminal, for secrets of %p', async (secrets) => {
+    const { environments, asked } = builder({ isTTY: true, answers: [['Skip adding environment variables']] });
+
+    const environment = await environments.build({ ...EVERY_FLAG, secrets }, ENV_NAME, GIT_SOURCE, undefined);
+
+    expect(environment).not.toHaveProperty('secrets');
+    expect(asked.map((entry) => entry.message)).toEqual(['Add environment variables']);
+  });
+
+  it.each([[undefined], [[]]])('sends no secrets property and reads no stdin without a terminal, for secrets of %p', async (secrets) => {
+    const reads: number[] = [];
+    const io: VariableIo = {
+      readFile: async () => '',
+      exists: () => false,
+      readStdin: async () => {
+        reads.push(1);
+        return '';
+      },
+    };
+    const { environments, asked } = builder({ isTTY: false, io });
+
+    const environment = await environments.build({ ...EVERY_FLAG, secrets }, ENV_NAME, GIT_SOURCE, undefined);
+
+    expect(environment).not.toHaveProperty('secrets');
+    expect(asked).toEqual([]);
+    expect(reads).toEqual([]);
   });
 });

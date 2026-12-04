@@ -2,6 +2,9 @@ import { UsageError } from '../core/errors';
 import { askSecret } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { EnvironmentVariableInput } from '../environments/types';
+import { SECRETS_WITHOUT_TERMINAL_MESSAGE } from '../secrets/secret.rules';
+import { DEFAULT_SECRET_IO, readSecretValue } from '../secrets/secret.value';
+import { sharedStdinError } from './variable.errors';
 import type { Assignment } from './variable.parse';
 
 export interface ValueDeps {
@@ -51,6 +54,41 @@ export async function completeValues(
       : await valueFromStdin(key, deps.readStdin);
 
     completed.push({ key, value: answer });
+  }
+
+  return completed;
+}
+
+export function pipedSecrets(secrets: string[], assignments: Assignment[], services: ServiceContext): boolean {
+  const piped = !services.isTTY && secrets.length > 0;
+
+  if (piped && secrets.length > 1) {
+    throw new UsageError(SECRETS_WITHOUT_TERMINAL_MESSAGE);
+  }
+
+  const bare = assignments.find((assignment) => assignment.value === undefined);
+
+  if (piped && bare !== undefined) {
+    throw sharedStdinError(bare.key, secrets[0]);
+  }
+
+  return piped;
+}
+
+export async function completeSecrets(
+  keys: string[],
+  deps: ValueDeps,
+  assignments: Assignment[] = [],
+): Promise<EnvironmentVariableInput[]> {
+  pipedSecrets(keys, assignments, deps.services);
+
+  const io = { ...DEFAULT_SECRET_IO, readStdin: deps.readStdin };
+  const completed: EnvironmentVariableInput[] = [];
+
+  for (const [index, key] of keys.entries()) {
+    const value = await readSecretValue(key, deps.services, io, promptMessage(key, index + 1, keys.length));
+
+    completed.push({ key, value });
   }
 
   return completed;

@@ -127,3 +127,10 @@ export class SecretsRemovalStoppedError extends LaunchError {
     this.cause = cause;
   }
 }
+
+export function sharedStdinError(varKey: string, secretKey: string): UsageError {
+  return new UsageError(
+    `--var ${varKey} and --secret ${secretKey} both read standard input, and only one value can be piped in. ` +
+      `Give ${varKey} a value as --var ${varKey}=<value> or in a --dotenv file, or run on a terminal.`,
+  );
+}

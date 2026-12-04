@@ -2,8 +2,14 @@ import { scanPages } from '../core/paging';
 import { UsageError } from '../core/errors';
 import { assertArray, assertPage, hasUid, malformed, unwrap } from '../transport/envelope';
 import { LaunchApiError } from '../transport/errors';
+import type { ErrorMessages } from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
-import { DUPLICATE_NAME_CODE, ENVIRONMENT_ERROR_MESSAGES } from './environment.errors';
+import {
+  DUPLICATE_NAME_CODE,
+  ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES,
+  ENVIRONMENT_ERROR_MESSAGES,
+  asRedactedFailure,
+} from './environment.errors';
 import type {
   Commit,
   CreateEnvironmentInput,
@@ -77,8 +83,8 @@ function asTakenName(error: unknown, renaming: boolean): unknown {
 export class EnvironmentsApi {
   constructor(private readonly client: RestApiClient) {}
 
-  private request<T>(req: RestRequest): Promise<T> {
-    return this.client.request<T>(req, ENVIRONMENT_ERROR_MESSAGES);
+  private request<T>(req: RestRequest, messages: ErrorMessages = ENVIRONMENT_ERROR_MESSAGES): Promise<T> {
+    return this.client.request<T>(req, messages);
   }
 
   async list(params: ListEnvironmentsParams): Promise<EnvironmentsPage> {
@@ -116,12 +122,19 @@ export class EnvironmentsApi {
   }
 
   async create(params: CreateEnvironmentParams): Promise<IdentifiedEnvironment> {
-    const response = await this.request<unknown>({
-      method: 'POST',
-      path: `/projects/${params.project}/environments`,
-      orgUid: params.org,
-      projectUid: params.project,
-      body: params.input,
+    const secrets = params.input.secrets ?? [];
+    const messages = secrets.length > 0 ? ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES : ENVIRONMENT_ERROR_MESSAGES;
+    const response = await this.request<unknown>(
+      {
+        method: 'POST',
+        path: `/projects/${params.project}/environments`,
+        orgUid: params.org,
+        projectUid: params.project,
+        body: params.input,
+      },
+      messages,
+    ).catch((error: unknown) => {
+      throw secrets.length > 0 ? asRedactedFailure(error, secrets, messages) : error;
     });
     const environment = unwrap<Environment>(response, 'environment', 'environment response');
 

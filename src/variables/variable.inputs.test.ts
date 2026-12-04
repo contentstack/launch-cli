@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Parser } from '@oclif/core';
 
 import { catalog } from '../resources';
