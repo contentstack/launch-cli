@@ -4,7 +4,7 @@ import { EXIT_RUNTIME } from '../core/constants';
 import { SessionExpiredError } from '../core/errors';
 import { SecretInputTimeoutError } from '../core/secret-input';
 import { LaunchApiError, LaunchNetworkError, SESSION_TIMED_OUT_MESSAGE, parseErrorEnvelope, refusalError } from '../transport/errors';
-import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure } from './secrets.errors';
+import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure, createPipeExample } from './secrets.errors';
 
 const PREFIX = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
 
@@ -327,4 +327,20 @@ describe('SecretInputTimeoutError', () => {
     );
     expect(error.message).not.toContain('"$TOKEN"');
   });
+});
+
+describe('SecretInputTimeoutError from a create command', () => {
+  it.each(['launch:env:create', 'launch:projects:create'])(
+    'says to pipe the value into the same %s command with --secret <KEY>',
+    (command) => {
+      const error = new SecretInputTimeoutError(30, 'value', createPipeExample(command));
+
+      expect(error.message).toBe(
+        'No value arrived on standard input within 30 seconds, so nothing was changed. ' +
+          `Pipe the value in, for example: printf '%s' "$TOKEN" | csdx ${command} <same flags> --secret <KEY>`,
+      );
+      expect(error.message).not.toContain('launch:secrets');
+      expect(error.message).not.toContain('--yes');
+    },
+  );
 });
