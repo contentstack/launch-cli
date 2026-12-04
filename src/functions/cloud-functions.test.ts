@@ -1989,6 +1989,17 @@ describe('isOutsideDirectory', () => {
 });
 
 describe('CloudFunctions serve failures', () => {
+  const serveWithLoadFailure = async (file: string, source: string, route: string): Promise<{ status: number; logged: string }> => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFunctionFile(file, source);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const { status } = await sendRequest(port, route);
+
+    return { status, logged: errorSpy.mock.calls.map(([message]) => String(message)).join('\n') };
+  };
+
   it('rejects with the validation error the validator raised', async () => {
     writeFunctionFile('[id].js', 'export default function top(request, response) { response.send("top"); }');
 
@@ -1998,20 +2009,63 @@ describe('CloudFunctions serve failures', () => {
     expect(startedServers).toHaveLength(0);
   });
 
-  it('gives the file, line and column of a syntax error', async () => {
-    writeFunctionFile('syn.js', ['export default function syn() {', '  const = 1;', '}'].join('\n'));
+  it('serves the other functions when one throws while loading, and answers its route with a bare 502, as each deployed function is its own Lambda', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFunctionFile('ok.js', 'export default function ok(request, response) { response.send("ok"); }');
+    writeFunctionFile('broken.js', 'throw new Error("not configured"); export default function broken(request, response) { response.send("never"); }');
+    const port = await freePort();
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow(
-      `(${join('functions', 'syn.js')}:2:`,
-    );
+    await new CloudFunctions(workspace).serve(port);
+    const ok = await sendRequest(port, '/ok');
+    const broken = await sendRequest(port, '/broken');
+
+    expect([ok.status, ok.body]).toEqual([200, 'ok']);
+    expect([broken.status, broken.body]).toEqual([502, '']);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(`Could not load ${join('functions', 'broken.js')}: not configured`));
   });
 
-  it('gives the file, line and column where a function throws while loading', async () => {
-    writeFunctionFile('te.js', ['const cfg = undefined;', 'const value = cfg.value;', 'export default function te() {}'].join('\n'));
+  it('logs why a route answers 502 when serve starts and again on each request to it', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const reason = `Could not load ${join('functions', 'broken.js')}: not configured`;
+    writeFunctionFile('broken.js', 'throw new Error("not configured"); export default function broken() {}');
+    const port = await freePort();
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow(
-      `(${join('functions', 'te.js')}:2:`,
+    await new CloudFunctions(workspace).serve(port);
+    const atStart = errorSpy.mock.calls.filter(([message]) => String(message).startsWith(reason)).length;
+    await sendRequest(port, '/broken');
+    await sendRequest(port, '/broken');
+    const afterTwoRequests = errorSpy.mock.calls.filter(([message]) => String(message).startsWith(reason)).length;
+
+    expect([atStart, afterTwoRequests]).toEqual([1, 3]);
+  });
+
+  it('answers a 502 on a dynamic route whose function fails to load, keeping its path parameter', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFunctionFile(join('items', '[id].js'), 'throw new Error("not configured"); export default function item() {}');
+    writeFunctionFile(join('items', 'list.js'), 'export default function list(request, response) { response.send("list"); }');
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+
+    expect((await sendRequest(port, '/items/abc')).status).toBe(502);
+    expect((await sendRequest(port, '/items/list')).body).toBe('list');
+  });
+
+  it('logs the file, line and column of a syntax error and answers that route with a 502', async () => {
+    const failure = await serveWithLoadFailure('syn.js', ['export default function syn() {', '  const = 1;', '}'].join('\n'), '/syn');
+
+    expect(failure.status).toBe(502);
+    expect(failure.logged).toContain(`(${join('functions', 'syn.js')}:2:`);
+  });
+
+  it('logs the file, line and column where a function throws while loading', async () => {
+    const failure = await serveWithLoadFailure(
+      'te.js',
+      ['const cfg = undefined;', 'const value = cfg.value;', 'export default function te() {}'].join('\n'),
+      '/te',
     );
+
+    expect(failure.logged).toContain(`(${join('functions', 'te.js')}:2:`);
   });
 
   it('gives no location rather than a realpath error when the bundler reports a virtual module', () => {
@@ -2021,29 +2075,23 @@ describe('CloudFunctions serve failures', () => {
   });
 
   it('keeps a thrown non-error value in the load failure message', async () => {
-    writeFunctionFile('str.js', 'throw "plain string"; export default function str() {}');
+    const failure = await serveWithLoadFailure('str.js', 'throw "plain string"; export default function str() {}', '/str');
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow(
-      `Could not load ${join('functions', 'str.js')}: plain string`,
-    );
+    expect(failure.logged).toContain(`Could not load ${join('functions', 'str.js')}: plain string`);
   });
 
-  it('names the function file when it cannot be bundled', async () => {
-    writeFunctionFile('syntax-error.js', 'export default function ( {');
+  it('names the function file when it cannot be bundled and answers its route with a 502', async () => {
+    const failure = await serveWithLoadFailure('syntax-error.js', 'export default function ( {', '/syntax-error');
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow(
-      `Could not load ${join('functions', 'syntax-error.js')}: `,
-    );
-    expect(startedServers).toHaveLength(0);
+    expect(failure.status).toBe(502);
+    expect(failure.logged).toContain(`Could not load ${join('functions', 'syntax-error.js')}: `);
   });
 
-  it('names the function file when it throws while loading', async () => {
-    writeFunctionFile(join('api', 'boom.js'), 'throw new Error("init"); export default function boom() {}');
+  it('names the function file when it throws while loading and answers its nested route with a 502', async () => {
+    const failure = await serveWithLoadFailure(join('api', 'boom.js'), 'throw new Error("init"); export default function boom() {}', '/api/boom');
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow(
-      `Could not load ${join('functions', 'api', 'boom.js')}: init`,
-    );
-    expect(startedServers).toHaveLength(0);
+    expect(failure.status).toBe(502);
+    expect(failure.logged).toContain(`Could not load ${join('functions', 'api', 'boom.js')}: init`);
   });
 
   it('names the package and the file importing it when a package is not installed, without a bundler warning', async () => {
@@ -2105,10 +2153,15 @@ describe('CloudFunctions serve failures', () => {
     expect(JSON.parse(response.body)).toEqual({ hasPeer: false });
   });
 
-  it('rejects when a function file imports a module that cannot be resolved', async () => {
-    writeFunctionFile('missing-import.js', 'import missing from "../util/cloud-function/not-here.js"; export default missing;');
+  it('answers a 502 on the route of a function file that imports a module that cannot be resolved', async () => {
+    const failure = await serveWithLoadFailure(
+      'missing-import.js',
+      'import missing from "../util/cloud-function/not-here.js"; export default missing;',
+      '/missing-import',
+    );
 
-    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toThrow();
+    expect(failure.status).toBe(502);
+    expect(failure.logged).toContain(`Could not load ${join('functions', 'missing-import.js')}: `);
   });
 
   it('refuses with a port-in-use error rather than an unhandled error event', async () => {

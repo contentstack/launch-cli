@@ -381,6 +381,19 @@ function endLikeDeployedFunctions(response: Response, answering: Answering): voi
   }
 }
 
+/**
+ * Each deployed function is its own Lambda, so a file that fails to load fails only its own route, with a 502, and
+ * every other function keeps serving. Serve logs why at startup and on each request to that route.
+ */
+function answerFailedLoad(failure: FunctionLoadError): CloudFunctionHandler {
+  console.error(failure.message);
+  const answer = (_request: Request, response: Response): void => {
+    console.error(failure.message);
+    response.status(502).end();
+  };
+  return answer as CloudFunctionHandler;
+}
+
 export function answerNotFound(_request: Request, response: Response): void {
   response.status(404).end();
 }
@@ -665,7 +678,7 @@ export class CloudFunctions {
           throw cause;
         }
 
-        throw new FunctionLoadError(functionFile, cause, this.sourceLocation(cause));
+        return answerFailedLoad(new FunctionLoadError(functionFile, cause, this.sourceLocation(cause)));
       });
       if (!handler) {
         continue;
