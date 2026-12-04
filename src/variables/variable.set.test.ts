@@ -4,9 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
+import { gluedValue } from '../../test/support/glued-value';
+import { CancelledError, UsageError } from '../core/errors';
 import type { UxLike } from '../core/prompt';
+import type { SecretValueIo } from '../core/secret-input';
+import { SecretInputTimeoutError } from '../core/secret-input';
 import type { ServiceContext } from '../core/service-context';
 import type { PatchVariablesParams } from './variables.api';
+import { SecretKeyConflictError } from './variable.errors';
 import { DEFAULT_VARIABLE_IO } from './variable.io';
 import { VariableSetter } from './variable.set';
 import type { SavedToken } from './variable.stack';
@@ -212,6 +217,993 @@ describe('variable setter with --from-stack', () => {
       setter.set({ ...SCOPE, vars: undefined, envFiles: undefined, dataDir: '/work', fromStack: true }),
     ).rejects.toThrow('--alias is required with --from-stack.');
     expect(patches).toEqual([]);
+  });
+
+  it('reads a --secret key from --from-stack and keeps the other stack keys as variables', async () => {
+    const token = gluedValue();
+    const { setter, asked, patches } = secretSetter({
+      terminal: {},
+      stack: {
+        saved: { token, apiKey: 'blt9', environment: 'staging' },
+        template: [{ key: 'CONTENTSTACK_API_HOST', value: 'api.example.test' }],
+      },
+    });
+
+    await setter.set({
+      ...SCOPE,
+      ...NO_SOURCES,
+      fromStack: true,
+      alias: 'prod',
+      secrets: ['CONTENTSTACK_DELIVERY_TOKEN'],
+    });
+
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [
+          { key: 'CONTENTSTACK_API_HOST', value: 'api.example.test' },
+          { key: 'CONTENTSTACK_API_KEY', value: 'blt9' },
+          { key: 'CONTENTSTACK_ENVIRONMENT', value: 'staging' },
+        ],
+        secrets: [{ key: 'CONTENTSTACK_DELIVERY_TOKEN', value: token }],
+      },
+    ]);
+  });
+});
+
+interface SecretRun {
+  files?: Record<string, string>;
+  terminal?: Record<string, unknown>;
+  heldVariables?: (string | undefined)[];
+  heldSecrets?: (string | undefined)[];
+  dotenvStdin?: string;
+  keyStdin?: string;
+  stdinTimeoutMs?: number;
+  readsNeverEnd?: boolean;
+  dotenvReadsNeverEnd?: boolean;
+  fail?: { environment?: Error; secrets?: Error; patch?: Error; keyStdin?: Error };
+  stack?: { saved: SavedToken; template: { key: string; value: string }[] };
+}
+
+function secretSetter(run: SecretRun = {}) {
+  const asked: { message: string; payload: Record<string, unknown> }[] = [];
+  const events: string[] = [];
+  const patches: PatchVariablesParams[] = [];
+  const reads = { dotenvStdin: 0, keyStdin: 0, closed: 0 };
+  const answers = run.terminal;
+  const ux: UxLike = {
+    print: (message: string) => {
+      events.push(`print:${message}`);
+    },
+    inquire: (async (payload: { message: string }) => {
+      asked.push({ message: payload.message, payload: payload as unknown as Record<string, unknown> });
+      events.push(`ask:${payload.message}`);
+      return (answers ?? {})[payload.message];
+    }) as UxLike['inquire'],
+  };
+  const services = {
+    ux,
+    isTTY: answers !== undefined,
+    outputIsTTY: false,
+    api: {
+      environments: {
+        get: async () => {
+          events.push('get environment');
+          if (run.fail?.environment) {
+            throw run.fail.environment;
+          }
+          return run.heldVariables === undefined
+            ? {}
+            : { environmentVariables: run.heldVariables.map((key) => ({ key })) };
+        },
+      },
+      secrets: {
+        list: async () => {
+          events.push('list secrets');
+          if (run.fail?.secrets) {
+            throw run.fail.secrets;
+          }
+          return (run.heldSecrets ?? []).map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' }));
+        },
+      },
+      variables: {
+        stackTemplate: async () => run.stack?.template ?? [],
+        patch: async (params: PatchVariablesParams) => {
+          events.push('patch');
+          patches.push(params);
+          if (run.fail?.patch) {
+            throw run.fail.patch;
+          }
+          return [];
+        },
+      },
+    },
+  } as unknown as ServiceContext;
+  const files = run.files ?? {};
+  const io = {
+    readFile: async (path: string) => {
+      events.push(`read:${path}`);
+      if (!(path in files)) {
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }
+      return files[path];
+    },
+    exists: (path: string) => path in files,
+    readStdin: async () => {
+      reads.dotenvStdin += 1;
+      events.push('read stdin');
+      if (run.dotenvReadsNeverEnd) {
+        return new Promise<string>(() => undefined);
+      }
+      return run.dotenvStdin ?? '';
+    },
+  };
+  const secretIo: SecretValueIo = {
+    readStdin: () => {
+      reads.keyStdin += 1;
+      events.push('read stdin');
+      if (run.readsNeverEnd) {
+        return new Promise<string>(() => undefined);
+      }
+      return run.fail?.keyStdin ? Promise.reject(run.fail.keyStdin) : Promise.resolve(run.keyStdin ?? '');
+    },
+    closeStdin: () => {
+      reads.closed += 1;
+    },
+    stdinTimeoutMs: run.stdinTimeoutMs ?? 1000,
+  };
+  const setter = new VariableSetter(services, io, () => run.stack?.saved, secretIo);
+
+  return { setter, asked, events, patches, reads };
+}
+
+function messagesOf(asked: { message: string }[]): string[] {
+  return asked.map(({ message }) => message);
+}
+
+function wire(events: string[]): string[] {
+  return events.filter((event) => !event.startsWith('print:') && !event.startsWith('ask:') && event !== 'read stdin');
+}
+
+const NO_SOURCES = { vars: undefined, envFiles: undefined, dataDir: '/work' };
+
+describe('variable setter with --secret', () => {
+  it('takes a secret from --dotenv, asks one masked prompt unnumbered for the key the file lacks, and sends one patch', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, asked, patches, reads, events } = secretSetter({
+      files: { 'a.env': `API_URL=https://x\nSTRIPE_KEY=${stripe}` },
+      terminal: { 'Value for DB_PASSWORD': password },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] });
+
+    expect(messagesOf(asked)).toEqual(['Value for DB_PASSWORD']);
+    expect(asked[0].payload).toMatchObject({ type: 'password', mask: '*' });
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 0, closed: 0 });
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_URL', value: 'https://x' }],
+        secrets: [
+          { key: 'STRIPE_KEY', value: stripe },
+          { key: 'DB_PASSWORD', value: password },
+        ],
+      },
+    ]);
+    expect(wire(events)).toEqual(['read:a.env', 'get environment', 'list secrets', 'patch']);
+  });
+
+  it('asks a numbered masked prompt per key when several are needed, never the source chooser, and reads no stdin', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, asked, patches, reads } = secretSetter({
+      terminal: { 'Value for STRIPE_KEY (1/2)': stripe, 'Value for DB_PASSWORD (2/2)': password },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY', 'DB_PASSWORD'] });
+
+    expect(messagesOf(asked)).toEqual(['Value for STRIPE_KEY (1/2)', 'Value for DB_PASSWORD (2/2)']);
+    expect(asked.map(({ payload }) => payload.type)).toEqual(['password', 'password']);
+    expect(reads.dotenvStdin + reads.keyStdin).toBe(0);
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        secrets: [
+          { key: 'STRIPE_KEY', value: stripe },
+          { key: 'DB_PASSWORD', value: password },
+        ],
+      },
+    ]);
+  });
+
+  it('does not open the chooser, auto-detect .env.local or print Using variables from for --secret alone', async () => {
+    const value = gluedValue();
+    const { setter, asked, events, patches } = secretSetter({
+      files: { '/work/.env.local': 'API_URL=https://x' },
+      terminal: { 'Value for STRIPE_KEY': value },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(messagesOf(asked)).toEqual(['Value for STRIPE_KEY']);
+    expect(events.some((event) => event.startsWith('read:'))).toBe(false);
+    expect(events.some((event) => event.includes('Using variables from'))).toBe(false);
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'STRIPE_KEY', value }] }]);
+  });
+
+  it('succeeds with only --secret and no variable instead of printing No changes made', async () => {
+    const { setter, events } = secretSetter({ keyStdin: `${gluedValue()}\n` });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(events).not.toContain('print:No changes made.');
+    expect(events).toContain('patch');
+  });
+
+  it('reads the dotenv text from standard input for --dotenv - and takes every secret from it with no prompt', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, patches, reads, asked, events } = secretSetter({
+      dotenvStdin: `STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`,
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] });
+
+    expect(reads).toEqual({ dotenvStdin: 1, keyStdin: 0, closed: 0 });
+    expect(asked).toEqual([]);
+    expect(events).not.toContain('read:-');
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        secrets: [
+          { key: 'STRIPE_KEY', value: stripe },
+          { key: 'DB_PASSWORD', value: password },
+        ],
+      },
+    ]);
+  });
+
+  it('still reads --dotenv - as a file named - when no --secret is given', async () => {
+    const { setter, order } = fakes({ '-': 'A=1' });
+
+    await setter.set({ ...SCOPE, vars: undefined, envFiles: ['-'], dataDir: '/work' });
+
+    expect(order).toEqual(['read:-', 'patch']);
+  });
+
+  it('refuses a --dotenv - stream that lacks a --secret key without a terminal, naming the key and asking nothing', async () => {
+    const stripe = gluedValue();
+    const { setter, reads, asked, patches } = secretSetter({ dotenvStdin: `STRIPE_KEY=${stripe}\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'No value for DB_PASSWORD was found in the dotenv text on standard input. Add DB_PASSWORD=<value> to it.',
+    );
+    expect((failure as Error).message).not.toContain(stripe);
+    expect(reads).toEqual({ dotenvStdin: 1, keyStdin: 0, closed: 0 });
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a --dotenv - stream that holds keys not named in --secret, naming them and never a value, before any request', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, reads, asked, events, patches } = secretSetter({
+      dotenvStdin: `STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\nEMPTY=\n`,
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(
+      'The dotenv text on standard input holds DB_PASSWORD, EMPTY, which are not named in --secret and would be ' +
+        'saved as readable variables. Name them in --secret, remove them from the input, or use --dotenv <path> ' +
+        'to set variables and secrets together.',
+    );
+    expect((failure as Error).message).not.toContain(stripe);
+    expect((failure as Error).message).not.toContain(password);
+    expect(reads).toEqual({ dotenvStdin: 1, keyStdin: 0, closed: 0 });
+    expect(asked).toEqual([]);
+    expect(events).not.toContain('get environment');
+    expect(events).not.toContain('list secrets');
+    expect(patches).toEqual([]);
+  });
+
+  it('uses the singular for one key a --dotenv - stream holds beyond --secret', async () => {
+    const { setter } = secretSetter({ dotenvStdin: `STRIPE_KEY=${gluedValue()}\nAPI_URL=https://x\n` });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })).rejects.toThrow(
+      'The dotenv text on standard input holds API_URL, which is not named in --secret and would be saved as a ' +
+        'readable variable.',
+    );
+  });
+
+  it('still sends the other keys of a --dotenv file as variables beside --secret', async () => {
+    const stripe = gluedValue();
+    const { setter, patches } = secretSetter({
+      files: { 'ci.env': `STRIPE_KEY=${stripe}\nAPI_URL=https://x\nDB_HOST=db.example.test\n` },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['ci.env'], secrets: ['STRIPE_KEY'] });
+
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [
+          { key: 'API_URL', value: 'https://x' },
+          { key: 'DB_HOST', value: 'db.example.test' },
+        ],
+        secrets: [{ key: 'STRIPE_KEY', value: stripe }],
+      },
+    ]);
+  });
+
+  it('names every key a --dotenv - stream lacks', async () => {
+    const { setter } = secretSetter({ dotenvStdin: 'OTHER=1\n' });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['A', 'B'] })).rejects.toThrow(
+      'No value for A, B was found in the dotenv text on standard input. Add A=<value>, B=<value> to it.',
+    );
+  });
+
+  it('reads one piped value for a single key without a terminal and drops its one trailing newline', async () => {
+    const value = gluedValue();
+    const { setter, reads, asked, patches } = secretSetter({ keyStdin: `${value}\n` });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 1, closed: 0 });
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'STRIPE_KEY', value }] }]);
+  });
+
+  it('refuses a second key that needs stdin without a terminal, naming --dotenv -, before reading or sending anything', async () => {
+    const { setter, reads, events } = secretSetter({ keyStdin: `${gluedValue()}\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY', 'DB_PASSWORD'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toContain('--dotenv -');
+    expect((failure as Error).message).toContain('STRIPE_KEY, DB_PASSWORD');
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 0, closed: 0 });
+    expect(events).toEqual([]);
+  });
+
+  it('lets a --dotenv file supply one key so the other can read standard input', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, patches, reads } = secretSetter({
+      files: { 'a.env': `STRIPE_KEY=${stripe}` },
+      keyStdin: `${password}\n`,
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] });
+
+    expect(reads.keyStdin).toBe(1);
+    expect(patches[0].secrets).toEqual([
+      { key: 'STRIPE_KEY', value: stripe },
+      { key: 'DB_PASSWORD', value: password },
+    ]);
+  });
+
+  it('refuses --dotenv - on a terminal, asking to pipe the dotenv text in, before reading or asking anything', async () => {
+    const { setter, reads, asked, events, patches } = secretSetter({ terminal: {} });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(
+      '--dotenv - reads the dotenv text from standard input, and this is a terminal. ' +
+        'Pipe it in, for example: printf \'STRIPE_KEY=%s\\n\' "$STRIPE_KEY" | ' +
+        'csdx launch:variables:set --secret STRIPE_KEY --dotenv -, or use --dotenv <path>.',
+    );
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 0, closed: 0 });
+    expect(asked).toEqual([]);
+    expect(events).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it('still reads a --dotenv file on a terminal beside --secret', async () => {
+    const value = gluedValue();
+    const { setter, reads, patches } = secretSetter({
+      terminal: {},
+      files: { 'a.env': `STRIPE_KEY=${value}` },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['STRIPE_KEY'] });
+
+    expect(reads.dotenvStdin).toBe(0);
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'STRIPE_KEY', value }] }]);
+  });
+
+  it('words the timeout of a --dotenv - stream that never ends with the dotenv hint, closing stdin and sending nothing', async () => {
+    jest.useFakeTimers();
+
+    try {
+      const { setter, reads, patches } = secretSetter({ dotenvReadsNeverEnd: true, stdinTimeoutMs: 1000 });
+      const outcome = setter
+        .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })
+        .catch((error: unknown) => error);
+
+      await jest.advanceTimersByTimeAsync(1000);
+
+      const failure = await outcome;
+
+      expect(failure).toBeInstanceOf(SecretInputTimeoutError);
+      expect((failure as Error).message).toContain('No dotenv text arrived on standard input within 1 second');
+      expect((failure as Error).message).not.toContain('"$TOKEN"');
+      expect(reads).toEqual({ dotenvStdin: 1, keyStdin: 0, closed: 1 });
+      expect(patches).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('refuses a bare --var KEY without a terminal when --secret is given, reading nothing', async () => {
+    const { setter, reads, events } = secretSetter({ keyStdin: `${gluedValue()}\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, vars: ['API_TOKEN'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'API_TOKEN has no value. With --secret, standard input is for the secret: ' +
+        'pass --var <KEY>=<value>, or use --dotenv <path>.',
+    );
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 0, closed: 0 });
+    expect(events).toEqual([]);
+  });
+
+  it('names every bare --var key when several lack a value', async () => {
+    const { setter } = secretSetter();
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['A', 'B'], secrets: ['S'] })).rejects.toThrow(
+      'A, B have no value.',
+    );
+  });
+
+  it('still asks for a bare --var KEY on a terminal beside a --secret key', async () => {
+    const token = gluedValue();
+    const stripe = gluedValue();
+    const { setter, asked, patches } = secretSetter({
+      terminal: { 'Value for API_TOKEN': token, 'Value for STRIPE_KEY': stripe },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['API_TOKEN'], secrets: ['STRIPE_KEY'] });
+
+    expect(messagesOf(asked)).toEqual(['Value for API_TOKEN', 'Value for STRIPE_KEY']);
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_TOKEN', value: token }],
+        secrets: [{ key: 'STRIPE_KEY', value: stripe }],
+      },
+    ]);
+  });
+
+  it.each([
+    ['on a terminal', { terminal: {} }],
+    ['without a terminal', {}],
+  ])('refuses a key in both --var KEY=value and --secret %s, naming the key and never the value', async (_label, run) => {
+    const value = gluedValue();
+    const { setter, asked, events } = secretSetter(run);
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, vars: [`STRIPE_KEY=${value}`], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'STRIPE_KEY is in both --var and --secret. A secret value never goes on the command line: ' +
+        'remove it from --var.',
+    );
+    expect((failure as Error).message).not.toContain(value);
+    expect(asked).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it('names every key that is in both --var and --secret', async () => {
+    const { setter } = secretSetter();
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['A=1', 'B=2'], secrets: ['A', 'B'] }),
+    ).rejects.toThrow('A, B are in both --var and --secret.');
+  });
+
+  it('refuses the same --secret key twice before any prompt or read, naming it once', async () => {
+    const { setter, asked, events } = secretSetter({ terminal: {} });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY', 'STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe('STRIPE_KEY was passed to --secret more than once. Pass each key once.');
+    expect(asked).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it('names every repeated --secret key once', async () => {
+    const { setter } = secretSetter({ terminal: {} });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['A', 'B', 'A', 'B', 'A'] }),
+    ).rejects.toThrow('A, B were passed to --secret more than once.');
+  });
+
+  it('refuses a --secret key that is a held variable before any prompt or write', async () => {
+    const { setter, asked, events } = secretSetter({ terminal: {}, heldVariables: ['API_URL', 'OTHER'] });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['API_URL'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe('API_URL is a variable.');
+    expect(asked).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it('names each --secret key that is a held variable on its own line', async () => {
+    const { setter } = secretSetter({ terminal: {}, heldVariables: ['A', 'B'] });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['A', 'C', 'B'] })).rejects.toThrow(
+      'A is a variable.\nB is a variable.',
+    );
+  });
+
+  it.each([
+    ['--var', { vars: ['STRIPE_KEY=https://x'] }, {}],
+    ['--dotenv', { envFiles: ['a.env'] }, { files: { 'a.env': 'STRIPE_KEY=https://x' } }],
+  ])(
+    'refuses a %s variable that is a held secret before any prompt, with the Replace hint and exit 1',
+    async (_label, source, run) => {
+      const { setter, asked, events, patches } = secretSetter({
+        ...run,
+        terminal: {},
+        heldSecrets: ['STRIPE_KEY', 'OTHER'],
+      });
+
+      const failure = await setter
+        .set({ ...SCOPE, ...NO_SOURCES, ...source, secrets: ['DB_PASSWORD'] })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(SecretKeyConflictError);
+      expect((failure as SecretKeyConflictError).exitCode).toBe(1);
+      expect((failure as Error).message).toBe('STRIPE_KEY is a secret. Use --secret STRIPE_KEY to replace its value.');
+      expect(asked).toEqual([]);
+      expect(wire(events).slice(-2)).toEqual(['get environment', 'list secrets']);
+      expect(patches).toEqual([]);
+    },
+  );
+
+  it('refuses a --from-stack variable that is a held secret before any prompt', async () => {
+    const { setter, asked, patches } = secretSetter({
+      terminal: {},
+      heldSecrets: ['CONTENTSTACK_API_HOST'],
+      stack: {
+        saved: { token: gluedValue(), apiKey: 'blt9', environment: 'staging' },
+        template: [{ key: 'CONTENTSTACK_API_HOST', value: 'api.example.test' }],
+      },
+    });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, fromStack: true, alias: 'prod', secrets: ['DB_PASSWORD'] }),
+    ).rejects.toThrow('CONTENTSTACK_API_HOST is a secret. Use --secret CONTENTSTACK_API_HOST to replace its value.');
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it('names each variable that is a held secret on its own line and does not count it twice towards the limit', async () => {
+    const { setter, asked, patches } = secretSetter({
+      terminal: {},
+      heldVariables: Array.from({ length: 100 }, (_, index) => `V${index}`),
+      heldSecrets: Array.from({ length: 28 }, (_, index) => `S${index}`),
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, vars: ['S0=1', 'S1=2', 'V1=3'], secrets: ['S2'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(SecretKeyConflictError);
+    expect((failure as Error).message).toBe(
+      'S0 is a secret. Use --secret S0 to replace its value.\nS1 is a secret. Use --secret S1 to replace its value.',
+    );
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it.each([
+    ['an empty answer', ''],
+    ['a blank answer', '   '],
+  ])('refuses %s at the prompt as an empty value and sends nothing', async (_label, answer) => {
+    const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': answer } });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'The value for STRIPE_KEY is empty. A secret needs a non-empty value; nothing was changed.',
+    );
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a piped lone newline as an empty value and sends nothing', async () => {
+    const { setter, patches } = secretSetter({ keyStdin: '\n' });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })).rejects.toThrow(
+      'The value for STRIPE_KEY is empty. A secret needs a non-empty value; nothing was changed.',
+    );
+    expect(patches).toEqual([]);
+  });
+
+  it('sends a value padded with spaces unchanged', async () => {
+    const value = `  ${gluedValue()}  `;
+    const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': value } });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(patches[0].secrets).toEqual([{ key: 'STRIPE_KEY', value }]);
+  });
+
+  it('falls through to the prompt for a --secret key that is empty in the dotenv file', async () => {
+    const value = gluedValue();
+    const { setter, asked, patches, events } = secretSetter({
+      files: { 'a.env': 'STRIPE_KEY=\nAPI_URL=https://x' },
+      terminal: { 'Value for STRIPE_KEY': value },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['STRIPE_KEY'] });
+
+    expect(messagesOf(asked)).toEqual(['Value for STRIPE_KEY']);
+    expect(events).toContain('print:Skipped 1 variable with an empty value in a.env: STRIPE_KEY.');
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_URL', value: 'https://x' }],
+        secrets: [{ key: 'STRIPE_KEY', value }],
+      },
+    ]);
+  });
+
+  it('refuses a piped value with an inner line break, naming the key and neither line', async () => {
+    const first = gluedValue();
+    const second = gluedValue();
+    const { setter, patches } = secretSetter({ keyStdin: `${first}\n${second}\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'The value for STRIPE_KEY has more than one line. A secret value must be a single line; nothing was changed.',
+    );
+    expect((failure as Error).message).not.toContain(first);
+    expect((failure as Error).message).not.toContain(second);
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a piped value that ends in a lone carriage return, naming the key and not the value', async () => {
+    const value = gluedValue();
+    const { setter, patches } = secretSetter({ keyStdin: `${value}\r` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'The value for STRIPE_KEY has more than one line. A secret value must be a single line; nothing was changed.',
+    );
+    expect((failure as Error).message).not.toContain(value);
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a dotenv stream value with an inner carriage return before any read of the environment', async () => {
+    const first = gluedValue();
+    const second = gluedValue();
+    const { setter, events, patches } = secretSetter({ dotenvStdin: `STRIPE_KEY="${first}\\r${second}"\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toContain('A secret value must be a single line');
+    expect((failure as Error).message).not.toContain(first);
+    expect((failure as Error).message).not.toContain(second);
+    expect(wire(events)).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a multi-line value from a dotenv file before any read of the environment', async () => {
+    const first = gluedValue();
+    const second = gluedValue();
+    const { setter, events } = secretSetter({ files: { 'a.env': `STRIPE_KEY="${first}\\n${second}"` } });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toContain('A secret value must be a single line');
+    expect((failure as Error).message).not.toContain(first);
+    expect((failure as Error).message).not.toContain(second);
+    expect(wire(events)).toEqual(['read:a.env']);
+  });
+
+  it('drops a trailing CRLF from a piped value and sends the rest', async () => {
+    const value = gluedValue();
+    const { setter, patches } = secretSetter({ keyStdin: `${value}\r\n` });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(patches[0].secrets).toEqual([{ key: 'STRIPE_KEY', value }]);
+  });
+
+  it('allows a change that makes exactly 128 entries and counts a replaced secret once', async () => {
+    const held = Array.from({ length: 26 }, (_, index) => `S${index}`);
+    const { setter, patches } = secretSetter({
+      terminal: {
+        'Value for S0 (1/3)': gluedValue(),
+        'Value for N1 (2/3)': gluedValue(),
+        'Value for N2 (3/3)': gluedValue(),
+      },
+      heldVariables: Array.from({ length: 100 }, (_, index) => `V${index}`),
+      heldSecrets: held,
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['S0', 'N1', 'N2'] });
+
+    expect(patches).toHaveLength(1);
+  });
+
+  it('refuses the 129th entry before any prompt or write', async () => {
+    const { setter, asked, patches } = secretSetter({
+      terminal: {},
+      heldVariables: Array.from({ length: 100 }, (_, index) => `V${index}`),
+      heldSecrets: Array.from({ length: 26 }, (_, index) => `S${index}`),
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['N1', 'N2', 'N3'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'This change would leave 129 variables and secrets in the environment, and the limit is 128. ' +
+        'Nothing was changed.',
+    );
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  it('counts a new variable of the same run and a held variable it sets again only once', async () => {
+    const heldVariables = Array.from({ length: 127 }, (_, index) => `V${index}`);
+    const allowed = secretSetter({ keyStdin: `${gluedValue()}\n`, heldVariables });
+    const refused = secretSetter({ keyStdin: `${gluedValue()}\n`, heldVariables });
+
+    await allowed.setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['V0=1'], secrets: ['S'] });
+    await expect(refused.setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['NEW=1'], secrets: ['S'] })).rejects.toThrow(
+      'would leave 129 variables and secrets',
+    );
+
+    expect(allowed.patches).toHaveLength(1);
+    expect(refused.patches).toEqual([]);
+  });
+
+  it('allows keys and values of exactly 14 KB and refuses one byte more, naming no value', async () => {
+    const room = 14 * 1024 - Buffer.byteLength('STRIPE_KEY') - Buffer.byteLength('A') - Buffer.byteLength('1');
+    const exact = 'x'.repeat(room);
+    const over = 'x'.repeat(room + 1);
+    const allowed = secretSetter({ terminal: { 'Value for STRIPE_KEY': exact } });
+    const refused = secretSetter({ terminal: { 'Value for STRIPE_KEY': over } });
+
+    await allowed.setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['A=1'], secrets: ['STRIPE_KEY'] });
+    const failure = await refused.setter
+      .set({ ...SCOPE, ...NO_SOURCES, vars: ['A=1'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(allowed.patches).toHaveLength(1);
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'This request is 14337 bytes of keys and values, and one request is limited to 14336 bytes (14 KB). ' +
+        'Nothing was changed.',
+    );
+    expect((failure as Error).message).not.toContain('xxxx');
+    expect(refused.patches).toEqual([]);
+  });
+
+  it('measures the limit in UTF-8 bytes, not characters', async () => {
+    const value = 'é'.repeat(7168);
+    const { setter, patches } = secretSetter({ terminal: { 'Value for K': value } });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['K'] })).rejects.toThrow('14337 bytes');
+    expect(value.length).toBeLessThan(14 * 1024);
+    expect(patches).toEqual([]);
+  });
+
+  it('ends with the timeout error after exactly the limit when standard input never ends, closing it and sending nothing', async () => {
+    jest.useFakeTimers();
+
+    try {
+      const { setter, reads, patches } = secretSetter({ readsNeverEnd: true, stdinTimeoutMs: 1000 });
+      const outcome = setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] }).catch((error: unknown) => error);
+      let settled = false;
+      void outcome.then(() => {
+        settled = true;
+      });
+
+      await jest.advanceTimersByTimeAsync(999);
+      expect(settled).toBe(false);
+      expect(reads.closed).toBe(0);
+
+      await jest.advanceTimersByTimeAsync(1);
+
+      expect(await outcome).toBeInstanceOf(SecretInputTimeoutError);
+      expect(reads.closed).toBe(1);
+      expect(patches).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('prints the client-exposed warning before the write, then one line per kind with keys only', async () => {
+    const value = gluedValue();
+    const { setter, events } = secretSetter({
+      terminal: {
+        'Value for NEXT_PUBLIC_X (1/3)': value,
+        'Value for STRIPE_KEY (2/3)': value,
+        'Value for DB_PASSWORD (3/3)': value,
+      },
+      heldSecrets: ['DB_PASSWORD'],
+    });
+
+    await setter.set({
+      ...SCOPE,
+      ...NO_SOURCES,
+      vars: ['API_URL=https://x'],
+      secrets: ['NEXT_PUBLIC_X', 'STRIPE_KEY', 'DB_PASSWORD'],
+    });
+
+    expect(events.filter((event) => event.startsWith('print:') || event === 'patch')).toEqual([
+      expect.stringContaining('print:Warning: NEXT_PUBLIC_X starts with NEXT_PUBLIC_'),
+      'patch',
+      'print:✔ 1 variable set: API_URL',
+      'print:✔ 2 secrets added: NEXT_PUBLIC_X, STRIPE_KEY',
+      'print:✔ 1 secret updated: DB_PASSWORD',
+    ]);
+    expect(events.join('\n')).not.toContain(value);
+  });
+
+  it('prints the client-exposed warning of every --secret key that has a prefix before the first prompt', async () => {
+    const value = gluedValue();
+    const { setter, events } = secretSetter({
+      terminal: {
+        'Value for NEXT_PUBLIC_X (1/3)': value,
+        'Value for VITE_Y (2/3)': value,
+        'Value for DB_PASSWORD (3/3)': value,
+      },
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEXT_PUBLIC_X', 'VITE_Y', 'DB_PASSWORD'] });
+
+    expect(events.filter((event) => event.startsWith('print:Warning') || event.startsWith('ask:'))).toEqual([
+      expect.stringContaining('print:Warning: NEXT_PUBLIC_X starts with NEXT_PUBLIC_'),
+      expect.stringContaining('print:Warning: VITE_Y starts with VITE_'),
+      'ask:Value for NEXT_PUBLIC_X (1/3)',
+      'ask:Value for VITE_Y (2/3)',
+      'ask:Value for DB_PASSWORD (3/3)',
+    ]);
+    expect(events.join('\n')).not.toContain(value);
+  });
+
+  it('prints the client-exposed warning before reading a piped value and before reading a --dotenv - stream', async () => {
+    const piped = secretSetter({ keyStdin: `${gluedValue()}\n` });
+    const streamed = secretSetter({ dotenvStdin: `VITE_Y=${gluedValue()}\n` });
+
+    await piped.setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEXT_PUBLIC_X'] });
+    await streamed.setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['VITE_Y'] });
+
+    expect(piped.events.indexOf('read stdin')).toBeGreaterThan(
+      piped.events.findIndex((event) => event.startsWith('print:Warning: NEXT_PUBLIC_X')),
+    );
+    expect(streamed.events.findIndex((event) => event.startsWith('print:Warning: VITE_Y'))).toBeGreaterThanOrEqual(0);
+    expect(streamed.events.indexOf('read stdin')).toBeGreaterThan(
+      streamed.events.findIndex((event) => event.startsWith('print:Warning: VITE_Y')),
+    );
+  });
+
+  it('prints no client-exposed warning when a key check refuses the run first', async () => {
+    const { setter, events } = secretSetter({ terminal: {} });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEXT_PUBLIC_X', 'NEXT_PUBLIC_X'] }),
+    ).rejects.toBeInstanceOf(UsageError);
+    expect(events).toEqual([]);
+  });
+
+  it('prints no summary when the write fails', async () => {
+    const { setter, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      fail: { patch: new Error('patch failed') },
+    });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })).rejects.toThrow('patch failed');
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([]);
+  });
+
+  it.each([
+    ['reading the environment', { environment: new Error('environment failed') }],
+    ['listing the secrets', { secrets: new Error('secrets failed') }],
+    ['reading standard input', { keyStdin: new Error('stdin failed') }],
+  ])('propagates a failure %s and sends nothing', async (_label, fail) => {
+    const { setter, patches } = secretSetter({ keyStdin: `${gluedValue()}\n`, fail });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })).rejects.toThrow(
+      /failed$/,
+    );
+    expect(patches).toEqual([]);
+  });
+
+  it.each([[undefined], [null]])('cancels when the prompt answers %p and sends nothing', async (answer) => {
+    const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': answer } });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })).rejects.toBeInstanceOf(
+      CancelledError,
+    );
+    expect(patches).toEqual([]);
+  });
+
+  it('refuses a blank answer at the masked prompt itself, naming the prompt and echoing nothing', async () => {
+    const { setter, asked } = secretSetter({ terminal: { 'Value for STRIPE_KEY': gluedValue() } });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+    const validate = asked[0].payload.validate as (value: string) => true | string;
+
+    expect(validate('')).toBe("Value for STRIPE_KEY can't be empty.");
+    expect(validate('   ')).toBe("Value for STRIPE_KEY can't be empty.");
+    expect(validate('x')).toBe(true);
+  });
+
+  it('skips a held variable or secret the service listed without a key when counting and checking', async () => {
+    const value = gluedValue();
+    const { setter, patches } = secretSetter({
+      terminal: { 'Value for STRIPE_KEY': value },
+      heldVariables: [undefined, 'API_URL'],
+      heldSecrets: [undefined, 'OTHER'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] });
+
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'STRIPE_KEY', value }] }]);
+  });
+
+  it('reports a --dotenv file that does not exist as a usage error before any read of the environment', async () => {
+    const { setter, events } = secretSetter({ terminal: {} });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['missing.env'], secrets: ['STRIPE_KEY'] }),
+    ).rejects.toThrow('--dotenv missing.env was not found.');
+    expect(wire(events)).toEqual(['read:missing.env']);
   });
 });
 

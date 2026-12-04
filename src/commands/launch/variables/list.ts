@@ -1,8 +1,10 @@
 import { LaunchCommand } from '../../../core/launch-command';
 import { flagsFor, inputs } from '../../../core/inputs';
 import { renderPagination, renderTable } from '../../../core/render';
+import { styled } from '../../../core/style';
+import { LaunchApiError } from '../../../transport/errors';
 import { pageOfVariables } from '../../../variables/variable.page';
-import { variableColumns } from '../../../variables/variable.presenter';
+import { listColumns } from '../../../variables/variable.presenter';
 
 const listInputs = inputs({
   org: { required: true },
@@ -13,10 +15,13 @@ const listInputs = inputs({
 });
 
 export default class VariablesList extends LaunchCommand<typeof listInputs> {
-  static description = 'List the environment variables of an environment, with their values masked';
+  static description =
+    'List the variables and secrets of an environment in one table. ' +
+    'Variable values are masked and a secret shows (write-only); a value is never printed';
 
   static examples = [
     '$ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid>',
+    '$ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid> --limit 20 --skip 20',
   ];
 
   static inputs = listInputs;
@@ -24,20 +29,40 @@ export default class VariablesList extends LaunchCommand<typeof listInputs> {
   static flags = flagsFor(listInputs);
 
   async run(): Promise<void> {
-    const environment = await this.services.api.environments.get({
+    const scope = {
       org: this.resolved.org,
       project: this.resolved.project,
       environment: this.resolved.env,
+    };
+    const environment = await this.services.api.environments.get(scope);
+    let warning: string | undefined;
+    const secrets = await this.services.api.secrets.list(scope).catch((error: unknown) => {
+      if (!(error instanceof LaunchApiError)) {
+        throw error;
+      }
+
+      warning = error.message;
+
+      return [];
     });
-    const page = pageOfVariables(environment.environmentVariables ?? [], this.resolved.limit, this.resolved.skip);
+    const page = pageOfVariables(
+      environment.environmentVariables ?? [],
+      secrets,
+      this.resolved.limit,
+      this.resolved.skip,
+    );
 
     renderTable(
       this.ux,
-      variableColumns(environment.updatedAt),
-      page.variables,
+      listColumns(environment.updatedAt),
+      page.rows,
       process.stdout.columns,
       this.services.outputIsTTY,
     );
-    renderPagination(this.ux, page.pagination, page.variables.length);
+    renderPagination(this.ux, page.pagination, page.rows.length);
+
+    if (warning !== undefined) {
+      this.ux.print(styled(warning, 'yellow', this.services.outputIsTTY === true));
+    }
   }
 }
