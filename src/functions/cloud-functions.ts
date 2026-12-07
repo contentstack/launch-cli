@@ -59,6 +59,20 @@ const STACK_FRAME = /\(?((?:file:\/\/)?(?:\/|[A-Za-z]:\\)[^\s():]+):(\d+):(\d+)\
 
 export type ImportersById = Map<string, readonly string[]>;
 
+/**
+ * A deployed function is one CommonJS bundle, so every module in it has `require`, `__dirname` and `__filename`.
+ * Serve bundles to an ES module, which has none of them, so its first line defines them, pointing at the function's
+ * own file. Rollup never gives a bundled top-level declaration one of these three names (it renames a function's own
+ * `__dirname` to `__dirname$1`), so the line cannot collide with what the function declares for itself.
+ */
+function deployedModuleGlobals(functionFile: string): string {
+  return [
+    `const __filename = ${JSON.stringify(functionFile)};`,
+    `const __dirname = ${JSON.stringify(path.dirname(functionFile))};`,
+    "const require = (await import('node:module')).createRequire(__filename);",
+  ].join(' ');
+}
+
 function recordImporters(importersById: ImportersById, staticImportersById: ImportersById): Plugin {
   return {
     name: 'launch-record-importers',
@@ -824,7 +838,7 @@ export class CloudFunctions {
       input: cloudFunctionFilePath,
       plugins: [
         nodeResolve({ preferBuiltins: true }),
-        commonjs(),
+        commonjs({ ignoreDynamicRequires: true, transformMixedEsModules: true }),
         json(),
         recordImporters(importersById, staticImportersById),
       ],
@@ -846,6 +860,7 @@ export class CloudFunctions {
     );
     const { output } = await bundle.generate({
       format: 'esm',
+      banner: deployedModuleGlobals(realpathSync(cloudFunctionFilePath)),
       inlineDynamicImports: true,
       sourcemap: true,
       sourcemapExcludeSources: true,

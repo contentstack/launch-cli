@@ -1968,6 +1968,158 @@ describe('CloudFunctions serve routing', () => {
   });
 });
 
+describe('CloudFunctions serve module globals', () => {
+  const answerOf = async (route: string): Promise<Record<string, unknown>> => {
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+
+    return JSON.parse((await sendRequest(port, route)).body) as Record<string, unknown>;
+  };
+
+  it('gives an es module function require, __dirname and __filename, as deployed functions have them, pointing at its own file', async () => {
+    writeFunctionFile(
+      join('api', 'globals.js'),
+      [
+        'export default function globals(request, response) {',
+        '  response.json({ require: typeof require, dirname: __dirname, filename: __filename });',
+        '}',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/api/globals')).toEqual({
+      require: 'function',
+      dirname: join(realpathSync(workspace), 'functions', 'api'),
+      filename: join(realpathSync(workspace), 'functions', 'api', 'globals.js'),
+    });
+  });
+
+  it('gives __filename as the real path of a function in a project reached through a symlink, as Node does', async () => {
+    const linkParent = realpathSync(mkdtempSync(join(tmpdir(), 'launch-linked-project-')));
+    const linkedProject = join(linkParent, 'project');
+    symlinkSync(workspace, linkedProject);
+    writeFunctionFile('where.js', 'export default function where(request, response) { response.json({ filename: __filename }); }');
+    const port = await freePort();
+
+    try {
+      await new CloudFunctions(linkedProject).serve(port);
+
+      expect(JSON.parse((await sendRequest(port, '/where')).body)).toEqual({
+        filename: join(realpathSync(workspace), 'functions', 'where.js'),
+      });
+    } finally {
+      rmSync(linkParent, { recursive: true, force: true });
+    }
+  });
+
+  it('lets an es module function require a module by a computed name', async () => {
+    writeFunctionFile(
+      'computed.js',
+      [
+        'export default function computed(request, response) {',
+        '  const name = ["node", "path"].join(":");',
+        '  response.json({ join: typeof require(name).join });',
+        '}',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/computed')).toEqual({ join: 'function' });
+  });
+
+  it('gives a commonjs function __dirname and __filename and lets it require by a computed name', async () => {
+    writeFunctionFile(
+      'legacy.js',
+      [
+        'module.exports = function legacy(request, response) {',
+        '  const name = ["node", "path"].join(":");',
+        '  response.json({ dirname: __dirname, filename: __filename, join: typeof require(name).join });',
+        '};',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/legacy')).toEqual({
+      dirname: join(realpathSync(workspace), 'functions'),
+      filename: join(realpathSync(workspace), 'functions', 'legacy.js'),
+      join: 'function',
+    });
+  });
+
+  it('gives a module the function imports the function\'s own __dirname, as one deployed bundle has one', async () => {
+    writeFunctionFile(join('lib', 'where.js'), 'export const where = () => __dirname;');
+    writeFunctionFile(
+      'uses-helper.js',
+      'import { where } from "./lib/where.js"; export default function usesHelper(request, response) { response.json({ where: where() }); }',
+    );
+
+    expect(await answerOf('/uses-helper')).toEqual({ where: join(realpathSync(workspace), 'functions') });
+  });
+
+  it('bundles a require of a literal path inside an es module relative to the file that requires it, as deployed functions do', async () => {
+    writeFunctionFile(join('lib', 'data.json'), '{ "greeting": "hi" }');
+    writeFunctionFile(join('lib', 'reads.js'), 'export const greeting = () => require("./data.json").greeting;');
+    writeFunctionFile(
+      'reads-data.js',
+      'import { greeting } from "./lib/reads.js"; export default function readsData(request, response) { response.json({ greeting: greeting() }); }',
+    );
+
+    expect(await answerOf('/reads-data')).toEqual({ greeting: 'hi' });
+  });
+
+  it('leaves the require, __dirname and __filename a function declares for itself alone', async () => {
+    writeFunctionFile(
+      'own.js',
+      [
+        'const __dirname = "my dirname";',
+        'const __filename = "my filename";',
+        'const require = () => "my require";',
+        'export default function own(request, response) {',
+        '  response.json({ dirname: __dirname, filename: __filename, required: require("anything") });',
+        '}',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/own')).toEqual({ dirname: 'my dirname', filename: 'my filename', required: 'my require' });
+  });
+
+  it('keeps top-level await working in a function that uses require and __dirname', async () => {
+    writeFunctionFile(
+      'awaits.js',
+      [
+        'const early = await Promise.resolve(typeof require);',
+        'export default function awaits(request, response) { response.json({ early, dirname: typeof __dirname }); }',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/awaits')).toEqual({ early: 'function', dirname: 'string' });
+  });
+
+  it('lets an es module function guard a require of a package that is not installed with try/catch', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    writeFunctionFile(
+      'optional.js',
+      [
+        'let peer = null;',
+        'try { peer = require("optional-peer-not-installed"); } catch { peer = null; }',
+        'export default function optional(request, response) { response.json({ hasPeer: peer !== null }); }',
+      ].join('\n'),
+    );
+
+    expect(await answerOf('/optional')).toEqual({ hasPeer: false });
+  });
+
+  it('names the es module function file when it requires a package that is not installed', async () => {
+    const needs = join('functions', 'needs.js');
+    writeFunctionFile(
+      'needs.js',
+      'const pkg = require("not-installed-esm-require"); export default function needs(request, response) { response.send(typeof pkg); }',
+    );
+
+    await expect(new CloudFunctions(workspace).serve(await freePort())).rejects.toMatchObject({
+      message: `${needs} imports "not-installed-esm-require", which is not installed. Run npm install in the project.`,
+    });
+  });
+});
+
 describe('functionFilesImporting', () => {
   it('follows virtual importers to function files and stops on a cycle between virtual modules', () => {
     const importersById = new Map<string, readonly string[]>([
