@@ -599,9 +599,21 @@ The approved differences from V1 are these, and only these:
   serving, as on AWS, where each deployed function is its own Lambda (CL-8970). Azure and GCP
   (V1) run every function in one server, which fails to start, so every route answers 500 CF001.
   A package that is not installed still stops serve: it is `MissingPackageError`, naming the
-  importing file and the package and saying to run `npm install`. Each function is bundled with a source map into a temporary `.mjs` file
-  and imported by file URL, not from a `data:` URL, and serve enables Node's source-map support,
-  so a handler's stack trace points at `functions/<file>.js:<line>`.
+  importing file and the package and saying to run `npm install`. Each function is bundled with
+  a source map into a temporary `.mjs` file and imported by file URL, not from a `data:` URL, and
+  serve enables Node's source-map support, so a handler's stack trace points at
+  `functions/<file>.js:<line>`.
+- **`require`, `__dirname` and `__filename` exist in every function**, as in the CommonJS bundle a
+  deployed AWS function is (CL-8970). The first line of each bundle defines them: `__filename` is
+  the function's own file (its real path), `__dirname` its folder, in every module of that
+  function, and `require` is Node's own, made for that file, so `require(name)` with a computed
+  name works. Rollup never gives a bundled top-level declaration one of these names, so a function
+  that declares its own `__dirname` keeps it. A `require('./file')` or `require('pkg')` with a
+  literal name inside an ES module is bundled relative to the file that requires it, as esbuild
+  does when the function is deployed; inside `try`/`catch` it is left to run time. Deployed,
+  `__dirname` is the bundle's folder (`/var/task`), where only the bundle exists. Azure and GCP
+  (V1) leave all three undefined in an ES module function. `import.meta.url` is still the
+  temporary bundle file.
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
   unhandled `error` event), and **filepath validation is linear-time** (V1's regex took 41
   seconds on a plausible 40-character filename).
