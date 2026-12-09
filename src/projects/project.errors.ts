@@ -2,6 +2,7 @@ import { EXIT_RUNTIME } from '../core/constants';
 import type { ExitCode } from '../core/errors';
 import { LaunchError } from '../core/errors';
 import type { ErrorMessages } from '../transport/errors';
+import { CREATE_WITH_SECRETS_MESSAGES } from '../environments/environment.errors';
 import { GIT_PROVIDER_ERROR_MESSAGES } from '../git/git.errors';
 
 /**
@@ -47,4 +48,9 @@ export const PROJECT_ERROR_MESSAGES: ErrorMessages = {
   'launch.PROJECT.NAME.TOO_LONG': 'Project name must be 200 characters or fewer.',
   'launch.PROJECT.UPLOADED_FILE_NOT_FOUND_ERROR':
     'Your uploaded project files could not be found; the upload may have expired. Run the command again.',
+};
+
+export const PROJECT_CREATE_WITH_SECRETS_MESSAGES: ErrorMessages = {
+  ...PROJECT_ERROR_MESSAGES,
+  ...CREATE_WITH_SECRETS_MESSAGES,
 };

@@ -11,9 +11,15 @@ function separatorIndex(token: string): number {
   return separators.length === 0 ? -1 : Math.min(...separators);
 }
 
+export function keyOfAssignment(token: string): string {
+  const at = separatorIndex(token);
+
+  return (at === -1 ? token : token.slice(0, at)).trim();
+}
+
 export function parseAssignment(token: string): Assignment {
   const at = separatorIndex(token);
-  const key = (at === -1 ? token : token.slice(0, at)).trim();
+  const key = keyOfAssignment(token);
 
   if (key === '') {
     throw new UsageError('A variable is missing its key. Use <KEY>=<value>.');

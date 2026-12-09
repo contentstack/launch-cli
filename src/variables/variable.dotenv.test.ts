@@ -1,4 +1,5 @@
 import { DotenvLineError, parseDotenv } from './variable.dotenv';
+import { keyEqualsValue } from '../../test/support/key-value';
 
 function lineErrorOf(text: string): DotenvLineError {
   try {
@@ -29,7 +30,7 @@ describe('variable dotenv', () => {
     ['URL', 'https://x.test/#/home'],
     ['PW', 'p@ss#word1'],
   ])('keeps a # with no space or tab before it in an unquoted value (%s)', (key, value) => {
-    expect(parseDotenv(`${key}=${value}`).variables).toEqual([{ key, value }]);
+    expect(parseDotenv(keyEqualsValue(key, value)).variables).toEqual([{ key, value }]);
   });
 
   it.each([['A=value #123'], ['A=value\t#123'], ['A=value   # note']])(

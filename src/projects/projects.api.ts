@@ -2,9 +2,11 @@ import { scanPages } from '../core/paging';
 import { UsageError } from '../core/errors';
 import { isRecord } from '../core/values';
 import { assertPage, hasUid, malformed, unwrap } from '../transport/envelope';
+import type { ErrorMessages } from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import type { DetectedFramework } from '../environments/types';
-import { PROJECT_ERROR_MESSAGES } from './project.errors';
+import { asRedactedFailure } from '../environments/environment.errors';
+import { PROJECT_CREATE_WITH_SECRETS_MESSAGES, PROJECT_ERROR_MESSAGES } from './project.errors';
 import type {
   CreateProjectInput,
   IdentifiedProject,
@@ -87,8 +89,8 @@ export class ProjectScanLimitError extends UsageError {
 export class ProjectsApi {
   constructor(private readonly client: RestApiClient) {}
 
-  private request<T>(req: RestRequest): Promise<T> {
-    return this.client.request<T>(req, PROJECT_ERROR_MESSAGES);
+  private request<T>(req: RestRequest, messages: ErrorMessages = PROJECT_ERROR_MESSAGES): Promise<T> {
+    return this.client.request<T>(req, messages);
   }
 
   async list(params: ListProjectsParams): Promise<ProjectsPage> {
@@ -137,11 +139,18 @@ export class ProjectsApi {
   }
 
   async create(params: CreateProjectParams): Promise<IdentifiedProject> {
-    const response = await this.request<ProjectResponse>({
-      method: 'POST',
-      path: '/projects',
-      orgUid: params.org,
-      body: params.input,
+    const secrets = params.input.environment.secrets ?? [];
+    const messages = secrets.length > 0 ? PROJECT_CREATE_WITH_SECRETS_MESSAGES : PROJECT_ERROR_MESSAGES;
+    const response = await this.request<ProjectResponse>(
+      {
+        method: 'POST',
+        path: '/projects',
+        orgUid: params.org,
+        body: params.input,
+      },
+      messages,
+    ).catch((error: unknown) => {
+      throw secrets.length > 0 ? asRedactedFailure(error, secrets, messages) : error;
     });
     const project = unwrap<Project>(response, 'project', 'project response');
 

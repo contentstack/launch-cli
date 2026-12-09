@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
 import { EXIT_USAGE, MAX_PAGES } from '../core/constants';
-import { LaunchApiError } from '../transport/errors';
+import { UsageError } from '../core/errors';
+import { REDACTED } from '../core/redact';
+import { gluedValue } from '../../test/support/glued-value';
+import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
+import type { ApiErrorEntry, ErrorMessages } from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
-import { ENVIRONMENT_ERROR_MESSAGES } from './environment.errors';
+import { ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES, ENVIRONMENT_ERROR_MESSAGES } from './environment.errors';
 import type { EnvironmentsPage } from './environments.api';
 import { ENVIRONMENT_SCAN_PAGE_SIZE, EnvironmentScanLimitError, EnvironmentsApi } from './environments.api';
 
@@ -472,5 +476,212 @@ describe('EnvironmentsApi', () => {
     } as unknown as RestApiClient;
 
     await expect(new EnvironmentsApi(client).commits({ ...SCOPE, environment: ENVIRONMENT })).rejects.toBe(failure);
+  });
+});
+
+const SECRETS_NAMESPACE = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
+const VARIABLES_NAMESPACE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES';
+
+function createInput(secrets?: { key: string; value: string }[]) {
+  return {
+    name: 'staging',
+    outputDirectory: './out',
+    frameworkPreset: 'OTHER' as const,
+    environmentVariables: [],
+    ...(secrets === undefined ? {} : { secrets }),
+  };
+}
+
+function rejectingWith(fail: (messages: ErrorMessages) => unknown) {
+  return {
+    request: async (_req: RestRequest, messages: ErrorMessages) => {
+      throw fail(messages);
+    },
+  } as unknown as RestApiClient;
+}
+
+function rejectedWithCode(code: string, status = 400, message = 'raw') {
+  return rejectingWith((messages) => new LaunchApiError(status, [{ code, message }], messages));
+}
+
+describe('EnvironmentsApi create with secrets', () => {
+  const SECRETS = [{ key: 'A', value: gluedValue() }];
+
+  it.each([
+    [`${SECRETS_NAMESPACE}.KEY.CONFLICT`, 409, 'A secret or a variable with that key already exists in this environment.'],
+    [`${SECRETS_NAMESPACE}.VALUE.MULTILINE`, 400, 'A secret value must be a single line.'],
+  ])('words %s with the secrets wording when the request carried secrets', async (code, status, message) => {
+    const failure = await new EnvironmentsApi(rejectedWithCode(code, status))
+      .create({ ...SCOPE, input: createInput(SECRETS) })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as LaunchApiError).message).toBe(message);
+    expect((failure as LaunchApiError).status).toBe(status);
+    expect((failure as LaunchApiError).code).toBe(code);
+  });
+
+  it.each([
+    [`${VARIABLES_NAMESPACE}.MAX_COUNT_REACHED`, '128 variables and secrets together'],
+    [`${VARIABLES_NAMESPACE}.BYTE_SIZE_LIMIT_REACHED`, '14 KB'],
+  ])('words %s as a limit on variables and secrets together, not the variables-only text', async (code, fragment) => {
+    const failure = await new EnvironmentsApi(rejectedWithCode(code))
+      .create({ ...SCOPE, input: createInput(SECRETS) })
+      .catch((error: unknown) => error);
+
+    const message = (failure as LaunchApiError).message;
+
+    expect(message).toContain(fragment);
+    expect(message).toContain('variables and secrets');
+    expect(message).not.toBe(ENVIRONMENT_ERROR_MESSAGES[code]);
+  });
+
+  it.each([[undefined], [[]]])(
+    'keeps the variables-only wording for a request with secrets of %p',
+    async (secrets) => {
+      const code = `${VARIABLES_NAMESPACE}.MAX_COUNT_REACHED`;
+
+      const failure = await new EnvironmentsApi(rejectedWithCode(code))
+        .create({ ...SCOPE, input: createInput(secrets) })
+        .catch((error: unknown) => error);
+
+      expect((failure as LaunchApiError).message).toBe(ENVIRONMENT_ERROR_MESSAGES[code]);
+    },
+  );
+
+  it('does not use the secrets wording for a key conflict when the request carried no secrets', async () => {
+    const failure = await new EnvironmentsApi(rejectedWithCode(`${SECRETS_NAMESPACE}.KEY.CONFLICT`, 409, 'raw conflict'))
+      .create({ ...SCOPE, input: createInput() })
+      .catch((error: unknown) => error);
+
+    expect((failure as LaunchApiError).message).toBe('raw conflict');
+  });
+
+  it('sends the secrets in the body and the secrets wording as the error messages', async () => {
+    const { client, requests, messages } = fakeRestClient({ environment: { uid: ENVIRONMENT, name: 'staging' } });
+    const input = createInput(SECRETS);
+
+    await new EnvironmentsApi(client).create({ ...SCOPE, input });
+
+    expect(requests[0].body).toBe(input);
+    expect(messages[0]).toBe(ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES);
+  });
+
+  it('masks the value in an API message that echoes it, keeping the status, the code and the entry', async () => {
+    const value = `  ${gluedValue()} `;
+    const failure = await new EnvironmentsApi(
+      rejectingWith((messages) => new LaunchApiError(400, [{ code: 'launch.SOMETHING.ELSE', message: `bad ${value} or ${value.trim()}` }], messages)),
+    )
+      .create({ ...SCOPE, input: createInput([{ key: 'A', value }]) })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as LaunchApiError).message).toBe(`bad ${REDACTED} or ${REDACTED}`);
+    expect((failure as LaunchApiError).status).toBe(400);
+    expect((failure as LaunchApiError).code).toBe('launch.SOMETHING.ELSE');
+    expect(JSON.stringify((failure as LaunchApiError).rawErrors)).not.toContain(value.trim());
+  });
+
+  it('leaves an API entry with no message as it is', async () => {
+    const entries: ApiErrorEntry[] = [{ code: 'launch.SOMETHING.ELSE' }];
+    const failure = await new EnvironmentsApi(rejectingWith((messages) => new LaunchApiError(400, entries, messages)))
+      .create({ ...SCOPE, input: createInput(SECRETS) })
+      .catch((error: unknown) => error);
+
+    expect((failure as LaunchApiError).errors).toEqual(entries);
+  });
+
+  it('masks the value in a network failure, keeping its type, retryable flag and a redacted cause', async () => {
+    const value = `  ${gluedValue()} `;
+    const cause = new Error(`request body ${value}`);
+    const failure = await new EnvironmentsApi(
+      rejectingWith(() => new LaunchNetworkError(`failed sending ${value} and ${value.trim()}`, cause, true)),
+    )
+      .create({ ...SCOPE, input: createInput([{ key: 'A', value }]) })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchNetworkError);
+    expect((failure as LaunchNetworkError).message).toBe(`failed sending ${REDACTED} and ${REDACTED}`);
+    expect((failure as LaunchNetworkError).retryable).toBe(true);
+    expect((failure as LaunchNetworkError).cause).not.toBe(cause);
+    expect(((failure as LaunchNetworkError).cause as Error).message).toBe(`request body ${REDACTED}`);
+  });
+
+  it('keeps a network failure that is not retryable not retryable', async () => {
+    const failure = await new EnvironmentsApi(rejectingWith(() => new LaunchNetworkError('down', undefined, false)))
+      .create({ ...SCOPE, input: createInput(SECRETS) })
+      .catch((error: unknown) => error);
+
+    expect((failure as LaunchNetworkError).retryable).toBe(false);
+  });
+
+  it('masks the value in a plain error, so a debug print of the error cannot show it', async () => {
+    const value = `  ${gluedValue()} `;
+    const failure = await new EnvironmentsApi(rejectingWith(() => new Error(`boom ${value} then ${value.trim()}`)))
+      .create({ ...SCOPE, input: createInput([{ key: 'A', value }]) })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe(`boom ${REDACTED} then ${REDACTED}`);
+  });
+
+  it('masks every secret value when there are several', async () => {
+    const [first, second] = [gluedValue(), gluedValue()];
+    const failure = await new EnvironmentsApi(rejectingWith(() => new Error(`${first} and ${second}`)))
+      .create({
+        ...SCOPE,
+        input: createInput([
+          { key: 'A', value: first },
+          { key: 'B', value: second },
+        ]),
+      })
+      .catch((error: unknown) => error);
+
+    expect((failure as Error).message).toBe(`${REDACTED} and ${REDACTED}`);
+  });
+
+  it('masks the whole of every value when one secret value contains another, in a plain error and an API message', async () => {
+    const short = gluedValue();
+    const tail = gluedValue();
+    const long = `${short}${tail}`;
+    const input = createInput([
+      { key: 'A', value: short },
+      { key: 'B', value: long },
+    ]);
+
+    const plain = await new EnvironmentsApi(rejectingWith(() => new Error(`boom ${long} then ${short}`)))
+      .create({ ...SCOPE, input })
+      .catch((error: unknown) => error);
+    const api = await new EnvironmentsApi(
+      rejectingWith((messages) => new LaunchApiError(400, [{ code: 'launch.X', message: `bad ${long}` }], messages)),
+    )
+      .create({ ...SCOPE, input })
+      .catch((error: unknown) => error);
+
+    expect((plain as Error).message).toBe(`boom ${REDACTED} then ${REDACTED}`);
+    expect((api as LaunchApiError).message).toBe(`bad ${REDACTED}`);
+    expect(`${(plain as Error).message}${(api as Error).message}`).not.toContain(tail);
+  });
+
+  it('lets a CLI error that is not an API or network failure through as it is', async () => {
+    const own = new UsageError('not for the API');
+
+    await expect(
+      new EnvironmentsApi(rejectingWith(() => own)).create({ ...SCOPE, input: createInput(SECRETS) }),
+    ).rejects.toBe(own);
+  });
+
+  it('lets a thrown value that is not an error through as it is', async () => {
+    await expect(
+      new EnvironmentsApi(rejectingWith(() => 'plain text')).create({ ...SCOPE, input: createInput(SECRETS) }),
+    ).rejects.toBe('plain text');
+  });
+
+  it('does not touch an error when the request carried no secret', async () => {
+    const failure = new Error('boom');
+
+    await expect(new EnvironmentsApi(rejectingWith(() => failure)).create({ ...SCOPE, input: createInput() })).rejects.toBe(
+      failure,
+    );
   });
 });

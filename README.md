@@ -311,8 +311,8 @@ Create an environment in a Launch project and follow its first deployment
 USAGE
   $ csdx launch:env:create [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--name <value>]
     [--branch <value>] [--framework <value>] [--build-cmd <value>] [--server-cmd <value>] [--output-dir <value>]
-    [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>] [--var <value>...] [--dotenv <value>...]
-    [--from-stack] [-a <value>]
+    [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>] [--var <value>...] [--dotenv <value>...] [--secret
+    <value>...] [--from-stack] [-a <value>]
 
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
@@ -333,6 +333,9 @@ FLAGS
       --output-dir=<value>   Output directory
       --project=<value>      Project name or UID
       --res-mode=<value>     Response mode (buffered | streaming)
+      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
+                             value is read from a masked prompt, or from standard input when piped, never from the
+                             command line
       --server-cmd=<value>   Server command
       --var=<value>...       Environment variable as KEY=VALUE, repeatable. A KEY with no value is asked at a hidden
                              prompt, or read from standard input when piped
@@ -344,6 +347,10 @@ EXAMPLES
   $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --branch develop --framework NextJs --build-cmd "npm run build" --output-dir .next --res-mode buffered
 
   $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --data-dir ./site # a FileUpload project uploads the folder
+
+  $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --var API_URL=https://api.example.test --secret STRIPE_KEY,DB_PASSWORD # each secret value is asked at a masked prompt
+
+  $ printf '%s' "$STRIPE_KEY" | csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --branch <branch> --framework NextJs --secret STRIPE_KEY # a single secret can be piped in
 ```
 
 _See code: [src/commands/launch/env/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/create.ts)_
@@ -608,7 +615,7 @@ USAGE
   $ csdx launch:projects:create [--config <value>] [-d <value>] [--org <value>] [--type <value>] [--name <value>]
     [--description <value>] [--env-name <value>] [--branch <value>] [--framework <value>] [--build-cmd <value>]
     [--server-cmd <value>] [--output-dir <value>] [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>]
-    [--var <value>...] [--dotenv <value>...] [--from-stack] [-a <value>]
+    [--var <value>...] [--dotenv <value>...] [--secret <value>...] [--from-stack] [-a <value>]
 
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
@@ -630,6 +637,9 @@ FLAGS
       --org=<value>          Organization UID
       --output-dir=<value>   Output directory
       --res-mode=<value>     Response mode (buffered | streaming)
+      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
+                             value is read from a masked prompt, or from standard input when piped, never from the
+                             command line
       --server-cmd=<value>   Server command
       --type=<value>         Project type (GitHub | FileUpload)
       --var=<value>...       Environment variable as KEY=VALUE, repeatable. A KEY with no value is asked at a hidden
@@ -644,6 +654,10 @@ EXAMPLES
   $ csdx launch:projects:create --org <org-uid> --type FileUpload --name <name> --env-name <environment> --data-dir ./site --framework Other --build-cmd "npm run build" --output-dir ./ --res-mode buffered
 
   $ csdx launch:projects:create --org <org-uid> --type GitHub --data-dir ./my-clone # the repository comes from the folder's GitHub remote
+
+  $ csdx launch:projects:create --org <org-uid> --type GitHub --name <name> --env-name <environment> --var API_URL=https://api.example.test --secret STRIPE_KEY,DB_PASSWORD # each secret value is asked at a masked prompt
+
+  $ printf '%s' "$STRIPE_KEY" | csdx launch:projects:create --org <org-uid> --type GitHub --name <name> --env-name <environment> --branch <branch> --framework NextJs --secret STRIPE_KEY # a single secret can be piped in
 ```
 
 _See code: [src/commands/launch/projects/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/create.ts)_

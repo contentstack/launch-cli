@@ -1,6 +1,10 @@
 import { EXIT_USAGE, MAX_PAGES } from '../core/constants';
 import { PROJECT_SCAN_PAGE_SIZE } from './projects.api';
-import { LaunchApiError, parseErrorEnvelope } from '../transport/errors';
+import { REDACTED } from '../core/redact';
+import { gluedValue } from '../../test/support/glued-value';
+import { CREATE_WITH_SECRETS_MESSAGES, ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES } from '../environments/environment.errors';
+import { LaunchApiError, LaunchNetworkError, parseErrorEnvelope } from '../transport/errors';
+import type { ErrorMessages } from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import type { ProjectsPage } from './types';
 import { buildApi } from '../resources';
@@ -585,5 +589,122 @@ describe('ProjectsApi create and detection endpoints', () => {
     const { client } = fakeRestClient({});
 
     await expect(new ProjectsApi(client).fileFramework({ org: 'org1', uploadUid: 'u' })).resolves.toEqual({});
+  });
+});
+
+describe('ProjectsApi create with secrets', () => {
+  const SECRETS = [{ key: 'A', value: gluedValue() }];
+
+  function createInput(secrets?: { key: string; value: string }[]) {
+    return {
+      name: 'sample-project',
+      projectType: 'FILEUPLOAD' as const,
+      environment: {
+        name: 'Default',
+        outputDirectory: './',
+        frameworkPreset: 'OTHER' as const,
+        environmentVariables: [],
+        ...(secrets === undefined ? {} : { secrets }),
+      },
+      fileUpload: { uploadUid: 'upload-uid' },
+    };
+  }
+
+  function rejectingWith(fail: (messages: ErrorMessages) => unknown) {
+    return {
+      request: async (_req: RestRequest, messages: ErrorMessages) => {
+        throw fail(messages);
+      },
+    } as unknown as RestApiClient;
+  }
+
+  it.each(Object.entries(CREATE_WITH_SECRETS_MESSAGES))(
+    'words %s as the environment create does when the environment carried secrets',
+    async (code, message) => {
+      const failure = await new ProjectsApi(
+        rejectingWith((messages) => new LaunchApiError(400, [{ code, message: 'raw' }], messages)),
+      )
+        .create({ org: 'org1', input: createInput(SECRETS) })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(LaunchApiError);
+      expect((failure as LaunchApiError).message).toBe(message);
+      expect(ENVIRONMENT_CREATE_WITH_SECRETS_MESSAGES[code]).toBe(message);
+    },
+  );
+
+  it('sends the project messages with the secrets wording on top when the environment carried secrets', async () => {
+    const messages: unknown[] = [];
+    const client = {
+      request: async (_req: RestRequest, errorMessages: unknown) => {
+        messages.push(errorMessages);
+        return { project: { uid: 'p1' } };
+      },
+    } as unknown as RestApiClient;
+
+    await new ProjectsApi(client).create({ org: 'org1', input: createInput(SECRETS) });
+
+    expect(messages[0]).toEqual({ ...PROJECT_ERROR_MESSAGES, ...CREATE_WITH_SECRETS_MESSAGES });
+  });
+
+  it.each([[undefined], [[]]])('keeps the project messages untouched for secrets of %p', async (secrets) => {
+    const messages: unknown[] = [];
+    const client = {
+      request: async (_req: RestRequest, errorMessages: unknown) => {
+        messages.push(errorMessages);
+        return { project: { uid: 'p1' } };
+      },
+    } as unknown as RestApiClient;
+
+    await new ProjectsApi(client).create({ org: 'org1', input: createInput(secrets) });
+
+    expect(messages[0]).toBe(PROJECT_ERROR_MESSAGES);
+  });
+
+  it('masks the secret values in an error that echoes them, and in a network failure, keeping their types', async () => {
+    const value = gluedValue();
+    const input = createInput([{ key: 'A', value }]);
+
+    const api = await new ProjectsApi(
+      rejectingWith((messages) => new LaunchApiError(400, [{ code: 'launch.X', message: `bad ${value}` }], messages)),
+    )
+      .create({ org: 'org1', input })
+      .catch((error: unknown) => error);
+    const network = await new ProjectsApi(rejectingWith(() => new LaunchNetworkError(`sent ${value}`, undefined, true)))
+      .create({ org: 'org1', input })
+      .catch((error: unknown) => error);
+
+    expect(api).toBeInstanceOf(LaunchApiError);
+    expect((api as LaunchApiError).message).toBe(`bad ${REDACTED}`);
+    expect(network).toBeInstanceOf(LaunchNetworkError);
+    expect((network as LaunchNetworkError).message).toBe(`sent ${REDACTED}`);
+    expect((network as LaunchNetworkError).retryable).toBe(true);
+  });
+
+  it('masks the whole of every value when one secret value contains another', async () => {
+    const short = gluedValue();
+    const tail = gluedValue();
+    const long = `${short}${tail}`;
+    const input = createInput([
+      { key: 'A', value: short },
+      { key: 'B', value: long },
+    ]);
+
+    const failure = await new ProjectsApi(
+      rejectingWith((messages) => new LaunchApiError(400, [{ code: 'launch.X', message: `bad ${long} / ${short}` }], messages)),
+    )
+      .create({ org: 'org1', input })
+      .catch((error: unknown) => error);
+
+    expect((failure as LaunchApiError).message).toBe(`bad ${REDACTED} / ${REDACTED}`);
+    expect((failure as LaunchApiError).message).not.toContain(tail);
+  });
+
+  it('does not touch an error when the environment carried no secret', async () => {
+    const failure = new Error('boom');
+
+    await expect(
+      new ProjectsApi(rejectingWith(() => failure)).create({ org: 'org1', input: createInput() }),
+    ).rejects.toBe(failure);
   });
 });

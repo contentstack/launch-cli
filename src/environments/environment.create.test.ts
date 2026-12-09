@@ -1,4 +1,8 @@
-import { MissingInputError } from '../core/errors';
+import { MissingInputError, UsageError } from '../core/errors';
+import { gluedValue } from '../../test/support/glued-value';
+import { emptyValueError, secretOverlapError, SECRETS_WITHOUT_TERMINAL_MESSAGE } from '../secrets/secret.rules';
+import { SecretInputTimeoutError } from '../secrets/secrets.errors';
+import type { SecretIntakeIo } from '../variables/variable.secrets';
 import type { ServiceContext } from '../core/service-context';
 import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
 import { DeploymentFollower } from '../deployments/deployment.follower';
@@ -30,6 +34,7 @@ interface Harness {
   watchFails?: Error;
   createFails?: Error;
   createdEnvironment?: unknown;
+  io?: SecretIntakeIo;
 }
 
 function creatorUnderTest(harness: Harness = {}) {
@@ -133,7 +138,7 @@ function creatorUnderTest(harness: Harness = {}) {
     },
   };
 
-  return { creator: new EnvironmentCreator(services, timing), calls, lines, asked, created, slept };
+  return { creator: new EnvironmentCreator(services, timing, harness.io), calls, lines, asked, created, slept };
 }
 
 function request(fields: Partial<EnvironmentCreateRequest> = {}): EnvironmentCreateRequest {
@@ -251,7 +256,7 @@ describe('EnvironmentCreator', () => {
         'Output directory': './.next',
         'Response mode': 'streaming',
         'Contentstack Authentication': 'enable',
-        'Add environment variables': ['Skip adding environment variables'],
+        'Add variables from': ['Skip adding environment variables'],
       },
     });
 
@@ -265,7 +270,7 @@ describe('EnvironmentCreator', () => {
       'Output directory',
       'Response mode',
       'Contentstack Authentication',
-      'Add environment variables',
+      'Add variables from',
     ]);
     expect(calls[1]).toBe(
       'branches {"org":"org1","provider":"GitHub","namespace":"octo-user","repoName":"octo-user/site","limit":100,"skip":0}',
@@ -284,14 +289,14 @@ describe('EnvironmentCreator', () => {
       answers: {
         'Environment name': 'staging',
         'Contentstack Authentication': 'enable',
-        'Add environment variables': ['Skip adding environment variables'],
+        'Add variables from': ['Skip adding environment variables'],
       },
     });
 
     await creator.create(request({ name: undefined, branch: undefined, framework: 'GATSBY', buildCmd: 'b', outputDir: 'o' }));
 
     expect(calls[1]).toMatch(/^upload /);
-    expect(asked).toEqual(['Environment name', 'Contentstack Authentication', 'Add environment variables']);
+    expect(asked).toEqual(['Environment name', 'Contentstack Authentication', 'Add variables from']);
   });
 
   it.each([
@@ -439,5 +444,138 @@ describe('EnvironmentCreator', () => {
     await expect(creator.create(request({ name: 'pre-release' }))).rejects.toThrow(
       'Environment "pre-release" was created.',
     );
+  });
+
+  describe('with --secret', () => {
+    function intake(options: { piped?: string | Promise<string>; files?: Record<string, string> } = {}) {
+      const stdinReads: number[] = [];
+      const closed: number[] = [];
+      const io: SecretIntakeIo = {
+        secrets: {
+          readStdin: async () => {
+            stdinReads.push(1);
+            return options.piped ?? '';
+          },
+          closeStdin: () => {
+            closed.push(1);
+          },
+          stdinTimeoutMs: 20,
+        },
+        variables: {
+          readFile: async (path: string) => {
+            if (!(path in (options.files ?? {}))) {
+              throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+            }
+
+            return (options.files ?? {})[path];
+          },
+          exists: () => false,
+          readStdin: async () => {
+            throw new Error('the base stdin must not be read');
+          },
+        },
+      };
+
+      return { io, stdinReads, closed };
+    }
+
+    it('reads the one piped value before the project is looked up, and creates the environment with it as a secret', async () => {
+      const value = gluedValue();
+      const { io, stdinReads } = intake({ piped: `${value}\n` });
+      const { creator, calls, created } = creatorUnderTest({ io });
+
+      await creator.create(request({ csAuth: 'disable', secrets: ['A'] }));
+
+      expect(calls[0]).toBe('project {"org":"org1","project":"proj1"}');
+      expect(stdinReads).toEqual([1]);
+      expect(created[0]).toMatchObject({
+        input: { environmentVariables: [], secrets: [{ key: 'A', value }] },
+      });
+    });
+
+    it('ends with the timeout error, closing stdin, before any project lookup, upload or create', async () => {
+      const { io, closed } = intake({ piped: new Promise<string>(() => undefined) });
+      const { creator, calls } = creatorUnderTest({ io, project: UPLOAD_PROJECT });
+
+      const error: unknown = await creator.create(request({ secrets: ['A'] })).catch((failure: unknown) => failure);
+
+      expect(error).toBeInstanceOf(SecretInputTimeoutError);
+      expect((error as Error).message).toContain('csdx launch:env:create <same flags> --secret <KEY>');
+      expect((error as Error).message).not.toContain('launch:secrets');
+      expect(closed).toEqual([1]);
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses an empty piped value before any request', async () => {
+      const { io } = intake({ piped: '\n' });
+      const { creator, calls } = creatorUnderTest({ io });
+
+      await expect(creator.create(request({ secrets: ['A'] }))).rejects.toThrow(emptyValueError('A').message);
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses more than one secret without a terminal before reading stdin or sending anything', async () => {
+      const { io, stdinReads } = intake({ piped: gluedValue() });
+      const { creator, calls } = creatorUnderTest({ io });
+
+      await expect(creator.create(request({ secrets: ['A', 'B'] }))).rejects.toThrow(
+        SECRETS_WITHOUT_TERMINAL_MESSAGE,
+      );
+      expect(stdinReads).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses a secret that is also a key of the --dotenv file before any request, reading no stdin', async () => {
+      const { io, stdinReads } = intake({ piped: gluedValue(), files: { 'staging.env': 'A=1\n' } });
+      const { creator, calls } = creatorUnderTest({ io });
+
+      const failure = await creator
+        .create(request({ secrets: ['A'], envFiles: ['staging.env'] }))
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(UsageError);
+      expect((failure as Error).message).toBe(secretOverlapError('A', '--dotenv').message);
+      expect(stdinReads).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it('sends the dotenv keys as variables and the secret apart, asking the masked prompt after the build settings', async () => {
+      const value = gluedValue();
+      const { io, stdinReads } = intake({ files: { 'staging.env': 'API_URL=from-file\n' } });
+      const { creator, asked, created } = creatorUnderTest({
+        io,
+        isTTY: true,
+        answers: {
+          'Build command': 'npm run build',
+          'Output directory': './.next',
+          'Framework preset': 'NextJs',
+          'Contentstack Authentication': 'enable',
+          'Value for A': value,
+        },
+      });
+
+      await creator.create(request({ secrets: ['A'], envFiles: ['staging.env'], resMode: 'buffered' }));
+
+      expect(asked[asked.length - 1]).toBe('Value for A');
+      expect(asked).not.toContain('Add variables from');
+      expect(stdinReads).toEqual([]);
+      expect(created[0]).toMatchObject({
+        input: { environmentVariables: [{ key: 'API_URL', value: 'from-file' }], secrets: [{ key: 'A', value }] },
+      });
+    });
+
+    it('sends the same request as before when no secret is passed, reading no stdin', async () => {
+      const { io, stdinReads } = intake({ piped: gluedValue() });
+      const { creator, created } = creatorUnderTest({ io });
+
+      await creator.create(request({ csAuth: 'disable' }));
+
+      expect(stdinReads).toEqual([]);
+      expect(created[0]).toEqual({
+        org: 'org1',
+        project: 'proj1',
+        input: expect.not.objectContaining({ secrets: expect.anything() }),
+      });
+    });
   });
 });

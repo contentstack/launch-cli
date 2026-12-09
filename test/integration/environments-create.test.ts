@@ -1,17 +1,22 @@
 import { randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { authHandler, configHandler } from '@contentstack/cli-utilities';
 import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import nock from 'nock';
 
+import { terminalUx } from '../../src/core/terminal-ux';
 import * as watcher from '../../src/deployments/deployment.watcher';
+import { DEFAULT_SECRET_IO } from '../../src/secrets/secret.value';
+import { gluedValue } from '../support/glued-value';
+import { keyEqualsValue } from '../support/key-value';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
 import { projectOwnership } from '../support/project-ownership';
-import { answerPrompts, onTerminal } from '../support/terminal';
+import { CTRL_C, answerPrompts, onTerminal } from '../support/terminal';
 
 import projectFixture from '../fixtures/project-get.json';
 
@@ -63,8 +68,51 @@ const GITHUB_ARGS = [
   DATA_DIR,
 ];
 
+const FULLY_FLAGGED = [...GITHUB_ARGS, '--cs-auth', 'enable', '--server-cmd', 'serve'];
+const SECRET_CODES = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
+
 let config: Interfaces.Config;
 let onWire: string[];
+let restoreStdin: (() => void) | undefined;
+
+function pipedStdin(stream: Readable): () => void {
+  const original = Object.getOwnPropertyDescriptor(process, 'stdin');
+
+  Object.defineProperty(process, 'stdin', { value: stream, configurable: true });
+
+  return () => {
+    Object.defineProperty(process, 'stdin', original as PropertyDescriptor);
+  };
+}
+
+function pipe(text: string): void {
+  restoreStdin = pipedStdin(Readable.from([text]));
+}
+
+function stdinThatRecordsReads(): string[] {
+  const reads: string[] = [];
+
+  restoreStdin = pipedStdin(
+    new Readable({
+      read() {
+        reads.push('read');
+        this.push(null);
+      },
+    }),
+  );
+
+  return reads;
+}
+
+function withDataDir(args: string[], directory: string): string[] {
+  return [...args.slice(0, -1), directory];
+}
+
+function filesIn(directory: string): string {
+  return readdirSync(directory)
+    .map((name) => readFileSync(join(directory, name), 'utf8'))
+    .join('\n');
+}
 
 function hub(): nock.Scope {
   return nock(LAUNCH_HUB_URL).matchHeader('x-organization-uid', ORG_UID).matchHeader('x-project-uid', PROJECT_UID);
@@ -124,6 +172,8 @@ describe('integration: launch:env:create on the wire', () => {
 
   afterEach(() => {
     process.exitCode = 0;
+    restoreStdin?.();
+    restoreStdin = undefined;
     nock.emitter.removeAllListeners('no match');
     nock.cleanAll();
   });
@@ -202,7 +252,7 @@ describe('integration: launch:env:create on the wire', () => {
       const file = join(DATA_DIR, `env-create-${randomBytes(4).toString('hex')}.env`);
       writeFileSync(file, 'API_URL=from-file\nFROM_FILE=1\n');
       const prompts = answerPrompts({
-        'Add environment variables': ['Import variables from a dotenv file', 'Manually add custom variables'],
+        'Add variables from': ['Import variables from a dotenv file', 'Manually add custom variables'],
         'Path to the dotenv file': file,
         'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
       });
@@ -214,7 +264,7 @@ describe('integration: launch:env:create on the wire', () => {
 
       expect(error).toBeUndefined();
       expect(prompts.messages).toEqual([
-        'Add environment variables',
+        'Add variables from',
         'Path to the dotenv file',
         'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
@@ -232,7 +282,7 @@ describe('integration: launch:env:create on the wire', () => {
       const file = join(DATA_DIR, `env-create-${randomBytes(4).toString('hex')}.env`);
       writeFileSync(file, 'CONTENTSTACK_ENVIRONMENT=from-file\nFROM_FILE=1\n');
       const prompts = answerPrompts({
-        'Add environment variables': [
+        'Add variables from': [
           'Import variables from a stack',
           'Import variables from a dotenv file',
           'Manually add custom variables',
@@ -251,7 +301,7 @@ describe('integration: launch:env:create on the wire', () => {
 
       expect(error).toBeUndefined();
       expect(prompts.messages).toEqual([
-        'Add environment variables',
+        'Add variables from',
         'Stack',
         'Delivery token',
         'Path to the dotenv file',
@@ -272,7 +322,7 @@ describe('integration: launch:env:create on the wire', () => {
     });
 
     it('creates with no variables when Skip is chosen', async () => {
-      answerPrompts({ 'Add environment variables': ['Skip adding environment variables'] });
+      answerPrompts({ 'Add variables from': ['Skip adding environment variables'] });
       const sent: { environmentVariables?: unknown }[] = [];
       stubCreate(sent);
       stubFollowUp('LIVE');
@@ -284,7 +334,7 @@ describe('integration: launch:env:create on the wire', () => {
     });
 
     it('creates with no variables when Enter is pressed with nothing selected', async () => {
-      const prompts = answerPrompts({ 'Add environment variables': [] });
+      const prompts = answerPrompts({ 'Add variables from': [] });
       const sent: { environmentVariables?: unknown }[] = [];
       stubCreate(sent);
       stubFollowUp('LIVE');
@@ -292,13 +342,42 @@ describe('integration: launch:env:create on the wire', () => {
       const { error, stdout } = await onTerminal(() => runCommand(WITH_AUTH, config));
 
       expect(error).toBeUndefined();
-      expect(prompts.messages).toEqual(['Add environment variables']);
+      expect(prompts.messages).toEqual(['Add variables from']);
       expect(stdout).toContain('Skipped adding environment variables.');
       expect(sent[0].environmentVariables).toEqual([]);
     });
 
+    it('T21 offers Add secrets (write-only), asks for the keys and then each value masked, and sends them as secrets', async () => {
+      const value = gluedValue();
+      const prompts = answerPrompts({
+        'Add variables from': ['Add secrets (write-only)'],
+        'Enter secret key names only, separated by spaces, no values (Ex: KEY1 KEY2)': 'A',
+        'Value for A': value,
+      });
+      const sent: { environmentVariables?: unknown; secrets?: unknown }[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error, stdout } = await onTerminal(() => runCommand(WITH_AUTH, config));
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual([
+        'Add variables from',
+        'Enter secret key names only, separated by spaces, no values (Ex: KEY1 KEY2)',
+        'Value for A',
+      ]);
+      expect((prompts.payloads[0].choices as { name: string }[]).map((choice) => choice.name)).toContain(
+        'Add secrets (write-only)',
+      );
+      expect(prompts.payloads[2]).toMatchObject({ type: 'password' });
+      expect(sent[0].secrets).toEqual([{ key: 'A', value }]);
+      expect(sent[0].environmentVariables).toEqual([]);
+      expect(stdout).not.toContain(value);
+      expect(onWire).toEqual([]);
+    });
+
     it('refuses Skip combined with another source before creating anything', async () => {
-      answerPrompts({ 'Add environment variables': ['Skip adding environment variables', 'Manually add custom variables'] });
+      answerPrompts({ 'Add variables from': ['Skip adding environment variables', 'Manually add custom variables'] });
       const sent: unknown[] = [];
       stubCreate(sent);
 
@@ -321,5 +400,436 @@ describe('integration: launch:env:create on the wire', () => {
       'Environment "production" was created.\n' +
         `To see the cause, run:\n  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID}`,
     );
+  });
+
+  describe('with --secret', () => {
+    function nothingWasCreated(sent: unknown[]): void {
+      const pending = nock.pendingMocks();
+
+      expect(sent).toEqual([]);
+      expect(onWire).toEqual([]);
+      expect(pending.some((mock) => mock.startsWith('POST ') && mock.endsWith(ENV_PATH))).toBe(true);
+      expect(pending.some((mock) => mock.includes('/manage/projects/framework'))).toBe(true);
+    }
+
+    it('T1 asks a masked prompt per secret on a terminal and sends both in secrets next to the variables, printing neither', async () => {
+      const [valueA, valueB] = [gluedValue(), gluedValue()];
+      const prompts = answerPrompts({ 'Value for A (1/2)': valueA, 'Value for B (2/2)': valueB });
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand([...FULLY_FLAGGED, '--secret', 'A', '--secret', 'B'], config),
+      );
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for A (1/2)', 'Value for B (2/2)']);
+      expect(prompts.payloads.map((payload) => payload.type)).toEqual(['password', 'password']);
+      expect(sent).toEqual([
+        expect.objectContaining({
+          environmentVariables: [],
+          secrets: [
+            { key: 'A', value: valueA },
+            { key: 'B', value: valueB },
+          ],
+        }),
+      ]);
+      expect(stdout).toContain('✔ Environment created successfully.');
+      expect(stdout).toContain('✔ 2 secrets (A, B) ready to set');
+      expect(onWire).toEqual([]);
+      expect(`${stdout}${stderr}`).not.toContain(valueA);
+      expect(`${stdout}${stderr}`).not.toContain(valueB);
+    });
+
+    it('T1 takes --secret A,B as the same two keys', async () => {
+      const prompts = answerPrompts({ 'Value for A (1/2)': gluedValue(), 'Value for B (2/2)': gluedValue() });
+      const sent: { secrets?: { key: string }[] }[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error } = await onTerminal(() => runCommand([...FULLY_FLAGGED, '--secret', 'A,B'], config));
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual(['Value for A (1/2)', 'Value for B (2/2)']);
+      expect(sent[0].secrets?.map((secret) => secret.key)).toEqual(['A', 'B']);
+    });
+
+    it('T9 reads the one piped value without a terminal and asks nothing', async () => {
+      const value = gluedValue();
+      pipe(`${value}\n`);
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error, stdout, stderr } = await runCommand([...GITHUB_ARGS, '--secret', 'A'], config);
+
+      expect(error).toBeUndefined();
+      expect(terminalUx.inquire).not.toHaveBeenCalled();
+      expect(sent).toEqual([expect.objectContaining({ environmentVariables: [], secrets: [{ key: 'A', value }] })]);
+      expect(onWire).toEqual([]);
+      expect(`${stdout}${stderr}`).not.toContain(value);
+    });
+
+    it('T6 sends every key of the dotenv file as a variable, never as a secret, and the piped value as the secret', async () => {
+      const value = gluedValue();
+      const file = join(DATA_DIR, `env-create-${randomBytes(4).toString('hex')}.env`);
+      writeFileSync(file, 'API_URL=from-file\nFROM_FILE=1\n');
+      pipe(value);
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error, stdout } = await runCommand([...GITHUB_ARGS, '--dotenv', file, '--secret', 'A'], config);
+
+      expect(error).toBeUndefined();
+      expect(sent).toEqual([
+        expect.objectContaining({
+          environmentVariables: [
+            { key: 'API_URL', value: 'from-file' },
+            { key: 'FROM_FILE', value: '1' },
+          ],
+          secrets: [{ key: 'A', value }],
+        }),
+      ]);
+      expect(stdout).toMatch(/✔ 2 variables \(2 from [^)]+\) and 1 secret \(A\) ready to set/);
+    });
+
+    it('T7 refuses a key in both the dotenv file and --secret with exit 2 before any request, reading no stdin', async () => {
+      const value = gluedValue();
+      const file = join(DATA_DIR, `env-create-${randomBytes(4).toString('hex')}.env`);
+      writeFileSync(file, `${keyEqualsValue('A', value)}\n`);
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout, stderr } = await runCommand([...GITHUB_ARGS, '--dotenv', file, '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('A is given both in --dotenv and in --secret');
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain(value);
+      expect(reads).toEqual([]);
+      expect(terminalUx.inquire).not.toHaveBeenCalled();
+      nothingWasCreated(sent);
+    });
+
+    it('T10 refuses a key and value joined by an equals sign on --secret with exit 2 saying it takes a key only, never echoing the value', async () => {
+      const value = gluedValue();
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout, stderr } = await runCommand(
+        [...GITHUB_ARGS, '--secret', keyEqualsValue('KEY', value)],
+        config,
+      );
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--secret takes a key only');
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it('refuses a value given as its own argument after --secret KEY with exit 2, saving and printing it nowhere', async () => {
+      const value = gluedValue();
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      const prompts = answerPrompts({});
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand([...GITHUB_ARGS, '--secret', 'STRIPE_KEY', value], config),
+      );
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toBe('Run csdx launch:env:create --help to see its flags.');
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain('Value for');
+      expect(prompts.messages).toEqual([]);
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it.each([
+      ['an empty string', ['--secret', '""']],
+      ['a whitespace string', ['--secret', '" "']],
+      ['a trailing comma', ['--secret', 'A,']],
+      ['an empty entry beside a key', ['--secret', 'A', '--secret', '""']],
+    ])('refuses a blank --secret from %s with exit 2 before any request, instead of dropping it', async (_label, secretArgs) => {
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      const prompts = answerPrompts({});
+
+      const { error, stdout, stderr } = await onTerminal(() => runCommand([...GITHUB_ARGS, ...secretArgs], config));
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--secret cannot be blank');
+      expect(stdout).not.toContain('ready to set');
+      expect(`${stdout}${stderr}`).not.toContain('created successfully');
+      expect(prompts.messages).toEqual([]);
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it('T10 refuses --secret KEY:value like KEY=value, echoing none of the value', async () => {
+      const value = gluedValue();
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout, stderr } = await runCommand([...GITHUB_ARGS, '--secret', `KEY:${value}`], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--secret takes a key only');
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it('creates from the piped --secret example as written, with only the placeholders filled in', async () => {
+      const value = gluedValue();
+      pipe(`${value}\n`);
+      const sent: unknown[] = [];
+      stubCreate(sent);
+      stubFollowUp('LIVE');
+
+      const { error } = await runCommand(
+        [
+          'launch:env:create',
+          '--org',
+          ORG_UID,
+          '--project',
+          PROJECT_UID,
+          '--name',
+          'staging',
+          '--branch',
+          'main',
+          '--framework',
+          'NextJs',
+          '--secret',
+          'STRIPE_KEY',
+          '--data-dir',
+          DATA_DIR,
+        ],
+        config,
+      );
+
+      expect(error).toBeUndefined();
+      expect(sent).toEqual([expect.objectContaining({ name: 'staging', secrets: [{ key: 'STRIPE_KEY', value }] })]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('refuses a key in both --var and --secret with exit 2 before any request, never echoing the --var value', async () => {
+      const value = gluedValue();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout, stderr } = await runCommand(
+        [...GITHUB_ARGS, '--var', keyEqualsValue('KEY', value), '--secret', 'KEY'],
+        config,
+      );
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('KEY is given both in --var and in --secret');
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain(value);
+      nothingWasCreated(sent);
+    });
+
+    it('refuses the same key twice with exit 2 before any request', async () => {
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error } = await runCommand([...GITHUB_ARGS, '--secret', 'A', '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--secret A was given more than once');
+      nothingWasCreated(sent);
+    });
+
+    it('T14 refuses an empty piped value with exit 2 and sends nothing', async () => {
+      pipe('');
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error } = await runCommand([...GITHUB_ARGS, '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toBe('The value for A is empty. A secret needs a non-empty value; nothing was changed.');
+      nothingWasCreated(sent);
+    });
+
+    it('refuses a piped value with a line break with exit 2 and sends nothing, echoing neither line', async () => {
+      const [first, second] = [gluedValue(), gluedValue()];
+      pipe(`${first}\n${second}\n`);
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout, stderr } = await runCommand([...GITHUB_ARGS, '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('The value for A has a line break.');
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain(first);
+      expect(`${error?.message}${stdout}${stderr}`).not.toContain(second);
+      nothingWasCreated(sent);
+    });
+
+    it('refuses more than one secret without a terminal, saying to create it first, reading no stdin', async () => {
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error } = await runCommand([...GITHUB_ARGS, '--secret', 'A,B'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('Create it first with a single --secret');
+      expect(error?.message).not.toContain('Create the environment first');
+      expect(error?.message).toContain('then run csdx launch:variables:set --secret <KEY> for each remaining key.');
+      expect(error?.message).not.toContain('launch:secrets');
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it('refuses --secret next to a bare --var KEY without a terminal, reading no stdin', async () => {
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error } = await runCommand([...GITHUB_ARGS, '--var', 'TOKEN', '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain('--var TOKEN and --secret A both read standard input');
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it.each([['.'], ['..']])('refuses the key %j with exit 2 before reading anything', async (key) => {
+      const reads = stdinThatRecordsReads();
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error } = await runCommand([...GITHUB_ARGS, '--secret', key], config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toContain(`"${key}" cannot be used as a secret key`);
+      expect(reads).toEqual([]);
+      nothingWasCreated(sent);
+    });
+
+    it('T18 exits 3 and creates nothing when Ctrl-C is pressed at the secret prompt', async () => {
+      answerPrompts({ 'Value for A': CTRL_C });
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      const { error, stdout } = await onTerminal(() => runCommand([...FULLY_FLAGGED, '--secret', 'A'], config));
+
+      expect(error?.oclif?.exit).toBe(3);
+      expect(sent).toEqual([]);
+      expect(stdout).not.toContain('✔ Environment created successfully.');
+    });
+
+    it.each([['NEXT_PUBLIC_API'], ['NUXT_PUBLIC_API'], ['VITE_API'], ['GATSBY_API'], ['PUBLIC_API']])(
+      'T23 warns that %s is exposed to the client and still creates the environment',
+      async (key) => {
+        pipe(gluedValue());
+        const sent: unknown[] = [];
+        stubCreate(sent);
+        stubFollowUp('LIVE');
+
+        const { error, stdout } = await runCommand([...GITHUB_ARGS, '--secret', key], config);
+
+        expect(error).toBeUndefined();
+        expect(stdout).toContain(`Warning: ${key} starts with`);
+        expect(stdout).toContain('inlined into client JavaScript at build time');
+        expect(sent).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ['a key conflict', 409, `${SECRET_CODES}.KEY.CONFLICT`, 'A secret or a variable with that key already exists in this environment.'],
+      ['a multi-line value', 400, `${SECRET_CODES}.VALUE.MULTILINE`, 'A secret value must be a single line.'],
+      [
+        'the variable count limit',
+        400,
+        'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.MAX_COUNT_REACHED',
+        'This environment has reached its limit of 128 variables and secrets together.',
+      ],
+      [
+        'the size limit',
+        400,
+        'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.BYTE_SIZE_LIMIT_REACHED',
+        'The variables and secrets together are larger than the 14 KB Launch allows. Remove some of them or shorten their values.',
+      ],
+    ])('T27 words %s with the secrets wording and exits 1, printing no value', async (_label, status, code, message) => {
+      const value = gluedValue();
+      const workDir = mkdtempSync(join(tmpdir(), 'launch-env-create-'));
+      pipe(value);
+      projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+      hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);
+      nock(LAUNCH_HUB_URL)
+        .matchHeader('x-organization-uid', ORG_UID)
+        .get('/manage/projects/framework')
+        .query(true)
+        .reply(200, { framework: 'OTHER', buildCommand: 'npx @11ty/eleventy', outputDirectory: './_site' });
+      hub()
+        .post(ENV_PATH)
+        .reply(status, { errors: [{ code, message: `bad value ${value}` }] });
+
+      try {
+        const { error, stdout, stderr } = await runCommand(
+          withDataDir([...GITHUB_ARGS, '--secret', 'A'], workDir),
+          config,
+        );
+
+        expect(error?.oclif?.exit).toBe(1);
+        expect(error?.message).toBe(message);
+        expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}${filesIn(workDir)}`).not.toContain(value);
+        expect(stdout).not.toContain('✔ Environment created successfully.');
+      } finally {
+        rmSync(workDir, { recursive: true, force: true });
+      }
+    });
+
+    it('T27 shows REDACTED where the server echoes the value in a message the CLI has no wording for', async () => {
+      const value = gluedValue();
+      pipe(value);
+      projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+      hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);
+      nock(LAUNCH_HUB_URL)
+        .matchHeader('x-organization-uid', ORG_UID)
+        .get('/manage/projects/framework')
+        .query(true)
+        .reply(200, { framework: 'OTHER', buildCommand: 'npx @11ty/eleventy', outputDirectory: './_site' });
+      hub()
+        .post(ENV_PATH)
+        .reply(400, { errors: [{ code: 'launch.ENVIRONMENT.VALUE.INVALID', message: `value ${value} is not allowed` }] });
+
+      const { error, stdout, stderr } = await runCommand([...GITHUB_ARGS, '--secret', 'A'], config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe('value •••••• is not allowed');
+      expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
+    });
+
+    it('T19 ends with a clear error and sends nothing when standard input never ends', async () => {
+      const original = DEFAULT_SECRET_IO.stdinTimeoutMs;
+      restoreStdin = pipedStdin(new Readable({ read() {} }));
+      DEFAULT_SECRET_IO.stdinTimeoutMs = 50;
+      const sent: unknown[] = [];
+      stubCreate(sent);
+
+      try {
+        const { error } = await runCommand([...GITHUB_ARGS, '--secret', 'A'], config);
+
+        expect(error?.oclif?.exit).toBe(1);
+        expect(error?.message).toContain('No value arrived on standard input');
+        expect(error?.message).toContain('csdx launch:env:create <same flags> --secret <KEY>');
+        expect(error?.message).not.toContain('launch:secrets');
+        nothingWasCreated(sent);
+      } finally {
+        DEFAULT_SECRET_IO.stdinTimeoutMs = original;
+      }
+    });
   });
 });
