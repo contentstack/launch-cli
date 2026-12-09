@@ -1,6 +1,6 @@
 {
   "name": "@contentstack/cli-launch",
-  "version": "1.11.4",
+  "version": "1.11.5",
   "description": "Launch related operations",
   "author": "Contentstack CLI",
   "bin": {
@@ -21,8 +21,8 @@
   ],
   "dependencies": {
     "@apollo/client": "^3.14.0",
-    "@contentstack/cli-command": "^2.0.2",
-    "@contentstack/cli-utilities": "^2.0.2",
+    "@contentstack/cli-command": "^2.0.3",
+    "@contentstack/cli-utilities": "^2.1.0",
     "@oclif/core": "^4.14.0",
     "@oclif/plugin-help": "^6.2.25",
     "@rollup/plugin-commonjs": "^28.0.2",
