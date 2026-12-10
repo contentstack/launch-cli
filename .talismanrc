@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: src/uploads/upload.archive.test.ts
-  checksum: acb351da519f0882e49c776bc80309d238ab2c8a7c78b67e7c8e60f050466f13
+  checksum: 2b9a2a8fc570f06fc6c49635e1b377db25e30d609976cb55faa58bdb373aee4b
 - filename: .husky/pre-commit
   checksum: 3218c6bfcee49d16217ea6d6348845cf242c9a69f90e3404570e17c9b0bd6940
 - filename: .husky/pre-push
@@ -239,7 +239,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 050f1231c1a7c00fff03d21388d4e2ae7d4898d26df930422bb80902ac537bb1
+  checksum: e7c263051eaedd3caad7b0ef676cd4d5b33de9b4187ac88438f2841474ac9385
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
