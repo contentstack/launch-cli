@@ -1,7 +1,7 @@
 import AdmZip from 'adm-zip';
 import type { Stats } from 'node:fs';
-import { lstatSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative as relativePath, resolve, sep } from 'node:path';
 
 import { UsageError } from '../core/errors';
 import { NoUploadDirectoryError } from './upload.errors';
@@ -20,7 +20,14 @@ export const UPLOAD_EXCLUDED_NAMES: readonly string[] = [
 export interface ArchivedDirectory {
   buffer: Buffer;
   entries: string[];
-  skippedLinks: string[];
+  skippedLinks: SkippedLink[];
+}
+
+export type SkippedLinkReason = 'outside' | 'loop' | 'broken';
+
+export interface SkippedLink {
+  path: string;
+  reason: SkippedLinkReason;
 }
 
 export const ROOT_ONLY_EXCLUDED_NAMES: readonly string[] = ['logs'];
@@ -35,12 +42,19 @@ export function isExcludedName(name: string, atRoot: boolean): boolean {
 
 interface Collected {
   files: Map<string, Stats>;
-  links: string[];
+  links: SkippedLink[];
+}
+
+interface Scan {
+  root: string;
+  realRoot: string;
+  excluded: ReadonlySet<string>;
+  found: Collected;
 }
 
 function directoryStats(root: string) {
   try {
-    return lstatSync(root);
+    return statSync(root);
   } catch {
     return undefined;
   }
@@ -64,7 +78,68 @@ function readable<T>(relative: string, read: () => T): T {
   }
 }
 
-function collect(root: string, prefix: string, found: Collected, skipped: readonly string[]): void {
+function follow(root: string, relative: string): { real: string; stats: Stats } | SkippedLinkReason {
+  const path = join(root, relative);
+
+  try {
+    return { real: realpathSync.native(path), stats: statSync(path) };
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ELOOP' ? 'loop' : 'broken';
+  }
+}
+
+function isInside(realRoot: string, real: string): boolean {
+  const relation = relativePath(realRoot, real);
+
+  return relation !== '..' && !relation.startsWith(`..${sep}`) && !isAbsolute(relation);
+}
+
+function reachesExcludedName(realRoot: string, real: string): boolean {
+  return relativePath(realRoot, real)
+    .split(sep)
+    .some((segment, index) => isExcludedName(segment, index === 0));
+}
+
+function skip(scan: Scan, path: string, reason: SkippedLinkReason): void {
+  scan.found.links.push({ path, reason });
+}
+
+function collectLink(scan: Scan, relative: string, ancestors: ReadonlySet<string>): void {
+  const followed = follow(scan.root, relative);
+
+  if (typeof followed === 'string') {
+    skip(scan, relative, followed);
+    return;
+  }
+
+  if (!isInside(scan.realRoot, followed.real)) {
+    skip(scan, relative, 'outside');
+    return;
+  }
+
+  if (reachesExcludedName(scan.realRoot, followed.real) || scan.excluded.has(followed.real)) {
+    return;
+  }
+
+  if (followed.stats.isFile()) {
+    scan.found.files.set(relative, followed.stats);
+    return;
+  }
+
+  if (!followed.stats.isDirectory()) {
+    return;
+  }
+
+  if (ancestors.has(followed.real)) {
+    skip(scan, relative, 'loop');
+    return;
+  }
+
+  collect(scan, relative, followed.real, new Set([...ancestors, followed.real]));
+}
+
+function collect(scan: Scan, prefix: string, realDirectory: string, ancestors: ReadonlySet<string>): void {
+  const { root, found } = scan;
   const listing = readable(prefix === '' ? '.' : prefix, () => readdirSync(join(root, prefix)));
 
   for (const entry of listing) {
@@ -73,26 +148,33 @@ function collect(root: string, prefix: string, found: Collected, skipped: readon
     }
 
     const relative = prefix === '' ? entry : `${prefix}/${entry}`;
+    const realEntry = join(realDirectory, entry);
 
-    if (skipped.includes(resolve(root, relative))) {
+    if (scan.excluded.has(realEntry)) {
       continue;
     }
 
     const stats = readable(relative, () => lstatSync(join(root, relative)));
 
     if (stats.isDirectory()) {
-      collect(root, relative, found, skipped);
-      continue;
-    }
-
-    if (stats.isSymbolicLink()) {
-      found.links.push(relative);
-      continue;
-    }
-
-    if (stats.isFile()) {
+      collect(scan, relative, realEntry, new Set([...ancestors, realEntry]));
+    } else if (stats.isSymbolicLink()) {
+      collectLink(scan, relative, ancestors);
+    } else if (stats.isFile()) {
       found.files.set(relative, stats);
     }
+  }
+}
+
+function excludedLocations(path: string): string[] {
+  return [realOrResolved(path), join(realOrResolved(dirname(path)), basename(path))];
+}
+
+function realOrResolved(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
   }
 }
 
@@ -104,11 +186,12 @@ export function archiveDirectory(root: string, excludedFiles: readonly string[] 
   }
 
   const found: Collected = { files: new Map(), links: [] };
+  const realRoot = realpathSync.native(root);
   collect(
-    root,
+    { root, realRoot, excluded: new Set(excludedFiles.flatMap(excludedLocations)), found },
     '',
-    found,
-    excludedFiles.map((path) => resolve(path)),
+    realRoot,
+    new Set([realRoot]),
   );
   const entries = [...found.files.keys()].sort();
 
@@ -122,5 +205,7 @@ export function archiveDirectory(root: string, excludedFiles: readonly string[] 
     zip.addFile(entry, readable(entry, () => readFileSync(join(root, entry))), '', found.files.get(entry));
   }
 
-  return { buffer: zip.toBuffer(), entries, skippedLinks: found.links.sort() };
+  const skippedLinks = found.links.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path));
+
+  return { buffer: zip.toBuffer(), entries, skippedLinks };
 }
