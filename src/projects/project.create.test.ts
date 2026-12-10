@@ -1340,14 +1340,17 @@ describe('ProjectCreator on the FileUpload path', () => {
     expect(printed).toEqual(['Preparing zip file...']);
   });
 
-  it('says which symbolic links it left out of the upload before uploading', async () => {
-    symlinkSync(join(dataDir, 'index.html'), join(dataDir, 'linked.html'));
+  it('uploads a symbolic link that points inside the project and says which ones it left out before uploading', async () => {
+    symlinkSync('index.html', join(dataDir, 'linked.html'), 'file');
+    symlinkSync(tmpdir(), join(dataDir, 'shared'), 'dir');
     const { creator, printed } = harness();
 
     await creator.create(uploadRequest());
 
+    const uploaded = new AdmZip((uploadArchive as jest.Mock).mock.calls[0][1]);
     expect(printed[0]).toBe('Preparing zip file...');
-    expect(printed[1]).toBe('Skipping 1 symbolic link(s), which are never uploaded: linked.html');
+    expect(printed[1]).toBe('Skipping 1 symbolic link(s) that point outside the project folder: shared');
+    expect(uploaded.getEntries().map((entry) => entry.entryName).sort()).toEqual(['index.html', 'linked.html']);
   });
 
   it('creates the project with no server command when the optional prompt is left empty', async () => {

@@ -997,8 +997,22 @@ folder, as in V1) because a nested `logs/` is source such as a Next.js route. A 
 is also left out, as V1 did. Each file keeps its permissions, so an executable script stays
 executable. It also leaves out the file `--config` named when
 that file lives inside the data dir, compared after path resolution, so a config kept under another
-name is not deployed with the site. It skips symbolic links rather than following one
-into a loop or out of the folder, and create prints which ones it skipped. A path that is not a directory, and a directory that is empty once the exclusions apply,
+name is not deployed with the site, and it compares that path (the file's own location and its real
+target) and every link target by real path (`realpathSync.native`, so case and short-name differences
+are canonicalised), so a `--data-dir` reached through a link, or a `--config` file that is itself a link,
+still leaves it out. It follows a symbolic link that points inside
+the project folder (the real root is resolved once and "inside" is `path.relative`, never `startsWith`),
+as V1 did: a file link is uploaded under the link's path with the target's content and permissions, and
+a folder link is walked, so the files behind it are uploaded under the link path as well as their real
+path. The exclusions then judge the link's target too, every segment of it relative to the real root
+(`.git/config`, `node_modules/x/y`, a root-level `logs/…` or `*.zip`), so a link cannot carry a secret
+such as `.env` into the upload; a link whose own name is excluded is left out as any entry is. A link is
+skipped, and create prints one line per reason with the links it names, when it points `outside` the
+project folder, forms a `loop` (its target is a folder on the path being walked, the project folder
+itself included, or two links that point at each other) or is `broken` (its target is missing or cannot be resolved for any other reason: a link never aborts the
+upload). Loops are
+judged on the current descent only, so two links to the same folder are both uploaded. A `--data-dir`
+that is itself a link to a folder works. A path that is not a directory, and a directory that is empty once the exclusions apply,
 are both `UsageError` naming `--data-dir` - uploading an empty or wrong archive silently is worse
 than refusing. `src/uploads/upload.transfer.ts` splits into `prepareUpload` (pure: raw body, or
 multipart when the signed URL carries form fields) and `uploadArchive` (the socket). A blank
