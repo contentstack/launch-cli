@@ -123,7 +123,7 @@ FLAGS
       --hosts=<value>     Comma-separated hostnames to purge
       --org=<value>       Organization UID
       --path=<value>      Path to purge, for example /blog. To also purge everything beneath it, end the path with /*
-                          and quote it so your shell leaves it alone, for example "/blog/*"
+                          and quote it so the shell leaves it alone, for example "/blog/*"
       --project=<value>   Project name or UID
       --tags=<value>      Comma-separated cache tags to purge
 

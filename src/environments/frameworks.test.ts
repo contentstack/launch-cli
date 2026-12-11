@@ -90,6 +90,10 @@ describe('displayFramework', () => {
     expect(displayFramework(preset)).toBe(label);
   });
 
+  it.each(['nextjs', 'NextJs', 'NEXTJS', ' nextjs '])('shows %p, whatever its case, as NextJs', (value) => {
+    expect(displayFramework(value)).toBe('NextJs');
+  });
+
   it('hands a preset the table does not know back as it came', () => {
     expect(displayFramework('SVELTE')).toBe('SVELTE');
   });

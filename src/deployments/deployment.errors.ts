@@ -23,7 +23,11 @@ export function cancelNotAllowedMessage(deployment: string): string {
 }
 
 export function cancelNotAllowedError(deployment: string, status = 400): LaunchApiError {
-  return new LaunchApiError(status, [{ code: CANCEL_NOT_ALLOWED_CODE, message: cancelNotAllowedMessage(deployment) }]);
+  return new LaunchApiError(
+    status,
+    [{ code: CANCEL_NOT_ALLOWED_CODE, message: cancelNotAllowedMessage(deployment) }],
+    { [CANCEL_NOT_ALLOWED_CODE]: cancelNotAllowedMessage(deployment) },
+  );
 }
 
 export const DEPLOYMENT_ERROR_MESSAGES: ErrorMessages = {

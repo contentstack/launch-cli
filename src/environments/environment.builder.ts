@@ -11,19 +11,10 @@ import {
   OUTPUT_DIRECTORY_BY_FRAMEWORK,
   SERVER_COMMAND_FRAMEWORKS,
   displayFramework,
+  frameworkLabelOf,
 } from './frameworks';
 import { variablesForCreate } from '../variables/variable.create';
 import type { CreateEnvironmentInput, DetectedFramework, EnvironmentRequest, EnvironmentSource } from './types';
-
-export function frameworkLabelOf(detected: unknown): string | undefined {
-  if (typeof detected !== 'string') {
-    return undefined;
-  }
-
-  const wanted = detected.trim().toLowerCase();
-
-  return FRAMEWORK_CHOICES.find((label) => label.toLowerCase() === wanted);
-}
 
 export class EnvironmentBuilder {
   constructor(private readonly services: ServiceContext) {}

@@ -19,6 +19,7 @@ import { ProjectCreator } from './project.create';
 import { SITE_OPEN_DELAY_MS } from '../deployments/deployment.follower';
 import { UploadFailedError } from '../uploads/upload.errors';
 import { UPLOAD_PROGRESS_LABEL } from '../uploads/upload.presenter';
+import { RENAME_PROJECT_QUESTION } from './project.presenter';
 import {
   DuplicateProjectNameError,
   PROJECT_ERROR_MESSAGES,
@@ -2119,7 +2120,7 @@ describe('ProjectCreator when the project name is already taken', () => {
     expect((failure as ProjectCreateFailedError).exitCode).toBe(1);
     expect((failure as ProjectCreateFailedError).reported).toBe(true);
     expect(printed.slice(-2)).toEqual(['error: New project creation failed.', cause]);
-    expect(asked.filter((question) => String(question).includes('change the project'))).toEqual([]);
+    expect(asked).not.toContain(RENAME_PROJECT_QUESTION);
   });
 
   it('reports a failure carrying only a message by that message', async () => {

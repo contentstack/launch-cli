@@ -42,9 +42,12 @@ export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
     });
 
     if (!removed) {
-      const noun = keys.length === 1 ? 'Variable' : 'Variables';
+      const declined = [...new Set(keys)];
+      const noun = declined.length === 1 ? 'Variable' : 'Variables';
 
-      this.ux.print(styled(`${noun} ${keys.join(', ')} not removed.`, 'yellow', this.services.outputIsTTY === true));
+      const line = `${noun} ${declined.join(', ')} not removed.`;
+
+      this.ux.print(styled(line, 'yellow', this.services.outputIsTTY === true));
       this.exit(EXIT_CANCELLED);
     }
   }

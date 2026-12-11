@@ -5,7 +5,13 @@ import { URL } from 'node:url';
 
 import type { AuthStrategy } from './auth-strategy';
 import type { ErrorMessages } from './errors';
-import { LaunchNetworkError, PROXY_ERROR_CODES, diagnoseTransportError, parseErrorEnvelope } from './errors';
+import {
+  LaunchNetworkError,
+  PROXY_ERROR_CODES,
+  diagnoseTransportError,
+  isExpiredTokenBody,
+  refusalError,
+} from './errors';
 import { proxyFailureMessage, proxyRouteFor } from './proxy';
 import { buildRequestHeaders, type RequestScope } from './rest-client';
 
@@ -135,13 +141,15 @@ export class EventStreamClient {
         return;
       }
 
-      if (refusal.status === 401 && !refreshed && this.options.auth.refresh) {
+      const challenged = refusal.status === 401 || (refusal.status === 403 && isExpiredTokenBody(refusal.body));
+
+      if (challenged && !refreshed && this.options.auth.refresh) {
         refreshed = true;
         await this.options.auth.refresh();
         continue;
       }
 
-      throw parseErrorEnvelope(refusal.status, refusal.body, errorMessages);
+      throw refusalError(refusal.status, refusal.body, errorMessages);
     }
   }
 

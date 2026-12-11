@@ -189,13 +189,26 @@ describe('parseErrorEnvelope', () => {
   it.each([
     ['carrying its own message', { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }],
     ['carrying a field-keyed rejection', { errors: [{ name: { code: 'launch.X', message: 'Bad request' } }] }],
-    ['carrying no errors', { nope: true }],
+    ['carrying an empty errors array', { errors: [] }],
   ])('words a 403 %s as needing an organization admin, with no mapped code', (_label, body) => {
     const error = parseErrorEnvelope(403, body, MESSAGES);
 
     expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
     expect(error.status).toBe(403);
     expect(error.exitCode).toBe(1);
+  });
+
+  it.each([
+    ['an object that is not an envelope', { nope: true }],
+    ['an empty string', ''],
+    ['an HTML page', '<html><body>Forbidden</body></html>'],
+    ['no body', undefined],
+    ['an errors value that is not an array', { errors: 'Forbidden' }],
+  ])('keeps the generic wording for a 403 carrying %s', (_label, body) => {
+    const error = parseErrorEnvelope(403, body, MESSAGES);
+
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
+    expect(error.status).toBe(403);
   });
 
   it('keeps a mapped code wording over the permission wording on a 403', () => {

@@ -961,8 +961,8 @@ line of its own so it can be copied whole. Those are the colours V1 inherited fr
 gated on `outputIsTTY` like every other drawn thing. As V1 did, create then opens that URL.
 
 **The connection is checked before anything is asked.** V1 looked up the user's GitHub connections right
-after the project type and printed `info: GitHub connection identified.` in green. A GitHub create does
-the same through `GET /git-namespaces`, the REST form of V1's `userConnections` query: one GitHub namespace
+after the project type and printed `info: GitHub connection identified!` in green; V2 ends that line with a
+period. A GitHub create does the same through `GET /git-namespaces`, the REST form of V1's `userConnections` query: one GitHub namespace
 with a name is a connection, and it prints that line (`gitConnectionIdentifiedLine`). No such namespace, or
 a missing-connection rejection, takes the three-line path above before the project name is asked for, so a
 missing connection never costs a round of prompts. Any other refusal is **not** fatal: the endpoint also

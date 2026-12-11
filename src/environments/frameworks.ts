@@ -26,12 +26,18 @@ export const FRAMEWORK_PRESET_BY_LABEL: Record<string, FrameworkPreset> = Object
   FRAMEWORKS.map((framework) => [framework.label.toLowerCase(), framework.preset]),
 );
 
-const FRAMEWORK_LABEL_BY_PRESET: Record<string, FrameworkLabel> = Object.fromEntries(
-  FRAMEWORKS.map((framework) => [framework.preset, framework.label]),
-);
+export function frameworkLabelOf(detected: unknown): string | undefined {
+  if (typeof detected !== 'string') {
+    return undefined;
+  }
+
+  const wanted = detected.trim().toLowerCase();
+
+  return FRAMEWORK_CHOICES.find((label) => label.toLowerCase() === wanted);
+}
 
 export function displayFramework(preset: string): string {
-  return FRAMEWORK_LABEL_BY_PRESET[preset] ?? preset;
+  return frameworkLabelOf(preset) ?? preset;
 }
 
 export const OUTPUT_DIRECTORY_BY_FRAMEWORK = Object.fromEntries(

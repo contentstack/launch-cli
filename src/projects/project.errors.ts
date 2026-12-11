@@ -20,9 +20,9 @@ export class DuplicateProjectNameError extends LaunchError {
 }
 
 /**
- * Any other create failure, reported under V1's "New project creation failed." header with its cause on
- * the line below. Both lines are printed when this is thrown, so the command exits on the cause's own
- * code without printing the message again.
+ * Any other create failure, reported under the "New project creation failed." header (V1 printed it with
+ * a "!", V2 uses a ".") with its cause on the line below. Both lines are printed when this is thrown, so
+ * the command exits on the cause's own code without printing the message again.
  */
 export class ProjectCreateFailedError extends LaunchError {
   readonly exitCode: ExitCode;

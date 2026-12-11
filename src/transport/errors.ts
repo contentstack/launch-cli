@@ -1,5 +1,5 @@
 import { EXIT_RUNTIME } from '../core/constants';
-import { LaunchError } from '../core/errors';
+import { LaunchError, SessionExpiredError } from '../core/errors';
 import { asSentence, isRecord } from '../core/values';
 import { proxyFailureMessage, proxyUrl } from './proxy';
 
@@ -55,11 +55,12 @@ export class LaunchApiError extends LaunchError {
     errors: ApiErrorEntry[],
     messages: ErrorMessages = {},
     rawErrors: readonly unknown[] = errors,
+    enveloped = true,
   ) {
     const [primary] = errors;
     super(
       messageForCode(messages, primary?.code) ??
-        (status === HTTP_FORBIDDEN ? PERMISSION_DENIED_MESSAGE : undefined) ??
+        (status === HTTP_FORBIDDEN && enveloped ? PERMISSION_DENIED_MESSAGE : undefined) ??
         rejectedFields(errors) ??
         primary?.message ??
         'The request failed. Try again; if it keeps happening, contact support.',
@@ -114,7 +115,23 @@ export function parseErrorEnvelope(status: number, body: unknown, messages: Erro
 
   const sent: unknown[] = Array.isArray(errors) ? errors : [];
 
-  return new LaunchApiError(status, sent.map(entryFrom), messages, sent);
+  return new LaunchApiError(status, sent.map(entryFrom), messages, sent, Array.isArray(errors));
+}
+
+const EXPIRED_TOKEN_MESSAGE = 'access token is invalid or expired';
+
+export function isExpiredTokenBody(body: unknown): boolean {
+  const { error_message: errorMessage } = (body ?? {}) as { error_message?: unknown };
+
+  return typeof errorMessage === 'string' && errorMessage.includes(EXPIRED_TOKEN_MESSAGE);
+}
+
+export function refusalError(status: number, body: unknown, messages: ErrorMessages = {}): LaunchError {
+  if (status === HTTP_FORBIDDEN && isExpiredTokenBody(body)) {
+    return new SessionExpiredError();
+  }
+
+  return parseErrorEnvelope(status, body, messages);
 }
 
 export const PROXY_ERROR_CODES: readonly string[] = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ERR_BAD_RESPONSE'];
