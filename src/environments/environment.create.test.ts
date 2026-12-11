@@ -17,7 +17,7 @@ const GITHUB_PROJECT = {
 };
 
 const BITBUCKET_PROJECT = {
-  uid: 'proj1',
+  uid: 'uid-from-the-response',
   projectType: 'GITPROVIDER',
   repository: {
     repositoryName: 'acme/shop',
@@ -194,19 +194,39 @@ describe('EnvironmentCreator', () => {
     expect(lines.some((line) => line.includes('│'))).toBe(false);
   });
 
-  it('detects the framework of a Bitbucket project by its project uid, with the repository name unchanged and no namespace', async () => {
-    const { creator, calls } = creatorUnderTest({ project: BITBUCKET_PROJECT });
+  it('detects the framework of a Bitbucket project by the project uid of the request, with the repository name unchanged and no namespace', async () => {
+    const { creator, calls, created } = creatorUnderTest({ project: BITBUCKET_PROJECT });
 
     await creator.create(request({ csAuth: 'disable' }));
 
-    expect(calls[1]).toBe(
+    expect(calls).toEqual([
+      'project {"org":"org1","project":"proj1"}',
       'gitFramework {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","branchName":"develop","projectUid":"proj1"}',
-    );
-    expect(calls).toContain('create');
+      'create',
+      'latest {"org":"org1","project":"proj1","environment":"env9"}',
+      'watch {"org":"org1","project":"proj1","environment":"env9","deployment":"dep1"}',
+      'announce {"deployment":{"uid":"dep1","status":"LIVE"}}',
+    ]);
+    expect(created).toEqual([
+      {
+        org: 'org1',
+        project: 'proj1',
+        input: {
+          name: 'staging',
+          gitBranch: 'develop',
+          buildCommand: 'npm run build',
+          outputDirectory: './.next',
+          frameworkPreset: 'NEXTJS',
+          environmentVariables: [],
+          isStreamingEnabled: false,
+          isContentstackAuthenticationEnabled: false,
+        },
+      },
+    ]);
   });
 
-  it('lists the branches of a Bitbucket project by its project uid, with no namespace', async () => {
-    const { creator, calls, asked } = creatorUnderTest({
+  it('lists the branches of a Bitbucket project by the project uid of the request, with no namespace', async () => {
+    const { creator, calls, asked, created } = creatorUnderTest({
       project: BITBUCKET_PROJECT,
       isTTY: true,
       answers: {
@@ -222,13 +242,40 @@ describe('EnvironmentCreator', () => {
 
     await creator.create(request({ branch: undefined, resMode: undefined }));
 
-    expect(asked[0]).toBe('Choose a branch');
-    expect(calls[1]).toBe(
+    expect(asked).toEqual([
+      'Choose a branch',
+      'Framework preset',
+      'Build command',
+      'Output directory',
+      'Response mode',
+      'Contentstack Authentication',
+      'Add environment variables',
+    ]);
+    expect(calls).toEqual([
+      'project {"org":"org1","project":"proj1"}',
       'branches {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","projectUid":"proj1","limit":100,"skip":0}',
-    );
-    expect(calls[2]).toBe(
       'gitFramework {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","branchName":"main","projectUid":"proj1"}',
-    );
+      'create',
+      'latest {"org":"org1","project":"proj1","environment":"env9"}',
+      'watch {"org":"org1","project":"proj1","environment":"env9","deployment":"dep1"}',
+      'announce {"deployment":{"uid":"dep1","status":"LIVE"}}',
+    ]);
+    expect(created).toEqual([
+      {
+        org: 'org1',
+        project: 'proj1',
+        input: {
+          name: 'staging',
+          gitBranch: 'main',
+          buildCommand: 'npm run build',
+          outputDirectory: './.next',
+          frameworkPreset: 'NEXTJS',
+          environmentVariables: [],
+          isStreamingEnabled: true,
+          isContentstackAuthenticationEnabled: true,
+        },
+      },
+    ]);
   });
 
   it('uploads the data dir without the config file and creates a FileUpload environment from the upload', async () => {

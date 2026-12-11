@@ -63,7 +63,7 @@ function malformedRepository(): Error {
 
 export function gitScopeOf(org: string, repository: ProjectRepository | undefined, projectUid: string): GitScope {
   const { repositoryName, username, gitProvider } = repository ?? {};
-  const provider = gitProvider ?? GIT_PROVIDER_GITHUB;
+  const provider = gitProvider === undefined || isAbsent(gitProvider) ? GIT_PROVIDER_GITHUB : gitProvider;
 
   if (repositoryName === undefined || isAbsent(repositoryName)) {
     throw malformedRepository();
