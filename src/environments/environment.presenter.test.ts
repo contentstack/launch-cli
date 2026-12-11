@@ -78,7 +78,7 @@ describe('environmentDetailRows', () => {
       { field: 'ENVIRONMENT UID', value: 'e1' },
       { field: 'NAME', value: 'production' },
       { field: 'BRANCH', value: 'main' },
-      { field: 'FRAMEWORK', value: 'NEXTJS' },
+      { field: 'FRAMEWORK', value: 'NextJs' },
       { field: 'BUILD COMMAND', value: 'npm run build' },
       { field: 'OUTPUT DIRECTORY', value: './.next' },
       { field: 'SERVER COMMAND', value: 'npm start' },

@@ -3,6 +3,7 @@ import { flagsFor, inputs } from '../../../core/inputs';
 import { EXIT_CANCELLED } from '../../../core/constants';
 import {
   PROJECT_DELETE_QUESTION,
+  PROJECT_DELETE_REQUIREMENT,
   projectDeletedLine,
   projectNotDeletedLine,
 } from '../../../projects/project.presenter';
@@ -28,7 +29,7 @@ export default class ProjectsDelete extends LaunchCommand<typeof deleteInputs> {
 
     await this.services.api.projects.get({ org, project });
 
-    if (!(await this.confirm(PROJECT_DELETE_QUESTION))) {
+    if (!(await this.confirm(PROJECT_DELETE_QUESTION, PROJECT_DELETE_REQUIREMENT))) {
       this.ux.print(projectNotDeletedLine(outputIsTTY));
       this.exit(EXIT_CANCELLED);
     }

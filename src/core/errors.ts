@@ -33,7 +33,7 @@ export class CancelledError extends LaunchError {
   readonly exitCode = EXIT_CANCELLED;
 
   constructor() {
-    super('Cancelled. Nothing was changed.');
+    super('Canceled. Nothing was changed.');
     this.name = 'CancelledError';
   }
 }

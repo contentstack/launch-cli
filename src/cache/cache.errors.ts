@@ -7,7 +7,8 @@ const PURGE_FORBIDDEN_CODE = 'launch.CACHE.PURGE_FORBIDDEN';
 
 const PURGE_FAILED_CODE = 'launch.CACHE.PURGE_FAILED';
 
-const CLI_BUG_MESSAGE = 'The cache purge request could not be sent correctly. This is a bug in the CLI.';
+const CLI_BUG_MESSAGE =
+  'The cache purge request could not be sent correctly. Update the CLI, or contact support if this continues.';
 
 export const CACHE_ERROR_MESSAGES: ErrorMessages = {
   [PURGE_QUOTA_CODE]:

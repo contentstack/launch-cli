@@ -45,7 +45,8 @@ export default class EnvironmentsUpdate extends LaunchCommand<typeof updateInput
 
   async run(): Promise<void> {
     const resolved = this.resolved;
-    const updater = new EnvironmentUpdater(this.services, (question) => this.confirm(question));
+    const confirm = (question: string, requirement: string): Promise<boolean> => this.confirm(question, requirement);
+    const updater = new EnvironmentUpdater(this.services, confirm);
 
     const outcome = await updater.update({
       org: resolved.org,

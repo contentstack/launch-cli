@@ -354,7 +354,7 @@ describe('DeploymentsApi', () => {
     expect(failure.exitCode).toBe(1);
     expect(failure.status).toBe(400);
     expect(failure.code).toBe('launch.DEPLOYMENT.CANCEL_NOT_ALLOWED');
-    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be cancelled because it is no longer in progress.`);
+    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be canceled because it is no longer in progress.`);
     expect(failure.message).not.toBe(CANCEL_NOT_ALLOWED_RAW_MESSAGE);
   });
 
@@ -367,7 +367,7 @@ describe('DeploymentsApi', () => {
       .catch((error: unknown) => error)) as LaunchApiError;
 
     expect(failure.status).toBe(409);
-    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be cancelled because it is no longer in progress.`);
+    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be canceled because it is no longer in progress.`);
   });
 
   it.each([

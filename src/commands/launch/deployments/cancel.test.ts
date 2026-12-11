@@ -80,7 +80,7 @@ describe('launch:deployments:cancel', () => {
     expect(calls).toEqual(['get', 'cancel']);
     expect(got).toEqual([SCOPE]);
     expect(cancelled).toEqual([SCOPE]);
-    expect(lines).toEqual([`✔ Deployment "${UID}" cancelled successfully.`]);
+    expect(lines).toEqual([`✔ Deployment "${UID}" canceled successfully.`]);
   });
 
   it('skips the prompt when --yes was passed and colours the success line when stdout is a terminal', async () => {
@@ -90,10 +90,10 @@ describe('launch:deployments:cancel', () => {
 
     expect(inquired).toEqual([]);
     expect(calls).toEqual(['get', 'cancel']);
-    expect(lines).toEqual([`\u001b[32m✔ Deployment "${UID}" cancelled successfully.\u001b[39m`]);
+    expect(lines).toEqual([`\u001b[32m✔ Deployment "${UID}" canceled successfully.\u001b[39m`]);
   });
 
-  it('says it was not cancelled and exits 3 without sending the cancel when the user declines', async () => {
+  it('says it was not canceled and exits 3 without sending the cancel when the user declines', async () => {
     const { command, lines, calls, cancelled } = commandUnderTest({ answer: false });
 
     const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
@@ -101,7 +101,7 @@ describe('launch:deployments:cancel', () => {
     expect(error.oclif?.exit).toBe(3);
     expect(calls).toEqual(['get']);
     expect(cancelled).toEqual([]);
-    expect(lines).toEqual(['Deployment not cancelled.']);
+    expect(lines).toEqual(['Deployment not canceled.']);
   });
 
   it('exits 2 naming --yes without sending the cancel when there is no terminal', async () => {
@@ -111,7 +111,9 @@ describe('launch:deployments:cancel', () => {
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe(`${QUESTION} Pass --yes to confirm.`);
+    expect(error.message).toBe(
+      `Canceling deployment "${UID}" needs confirmation. Pass --yes to confirm without an interactive terminal.`,
+    );
     expect(inquired).toEqual([]);
     expect(calls).toEqual(['get']);
     expect(cancelled).toEqual([]);

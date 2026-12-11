@@ -138,7 +138,7 @@ describe('promptForProject', () => {
     const { deps, inquired } = fakeDeps([[{ uid: 'a'.repeat(24), name: 'one' }]], answer as string | undefined);
 
     await expect(promptForProject(deps, 'org1')).rejects.toThrow(CancelledError);
-    await expect(promptForProject(deps, 'org1')).rejects.toThrow('Cancelled. Nothing was changed.');
+    await expect(promptForProject(deps, 'org1')).rejects.toThrow('Canceled. Nothing was changed.');
     expect(inquired).toHaveLength(2);
   });
 
