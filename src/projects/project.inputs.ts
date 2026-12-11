@@ -23,13 +23,18 @@ export function projectTypeChoiceOf(value: string): ProjectTypeChoice {
   return oneOf('type', value, PROJECT_TYPE_CHOICES);
 }
 
-export const PROJECT_TYPE_QUESTION = 'Choose a project type to proceed';
+const PROJECT_TYPE_LABELS: Record<ProjectTypeChoice, string> = {
+  GitHub: 'GitHub',
+  FileUpload: 'File upload',
+};
+
+export const PROJECT_TYPE_QUESTION = 'Choose a project type';
 
 export function askProjectType(ux: UxLike): Promise<string> {
   return askOption(
     ux,
     PROJECT_TYPE_QUESTION,
-    PROJECT_TYPE_CHOICES.map((value) => ({ name: `Continue with ${value}`, value })),
+    PROJECT_TYPE_CHOICES.map((value) => ({ name: PROJECT_TYPE_LABELS[value], value })),
   );
 }
 

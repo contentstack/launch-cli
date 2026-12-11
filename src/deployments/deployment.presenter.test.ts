@@ -203,6 +203,30 @@ describe('firstDeploymentFailureMessage', () => {
     );
   });
 
+  it('names the environment by name in the follow-up command when its uid is unknown', () => {
+    expect(
+      firstDeploymentFailureMessage({ org: 'org1', project: 'proj1', environmentName: 'Default', status: 'NONE' }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env "Default"',
+    );
+  });
+
+  it('prefers the environment uid over its name in the follow-up command', () => {
+    expect(
+      firstDeploymentFailureMessage({
+        org: 'org1',
+        project: 'proj1',
+        environmentName: 'Default',
+        environmentUid: 'env9',
+        status: 'NONE',
+      }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env env9',
+    );
+  });
+
   it.each([
     [false, 'The environment "staging" (env9) was created.'],
     [true, 'The environment "staging" (env9) were created.'],

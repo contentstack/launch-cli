@@ -76,7 +76,7 @@ export const environmentFlags = {
   'auto-deploy': Flags.string({
     description: `Deploy on every push, GitHub projects only (${TOGGLE_VALUES.join(' | ')})`,
   }),
-  'cs-auth': Flags.string({ description: `Contentstack Authentication (${TOGGLE_VALUES.join(' | ')})` }),
+  'cs-auth': Flags.string({ description: `Contentstack authentication (${TOGGLE_VALUES.join(' | ')})` }),
   'cache-priming': Flags.string({ description: `Cache priming (${TOGGLE_VALUES.join(' | ')})` }),
   'password-protection': Flags.string({ description: `Password protection (${TOGGLE_VALUES.join(' | ')})` }),
   username: Flags.string({ char: 'u', description: 'Password protection username, with --password-protection enable' }),

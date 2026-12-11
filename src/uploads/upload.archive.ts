@@ -47,7 +47,7 @@ function directoryStats(root: string) {
 }
 
 function noFilesToUpload(root: string): string {
-  return `No files to upload were found in "${root}". Pass your project folder with --data-dir.`;
+  return `No files to upload were found in "${root}". Pass the project folder with --data-dir.`;
 }
 
 function unreadable(relative: string): UsageError {

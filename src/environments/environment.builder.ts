@@ -202,7 +202,7 @@ export class EnvironmentBuilder {
     if (this.services.isTTY) {
       return askOption(
         this.services.ux,
-        'Contentstack Authentication',
+        'Contentstack authentication',
         TOGGLE_VALUES.map((value) => ({ name: value, value })),
         'enable' satisfies ToggleValue,
       );

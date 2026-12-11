@@ -119,8 +119,8 @@ interface Scenario {
 const VARIABLES_PROMPT = 'Add environment variables';
 const SKIP_VARIABLES = 'Skip adding environment variables';
 const CONNECT_URL = 'https://dev11-app.csnonprod.com/#!/launch/settings/connected-accounts';
-const CONNECTION_IDENTIFIED = 'info: GitHub connection identified!';
-const PROJECT_CREATED = 'info: New project created successfully';
+const CONNECTION_IDENTIFIED = 'info: GitHub connection identified.';
+const PROJECT_CREATED = '\u2714 Project created successfully.';
 
 let dataDir: string;
 
@@ -579,8 +579,8 @@ describe('ProjectCreator on the GitHub path', () => {
       expect(printed).toEqual([
         CONNECTION_IDENTIFIED,
         repositoryFound(),
-        'error: GitHub connection not found!',
-        'info: You can connect your GitHub account to the UI using the following URL:',
+        'error: GitHub connection not found.',
+        'info: To connect a GitHub account, open:',
         CONNECT_URL,
       ]);
       expect((failure as GitConnectionMissingError).exitCode).toBe(1);
@@ -601,7 +601,7 @@ describe('ProjectCreator on the GitHub path', () => {
     expect(printed).toEqual([
       CONNECTION_IDENTIFIED,
       repositoryFound(),
-      'error: You are connected to GitHub as "harshi-xyz", which does not own this repository.',
+      'error: The connected GitHub account "harshi-xyz" does not own this repository.',
       `info: This repository belongs to "my-org". Manage your GitHub connections: ${CONNECT_URL}`,
     ]);
     expect(opened).toEqual([]);
@@ -641,7 +641,7 @@ describe('ProjectCreator on the GitHub path', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
-    expect(printed).toContain('error: GitHub connection not found!');
+    expect(printed).toContain('error: GitHub connection not found.');
   });
 
   it('lists every account it is connected to when none of them owns the repository', async () => {
@@ -656,7 +656,7 @@ describe('ProjectCreator on the GitHub path', () => {
     await creator.create(gitRequest()).catch(() => undefined);
 
     expect(printed).toContain(
-      'error: You are connected to GitHub as "harshi-xyz" and "acme-org", which do not own this repository.',
+      'error: The connected GitHub accounts "harshi-xyz" and "acme-org" do not own this repository.',
     );
   });
 
@@ -670,7 +670,7 @@ describe('ProjectCreator on the GitHub path', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
-    expect(printed).toContain('error: GitHub connection not found!');
+    expect(printed).toContain('error: GitHub connection not found.');
   });
 
   it('colours the missing-connection lines only when stdout is a terminal', async () => {
@@ -685,8 +685,8 @@ describe('ProjectCreator on the GitHub path', () => {
     expect(printed).toEqual([
       `\u001b[32m${CONNECTION_IDENTIFIED}\u001b[39m`,
       repositoryFound(true),
-      '\u001b[31merror: GitHub connection not found!\u001b[39m',
-      '\u001b[32minfo: You can connect your GitHub account to the UI using the following URL:\u001b[39m',
+      '\u001b[31merror: GitHub connection not found.\u001b[39m',
+      '\u001b[32minfo: To connect a GitHub account, open:\u001b[39m',
       `\u001b[32m${CONNECT_URL}\u001b[39m`,
     ]);
   });
@@ -734,8 +734,8 @@ describe('ProjectCreator on the GitHub path', () => {
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
     expect((failure as GitConnectionMissingError).exitCode).toBe(1);
     expect(printed).toEqual([
-      'error: GitHub connection not found!',
-      'info: You can connect your GitHub account to the UI using the following URL:',
+      'error: GitHub connection not found.',
+      'info: To connect a GitHub account, open:',
       CONNECT_URL,
     ]);
     expect(opened).toEqual([CONNECT_URL]);
@@ -753,7 +753,7 @@ describe('ProjectCreator on the GitHub path', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
-    expect(printed[0]).toBe('error: GitHub connection not found!');
+    expect(printed[0]).toBe('error: GitHub connection not found.');
     expect(gitCalls).toEqual([]);
   });
 
@@ -781,7 +781,7 @@ describe('ProjectCreator on the GitHub path', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
-    expect(printed[1]).toBe('error: GitHub connection not found!');
+    expect(printed[1]).toBe('error: GitHub connection not found.');
     expect(created).toEqual([]);
   });
 
@@ -817,7 +817,7 @@ describe('ProjectCreator on the GitHub path', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(GitConnectionMissingError);
-    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), 'error: GitHub connection not found!']);
+    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), 'error: GitHub connection not found.']);
     expect(opened).toEqual([]);
   });
 
@@ -892,7 +892,7 @@ describe('ProjectCreator prompting order and refusals', () => {
     await creator.create({ org: ORG, dataDir, configPath: configPathIn(dataDir) });
 
     expect(asked).toEqual([
-      'Choose a project type to proceed',
+      'Choose a project type',
       'Project name',
       'Environment name',
       'Choose a branch',
@@ -900,7 +900,7 @@ describe('ProjectCreator prompting order and refusals', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
     ]);
     expect(everyPrompt).toEqual([...(asked as string[]), VARIABLES_PROMPT]);
   });
@@ -922,7 +922,7 @@ describe('ProjectCreator prompting order and refusals', () => {
 
     await creator.create(gitRequest({ csAuth: undefined }));
 
-    expect(asked).toEqual(['Contentstack Authentication']);
+    expect(asked).toEqual(['Contentstack authentication']);
     expect(askedPayloads[0]).toMatchObject({ default: 'enable' });
     expect(bodyOf(created).environment).toMatchObject({ isContentstackAuthenticationEnabled: false });
   });
@@ -941,7 +941,7 @@ describe('ProjectCreator prompting order and refusals', () => {
     await creator.create({ org: ORG, dataDir, configPath: configPathIn(dataDir) });
 
     expect(uploadArchive).toHaveBeenCalledTimes(1);
-    expect(askedBeforeUpload).toEqual(['Choose a project type to proceed']);
+    expect(askedBeforeUpload).toEqual(['Choose a project type']);
     expect(asked.slice(1, 4)).toEqual(['Project name', 'Environment name', 'Framework preset']);
   });
 
@@ -1284,7 +1284,7 @@ describe('ProjectCreator on the FileUpload path', () => {
     expect((failure as Error).message).toContain('above the 100 MB maximum for an upload');
     expect(calls.signedUploadUrl).toEqual([]);
     expect(uploadArchive).not.toHaveBeenCalled();
-    expect(asked).toEqual(['Choose a project type to proceed']);
+    expect(asked).toEqual(['Choose a project type']);
   });
 
   it('refuses a folder that zips under 1 KB before asking for an upload url, rather than being refused by storage', async () => {
@@ -1411,7 +1411,7 @@ describe('ProjectCreator on the FileUpload path', () => {
 
   it('propagates an upload that fails midway rather than creating a project from it', async () => {
     (uploadArchive as jest.Mock).mockImplementation(async () => {
-      throw new UploadFailedError('Your project files could not be uploaded. Check your network connection and try again.');
+      throw new UploadFailedError('The project files could not be uploaded. Check your network connection and try again.');
     });
     const { creator, created } = harness();
 
@@ -1603,6 +1603,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect((failure as Error).message).toContain('its environment "Default"');
+    expect((failure as Error).message).toContain('--env "Default"');
     expect((failure as Error).message).not.toContain('--environment');
   });
 
@@ -1744,7 +1745,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
     expect(printed).toEqual([
       CONNECTION_IDENTIFIED,
       repositoryFound(),
-      'error: New project creation failed!',
+      'error: New project creation failed.',
       'error: Project name contains characters that are not allowed.',
     ]);
     expect(calls.environments).toEqual([]);
@@ -1994,7 +1995,7 @@ describe('ProjectCreator when the project name is already taken', () => {
 
     await creator.create(gitRequest());
 
-    expect(asked).toEqual(['Would you like to change the project\'s name and try again?', 'Project name']);
+    expect(asked).toEqual(['Change the project name and try again?', 'Project name']);
     expect(askedPayloads[1]).toMatchObject({ default: 'my-repo' });
   });
 
@@ -2017,10 +2018,10 @@ describe('ProjectCreator when the project name is already taken', () => {
     await creator.create(terminalRequest());
 
     expect(printed).toEqual(expect.arrayContaining([
-      'error: New project creation failed!',
-      'error: Duplicate project name identified',
+      'error: New project creation failed.',
+      'error: A project with this name already exists.',
     ]));
-    expect(asked).toEqual(['Would you like to change the project\'s name and try again?', 'Project name']);
+    expect(asked).toEqual(['Change the project name and try again?', 'Project name']);
     expect(askedPayloads[1]).toMatchObject({ default: basename(dataDir) });
     expect(created).toHaveLength(2);
     expect(bodyOf(created.slice(1))).toMatchObject({ name: 'My Site 2', fileUpload: { uploadUid: 'upload-uid' } });
@@ -2036,8 +2037,8 @@ describe('ProjectCreator when the project name is already taken', () => {
     expect((failure as DuplicateProjectNameError).exitCode).toBe(1);
     expect((failure as DuplicateProjectNameError).reported).toBe(true);
     expect(printed.slice(-2)).toEqual([
-      'error: New project creation failed!',
-      'error: Duplicate project name identified',
+      'error: New project creation failed.',
+      'error: A project with this name already exists.',
     ]);
     expect(created).toHaveLength(1);
   });
@@ -2050,8 +2051,8 @@ describe('ProjectCreator when the project name is already taken', () => {
     expect(failure).toBeInstanceOf(DuplicateProjectNameError);
     expect((failure as DuplicateProjectNameError).exitCode).toBe(1);
     expect(printed.slice(-3)).toEqual([
-      'error: New project creation failed!',
-      'error: Duplicate project name identified',
+      'error: New project creation failed.',
+      'error: A project with this name already exists.',
       'info: Change the project name and re-run the command.',
     ]);
     expect(asked).toEqual([]);
@@ -2068,10 +2069,11 @@ describe('ProjectCreator when the project name is already taken', () => {
     const failure = await creator.create(terminalRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(DuplicateProjectNameError);
+    expect((failure as Error).message).toBe('A project with this name already exists.');
     expect(printed.slice(-3)).toEqual([
-      'error: New project creation failed!',
-      'error: Duplicate project name identified',
-      'warn: Reached max project creation retry limit',
+      'error: New project creation failed.',
+      'error: A project with this name already exists.',
+      'warn: Project not created. The name was already taken 4 times.',
     ]);
     expect(created).toHaveLength(4);
   });
@@ -2096,14 +2098,14 @@ describe('ProjectCreator when the project name is already taken', () => {
     await creator.create(uploadRequest()).catch(() => undefined);
 
     expect(printed.slice(-3)).toEqual([
-      '\u001b[31merror: New project creation failed!\u001b[39m',
-      '\u001b[31merror: Duplicate project name identified\u001b[39m',
+      '\u001b[31merror: New project creation failed.\u001b[39m',
+      '\u001b[31merror: A project with this name already exists.\u001b[39m',
       '\u001b[32minfo: Change the project name and re-run the command.\u001b[39m',
     ]);
   });
 
   it.each([
-    ['launch.PROJECT.LIMIT_REACHED', 'error: Launch project limit reached!'],
+    ['launch.PROJECT.LIMIT_REACHED', 'error: Launch project limit reached.'],
     ['launch.DEPLOYMENT.INVALID_FILE_SIZE', 'error: The file must be between 1 KB and 100 MB.'],
     ['launch.DEPLOYMENT.FILE_UPLOAD_FAILED', 'error: The file must be between 1 KB and 100 MB.'],
     ['launch.PROJECT.CREATE_FAILED', 'error: The project could not be created. Try again.'],
@@ -2116,7 +2118,7 @@ describe('ProjectCreator when the project name is already taken', () => {
     expect(failure).toBeInstanceOf(ProjectCreateFailedError);
     expect((failure as ProjectCreateFailedError).exitCode).toBe(1);
     expect((failure as ProjectCreateFailedError).reported).toBe(true);
-    expect(printed.slice(-2)).toEqual(['error: New project creation failed!', cause]);
+    expect(printed.slice(-2)).toEqual(['error: New project creation failed.', cause]);
     expect(asked.filter((question) => String(question).includes('change the project'))).toEqual([]);
   });
 
@@ -2126,7 +2128,7 @@ describe('ProjectCreator when the project name is already taken', () => {
 
     await creator.create(uploadRequest()).catch(() => undefined);
 
-    expect(printed.slice(-2)).toEqual(['error: New project creation failed!', 'error: Something went wrong.']);
+    expect(printed.slice(-2)).toEqual(['error: New project creation failed.', 'error: Something went wrong.']);
   });
 
   it('colours a reported create failure red only when stdout is a terminal', async () => {
@@ -2136,8 +2138,8 @@ describe('ProjectCreator when the project name is already taken', () => {
     await creator.create(uploadRequest()).catch(() => undefined);
 
     expect(printed.slice(-2)).toEqual([
-      '\u001b[31merror: New project creation failed!\u001b[39m',
-      '\u001b[31merror: Launch project limit reached!\u001b[39m',
+      '\u001b[31merror: New project creation failed.\u001b[39m',
+      '\u001b[31merror: Launch project limit reached.\u001b[39m',
     ]);
   });
 
@@ -2146,6 +2148,6 @@ describe('ProjectCreator when the project name is already taken', () => {
     const { creator, printed } = harness({ createFailures: [boom] });
 
     await expect(creator.create(uploadRequest())).rejects.toBe(boom);
-    expect(printed).not.toContain('error: New project creation failed!');
+    expect(printed).not.toContain('error: New project creation failed.');
   });
 });

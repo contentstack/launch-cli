@@ -817,7 +817,7 @@ the prefix V1's `logs/graphql` used) and prints each line as V1 did, `YYYY-MM-DD
 any colour codes the build server put in the message stripped (`stripVTControlCharacters`) so every line is one
 shade, and in green when stdout is a terminal (`styled` in `src/core/style.ts`, plain ANSI codes gated on `outputIsTTY`;
 redirected output stays free of escape codes). Once `POST /projects` succeeds, before the config file is
-written or anything is watched, create prints V1's green `info: New project created successfully`
+written or anything is watched, create prints the green `✔ Project created successfully.`
 (`projectCreatedLine`); a failed create never prints it. On success create then prints V1's
 `Deployment URL: <url>` line - label bold, url blue on a terminal - before the project summary,
 waits `SITE_OPEN_DELAY_MS` (six seconds, V1's wait, because a site opened the moment it reports
@@ -961,7 +961,7 @@ line of its own so it can be copied whole. Those are the colours V1 inherited fr
 gated on `outputIsTTY` like every other drawn thing. As V1 did, create then opens that URL.
 
 **The connection is checked before anything is asked.** V1 looked up the user's GitHub connections right
-after the project type and printed `info: GitHub connection identified!` in green. A GitHub create does
+after the project type and printed `info: GitHub connection identified.` in green. A GitHub create does
 the same through `GET /git-namespaces`, the REST form of V1's `userConnections` query: one GitHub namespace
 with a name is a connection, and it prints that line (`gitConnectionIdentifiedLine`). No such namespace, or
 a missing-connection rejection, takes the three-line path above before the project name is asked for, so a
