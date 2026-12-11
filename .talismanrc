@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: e7c263051eaedd3caad7b0ef676cd4d5b33de9b4187ac88438f2841474ac9385
+  checksum: f76b99954666996c7a905c01341a4749560c59062a63e99ec9b806618d5b812a
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -259,9 +259,9 @@ fileignoreconfig:
 - filename: src/core/project-config.test.ts
   checksum: 949cb2bd94defa44b8800f3232ffbc524d1752267c5451a0cd778b98dd9bdc69
 - filename: src/core/resolve.ts
-  checksum: 9034fd367a409bde09545b372e3dd1e7d0e69b83c7386870dabd7c9c2945344e
+  checksum: aa2d9b3e0ba994093b5c72f062149d2eb340fa38232b667b509fbfa7d3d34fae
 - filename: src/core/resolve.test.ts
-  checksum: 7e300f1d9622e298e91f22e8707abe3c7c677202463372a44238f9927203916f
+  checksum: 0b314b3187013b36c1ceeedc5dd15572156576b7c7d9c3da930dc1fccf8fedb3
 - filename: src/git/local-repository.ts
   checksum: b9091ed135dfebdf590a5412bbfba2b2f96d4a177cf944a20909b93405268e9f
 - filename: test/guards/layering.test.ts
@@ -273,13 +273,13 @@ fileignoreconfig:
 - filename: test/integration/projects-delete.test.ts
   checksum: 6c19b9babbb8eeded4f28ad2cad829e02ca42af1f1f3136de86dcac1e0296adb
 - filename: src/core/launch-command.ts
-  checksum: daa4d7298b3eb7f5540512ae72cfa0034898a1c97f1129c47f1c92d0ec627fa4
+  checksum: 3e1094913ee58a57099bcea73bab993ca50be07e2710d3bc6dae7fc820cf0496
 - filename: src/core/launch-command.test.ts
-  checksum: 106d0c0ebd0c3bac366391264ef34ad4b8c5bffdd58767a5dfef7193b09878ab
+  checksum: ac4a47a0881d119e1dce8c72e1e48cb07d6366e4b4eee71d6f0b75b2a918a01f
 - filename: src/projects/project.inputs.test.ts
   checksum: 6a4b323f9d6f147d0773ec608ce6313442518c1bcaf18f9e86225d5772472c8d
 - filename: test/integration/projects-command-flows.test.ts
-  checksum: e73e87628bf04ad75eade059802ce04d732eb06baad4f68d5936f38ea8ee03db
+  checksum: 56ad4260a87a020e5ce078ae001d0c3c8ac2c2abfb53ae741ac7af53f59c514a
 - filename: src/core/redact.test.ts
   checksum: ae497ea8c3a4c3f12217d2c4c028a1da3d1324e18362d68c355ba8120902bcb3
 - filename: src/commands/launch/projects/list.test.ts
