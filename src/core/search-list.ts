@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 
-import { PROMPT_PAGE_SIZE } from './prompt';
+import { MORE_CHOICES_HINT, PROMPT_PAGE_SIZE } from './prompt';
 import { styled } from './style';
 
 export interface SearchChoice {
@@ -58,7 +58,7 @@ export function startingPointer(list: SearchChoice[], initial: unknown): number 
   return Math.max(index, 0);
 }
 
-export const MORE_CHOICES_HINT = '(Use ↑/↓ to see more options)';
+export { MORE_CHOICES_HINT };
 
 interface Paginator {
   paginate(output: string, active: number, pageSize?: number): string;

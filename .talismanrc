@@ -158,7 +158,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.test.ts
-  checksum: 67750ba0fb6a6c347ead0f800e9dfea3b06c79deb44f41e8fa97ef1497ac7404
+  checksum: 129141545002b62f078d48c129c9f7a128f6024fe56aa0143dad1cb1292baf46
   ignore_detectors:
     - filename
 - filename: src/environments/environment.presenter.ts

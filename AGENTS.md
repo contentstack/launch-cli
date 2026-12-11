@@ -426,13 +426,11 @@ arrow stops at the first and last entry. Upstream, the up and down arrow handler
 bundled inquirer 3 paginator repeats the list three times to look endless, so the wrapper overrides both
 arrow handlers and swaps the paginator for `pageScroller`.
 
-*Every list scrolls the same way.* `registerSearchList` also registers `list` and `checkbox` as
-`launchPaginated` subclasses, so all three prompt types page through `pageScroller` and print
-`(Use ↑/↓ to see more options)` under a list that scrolls. inquirer's own paginator holds the arrow in
-the middle of the page and slides the list under it, then lets the arrow move again near the end;
-`pageScroller` keeps the page still while the arrow moves to its top or bottom row, and only then
-scrolls one row at a time. Each prompt gets its own scroller, since it remembers which row the page
-starts at.
+*Lists and checklists scroll through inquirer 12's own paging.* `list` and `checkbox` are inquirer's own prompts,
+paged from the `loop: false` and `pageSize` that `scrolling` in `src/core/prompt.ts` passes; only `search-list`
+goes through `pageScroller`. inquirer draws no hint, so `scrolling` adds one for more than `PROMPT_PAGE_SIZE`
+choices: each choice carries `MORE_CHOICES_HINT` as its description, which inquirer draws under the page, above the
+tip it prints itself, and a theme dims it. `src/core/prompt.test.ts` pins it through the real registry.
 
 Together these are the prompt-side twin of `oneOf` on the flag side (`--cs-auth yes` has always been
 exit 2); the two now agree, and no prompt module needs its own check.

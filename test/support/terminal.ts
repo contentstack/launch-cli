@@ -1,4 +1,8 @@
-import { terminalUx } from '../../src/core/terminal-ux';
+import { PassThrough } from 'node:stream';
+
+import type { UxLike } from '../../src/core/prompt';
+import { promptLibrary, utilitiesLoader } from '../../src/core/search-list';
+import { libraryUx, terminalUx } from '../../src/core/terminal-ux';
 
 type Stream = NodeJS.ReadStream | NodeJS.WriteStream;
 
@@ -88,4 +92,52 @@ export function answerPrompts(answers: Record<string, unknown>): AnsweredPrompts
   });
 
   return recorded;
+}
+
+export interface RenderedPrompt<T> {
+  answer: T;
+  first: string;
+  rest: string;
+}
+
+const ESCAPE = String.fromCharCode(27);
+const TERMINAL_CODES = new RegExp(`${ESCAPE}\\[[0-9;?]*[A-Za-z]`, 'g');
+
+export function plain(frame: string): string {
+  return frame.replace(TERMINAL_CODES, '');
+}
+
+interface Streams {
+  input: PassThrough;
+  output: PassThrough;
+}
+
+interface PromptModule {
+  (question: unknown): Promise<Record<string, unknown>>;
+  prompts: unknown;
+}
+
+const ENTER = '\r';
+
+export async function throughRegistry<T>(
+  ask: (ux: UxLike) => Promise<T>,
+  typing: string[] = [ENTER],
+): Promise<RenderedPrompt<T>> {
+  const { createPromptModule } = utilitiesLoader()('inquirer') as { createPromptModule(streams: Streams): PromptModule };
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const drawn: string[] = [];
+  const firstDrawn = new Promise<void>((resolve) => output.once('data', () => resolve()));
+  output.on('data', (chunk: Buffer) => drawn.push(chunk.toString()));
+  const module = createPromptModule({ input, output });
+  module.prompts = promptLibrary().prompt.prompts;
+  const answering = ask(libraryUx(() => ({ prompt: async (question) => module(question) }), () => undefined));
+
+  await Promise.race([firstDrawn, answering]);
+  await new Promise((resolve) => setImmediate(resolve));
+  const first = drawn.join('');
+  typing.forEach((text) => input.write(text));
+  const answer = await answering;
+
+  return { answer, first, rest: drawn.join('').slice(first.length) };
 }

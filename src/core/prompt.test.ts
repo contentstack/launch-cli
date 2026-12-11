@@ -2,6 +2,44 @@ import { CancelledError, MissingInputError } from './errors';
 import { PROMPT_PAGE_SIZE, askChoices, askOption, askSecret, askText, needInput } from './prompt';
 import type { UxLike } from './prompt';
 import type { ServiceContext } from './service-context';
+import { MORE_CHOICES_HINT } from './search-list';
+import { plain, throughRegistry } from '../../test/support/terminal';
+
+const HINT = '\u001b[2m(Use ↑/↓ to see more options)\u001b[22m';
+
+function numbered(count: number): { name: string; value: string }[] {
+  return Array.from({ length: count }, (_, index) => ({ name: `Row ${index}`, value: `r${index}` }));
+}
+
+function lines(frame: string): string[] {
+  return plain(frame).split('\n');
+}
+
+function rowsOf(frame: string): string[] {
+  return lines(frame).filter((line) => /Row \d+$/.test(line));
+}
+
+function nameOf(row: string): string {
+  return row.slice(row.lastIndexOf('Row '));
+}
+
+function cursorRows(rows: string[]): string[] {
+  return rows.filter((row) => !row.startsWith(' '));
+}
+
+const SETTING_LABELS = [
+  'Name',
+  'Branch',
+  'Framework preset',
+  'Build command',
+  'Server command',
+  'Output directory',
+  'Response mode',
+  'Auto deploy',
+  'Contentstack Authentication',
+  'Cache priming',
+  'Password protection',
+];
 
 function scriptedUx(answers: unknown[]) {
   const asked: unknown[] = [];
@@ -85,24 +123,124 @@ describe('prompt helpers', () => {
   });
 
   it.each([
+    [2, 2],
     [3, 3],
     [7, 7],
-    [8, 7],
-    [100, 7],
-  ])('shows %i choices %i rows at a time, so a short list is shown whole and a long one scrolls', async (count, rows) => {
-    const { asked, ux } = scriptedUx(['c0']);
-    const choices = Array.from({ length: count }, (_, index) => ({ name: `C${index}`, value: `c${index}` }));
+  ])('asks %i choices as they are, %i rows at a time, with no hint to scroll by', async (count, rows) => {
+    const { asked, ux } = scriptedUx(['r0']);
+    const choices = numbered(count);
 
     await askOption(ux, 'Pick one', choices);
 
-    expect((asked[0] as { pageSize: number }).pageSize).toBe(rows);
+    expect(asked[0]).toEqual({ type: 'list', name: 'value', message: 'Pick one', choices, default: undefined, loop: false, pageSize: rows });
     expect(PROMPT_PAGE_SIZE).toBe(7);
+  });
+
+  it.each([[8], [100]])(
+    'asks %i choices seven rows at a time, each carrying the hint as its description under a dimming theme',
+    async (count) => {
+      const { asked, ux } = scriptedUx(['r0']);
+
+      await askOption(ux, 'Pick one', numbered(count));
+
+      expect(asked[0]).toEqual({
+        type: 'list',
+        name: 'value',
+        message: 'Pick one',
+        choices: numbered(count).map((choice) => ({ ...choice, description: MORE_CHOICES_HINT })),
+        default: undefined,
+        loop: false,
+        pageSize: 7,
+        theme: { style: { description: expect.any(Function) } },
+      });
+    },
+  );
+
+  it('dims the hint the way the paged search list does', async () => {
+    const { asked, ux } = scriptedUx(['r0']);
+
+    await askOption(ux, 'Pick one', numbered(8));
+    const { theme } = asked[0] as { theme: { style: { description(text: string): string } } };
+
+    expect(theme.style.description(MORE_CHOICES_HINT)).toBe(HINT);
   });
 
   it('cancels rather than accepting nothing at a list of options', async () => {
     const { ux } = scriptedUx([undefined]);
 
     await expect(askOption(ux, 'Project type', [{ name: 'a', value: 'a' }])).rejects.toThrow(CancelledError);
+  });
+
+  it('opens a long list on its first seven rows with the cursor on the first, the dimmed hint under them and inquirer\'s own tip kept', async () => {
+    const { answer, first } = await throughRegistry((ux) => askOption(ux, 'Pick one', numbered(11)));
+
+    const drawn = lines(first);
+    const rows = rowsOf(first);
+    expect(rows.map(nameOf)).toEqual(numbered(7).map((choice) => choice.name));
+    expect(cursorRows(rows)).toEqual([rows[0]]);
+    expect(first).not.toContain('Row 7');
+    expect(first).toContain(HINT);
+    expect(drawn.indexOf(MORE_CHOICES_HINT)).toBeGreaterThan(drawn.indexOf(rows[6]));
+    expect(drawn.at(-1)).toContain('↑↓ navigate');
+    expect(answer).toBe('r0');
+  });
+
+  it.each([
+    ['list', (ux: UxLike): Promise<unknown> => askOption(ux, 'Pick', numbered(3))],
+    ['checklist', (ux: UxLike): Promise<unknown> => askChoices(ux, 'Pick', numbered(3), { requireOne: false })],
+  ])('shows every row of a three-choice %s and no hint', async (_, ask) => {
+    const { first } = await throughRegistry(ask);
+
+    expect(rowsOf(first)).toHaveLength(3);
+    expect(first).not.toContain(MORE_CHOICES_HINT);
+  });
+
+  it.each([
+    ['list', (ux: UxLike): Promise<unknown> => askOption(ux, 'Pick', numbered(7))],
+    ['checklist', (ux: UxLike): Promise<unknown> => askChoices(ux, 'Pick', numbered(7), { requireOne: false })],
+  ])('shows every row of a seven-choice %s and no hint', async (_, ask) => {
+    const { first } = await throughRegistry(ask);
+
+    expect(rowsOf(first)).toHaveLength(7);
+    expect(first).not.toContain(MORE_CHOICES_HINT);
+  });
+
+  it.each([
+    ['list', (ux: UxLike): Promise<unknown> => askOption(ux, 'Pick', numbered(8))],
+    ['checklist', (ux: UxLike): Promise<unknown> => askChoices(ux, 'Pick', numbered(8), { requireOne: false })],
+  ])('shows seven rows and the hint for an eight-choice %s', async (_, ask) => {
+    const { first } = await throughRegistry(ask);
+
+    expect(rowsOf(first)).toHaveLength(7);
+    expect(first).not.toContain('Row 7');
+    expect(first).toContain(HINT);
+  });
+
+  it('opens a long list on the last page with the cursor on the last row when that is the initial choice', async () => {
+    const { answer, first } = await throughRegistry((ux) => askOption(ux, 'Pick', numbered(11), 'r10'));
+
+    const rows = rowsOf(first);
+    expect(rows.map(nameOf)).toEqual(numbered(11).slice(4).map((choice) => choice.name));
+    expect(cursorRows(rows)).toEqual([rows[6]]);
+    expect(nameOf(rows[6])).toBe('Row 10');
+    expect(first).toContain(HINT);
+    expect(answer).toBe('r10');
+  });
+
+  it.each([
+    ['list', (ux: UxLike): Promise<unknown> => askOption(ux, 'Pick', numbered(11))],
+    ['checklist', (ux: UxLike): Promise<unknown> => askChoices(ux, 'Pick', numbered(11), { requireOne: false })],
+  ])('leaves only the question and the answer on screen once a %s is answered', async (_, ask) => {
+    const { rest } = await throughRegistry(ask);
+
+    const done = plain(rest).split('\n').filter((line) => line.trim() !== '').at(-1);
+    expect(done).toMatch(/^\S+ Pick/);
+    expect(rest).not.toContain(MORE_CHOICES_HINT);
+    expect(done).not.toContain('Row 1');
+  });
+
+  it('rejects with the prompt\'s own error rather than waiting for a frame when it fails before drawing anything', async () => {
+    await expect(throughRegistry((ux) => askOption(ux, 'Pick', []))).rejects.toThrow('No selectable choices');
   });
 });
 
@@ -184,6 +322,25 @@ describe('askChoices', () => {
     ]);
   });
 
+  it('asks a checklist of eight choices seven rows at a time, each carrying the hint as its description under a dimming theme', async () => {
+    const { asked, ux } = scriptedUx([['r0']]);
+
+    await askChoices(ux, 'Which ones?', numbered(8));
+
+    expect(asked).toEqual([
+      {
+        type: 'checkbox',
+        name: 'value',
+        message: 'Which ones?',
+        choices: numbered(8).map((choice) => ({ ...choice, description: MORE_CHOICES_HINT })),
+        loop: false,
+        pageSize: 7,
+        theme: { style: { description: expect.any(Function) } },
+        validate: expect.any(Function),
+      },
+    ]);
+  });
+
   it('refuses to go on with nothing ticked, saying how to tick, and accepts any ticked answer', async () => {
     const { asked, ux } = scriptedUx([['a']]);
 
@@ -209,5 +366,32 @@ describe('askChoices', () => {
     const { ux } = scriptedUx([answer]);
 
     await expect(askChoices(ux, 'Which ones?', [{ name: 'B', value: 'b' }])).resolves.toEqual([]);
+  });
+
+  it('shows the dimmed hint under the first seven rows of a long checklist and keeps inquirer\'s own tip', async () => {
+    const { first } = await throughRegistry((ux) => askChoices(ux, 'Pick some', numbered(11), { requireOne: false }));
+
+    const drawn = lines(first);
+    const rows = rowsOf(first);
+    expect(rows).toHaveLength(7);
+    expect(first).not.toContain('Row 7');
+    expect(first).toContain(HINT);
+    expect(drawn.indexOf(MORE_CHOICES_HINT)).toBeGreaterThan(drawn.indexOf(rows[6]));
+    expect(drawn.at(-1)).toContain('space select');
+  });
+
+  it('opens a checklist of the settings on its first page, in order, with the cursor on the first row', async () => {
+    const settings = SETTING_LABELS.map((label) => ({ name: label, value: label.toLowerCase() }));
+
+    const { first } = await throughRegistry((ux) =>
+      askChoices(ux, 'Select the fields to update', settings, { requireOne: false }),
+    );
+
+    const rows = lines(first).filter((line) => SETTING_LABELS.some((label) => line.endsWith(label)));
+    expect(rows.map((row) => SETTING_LABELS.find((label) => row.endsWith(label)))).toEqual(SETTING_LABELS.slice(0, 7));
+    expect(cursorRows(rows)).toEqual([rows[0]]);
+    expect(rows[0].endsWith('Name')).toBe(true);
+    expect(first).not.toContain('Cache priming');
+    expect(first).not.toContain('Password protection');
   });
 });

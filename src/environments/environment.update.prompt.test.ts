@@ -1,3 +1,4 @@
+import { MORE_CHOICES_HINT } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { Environment } from './types';
 import { SETTINGS_QUESTION, promptForEnvironmentUpdate } from './environment.update.prompt';
@@ -71,20 +72,21 @@ describe('promptForEnvironmentUpdate', () => {
       name: 'value',
       message: SETTINGS_QUESTION,
       choices: [
-        { name: 'Name', value: 'name' },
-        { name: 'Branch', value: 'branch' },
-        { name: 'Framework preset', value: 'framework' },
-        { name: 'Build command', value: 'buildCmd' },
-        { name: 'Server command', value: 'serverCmd' },
-        { name: 'Output directory', value: 'outputDir' },
-        { name: 'Response mode', value: 'resMode' },
-        { name: 'Auto deploy', value: 'autoDeploy' },
-        { name: 'Contentstack Authentication', value: 'csAuth' },
-        { name: 'Cache priming', value: 'cachePriming' },
-        { name: 'Password protection', value: 'passwordProtection' },
+        { name: 'Name', value: 'name', description: MORE_CHOICES_HINT },
+        { name: 'Branch', value: 'branch', description: MORE_CHOICES_HINT },
+        { name: 'Framework preset', value: 'framework', description: MORE_CHOICES_HINT },
+        { name: 'Build command', value: 'buildCmd', description: MORE_CHOICES_HINT },
+        { name: 'Server command', value: 'serverCmd', description: MORE_CHOICES_HINT },
+        { name: 'Output directory', value: 'outputDir', description: MORE_CHOICES_HINT },
+        { name: 'Response mode', value: 'resMode', description: MORE_CHOICES_HINT },
+        { name: 'Auto deploy', value: 'autoDeploy', description: MORE_CHOICES_HINT },
+        { name: 'Contentstack Authentication', value: 'csAuth', description: MORE_CHOICES_HINT },
+        { name: 'Cache priming', value: 'cachePriming', description: MORE_CHOICES_HINT },
+        { name: 'Password protection', value: 'passwordProtection', description: MORE_CHOICES_HINT },
       ],
       loop: false,
       pageSize: 7,
+      theme: { style: { description: expect.any(Function) } },
       validate: expect.any(Function),
     });
   });
@@ -94,10 +96,27 @@ describe('promptForEnvironmentUpdate', () => {
 
     await promptForEnvironmentUpdate(services, { org: 'org1', project: PROJECT_UID, projectType: 'FILEUPLOAD', current: CURRENT });
 
-    const offered = (asked[0].choices as { value: string }[]).map((choice) => choice.value);
-    expect(offered).not.toContain('branch');
-    expect(offered).not.toContain('autoDeploy');
-    expect(offered).toHaveLength(9);
+    const names = [
+      ['Name', 'name'],
+      ['Framework preset', 'framework'],
+      ['Build command', 'buildCmd'],
+      ['Server command', 'serverCmd'],
+      ['Output directory', 'outputDir'],
+      ['Response mode', 'resMode'],
+      ['Contentstack Authentication', 'csAuth'],
+      ['Cache priming', 'cachePriming'],
+      ['Password protection', 'passwordProtection'],
+    ];
+    expect(asked[0]).toEqual({
+      type: 'checkbox',
+      name: 'value',
+      message: SETTINGS_QUESTION,
+      choices: names.map(([name, value]) => ({ name, value, description: MORE_CHOICES_HINT })),
+      loop: false,
+      pageSize: 7,
+      theme: { style: { description: expect.any(Function) } },
+      validate: expect.any(Function),
+    });
   });
 
   it('asks nothing more and changes nothing when no setting is ticked', async () => {
