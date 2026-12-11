@@ -78,14 +78,17 @@ fileignoreconfig:
   allowed_patterns:
     - "Pass at least one of --name, --description"
 - filename: src/projects/project.presenter.ts
+  checksum: 236f7c733586c3c23ec27f77bb4881376294410fb345c442750051389936a784
   allowed_patterns:
     - "keyof ProjectUpdate"
 - filename: src/projects/project.presenter.test.ts
+  checksum: 14fd5e8a4be21c470c3e9b9fbb91d0864ea4ed844920c916573b13b6bb0c8715
   allowed_patterns:
     - "a1b2c3d4e5f60718293a4b5c"
     - "b2c3d4e5f60718293a4b5c6d"
     - "c3d4e5f60718293a4b5c6d7e"
 - filename: src/projects/projects.api.test.ts
+  checksum: 35e19d621b213388a8de35ef6609f8574533c860fe62211c577d43c284fe753b
   allowed_patterns:
     - "the caller passes neither"
     - "the caller must pass a uid instead"
@@ -135,17 +138,19 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.test.ts
-  checksum: 0662a33f32c55c37c83b884da2e87073b4b6e07614f38a3cd0c00166a6c829a9
+  checksum: b7ed33d2103755c3d480b844a8581f8bebed4ba45ba4b2153a3dc52ca9165d8a
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.ts
+  checksum: 6d88e67c59a006ed90b21ce41a4d717085c94d9e9088c2031863f6f3ba31441b
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.test.ts
+  checksum: 9cad1bd221bcfe3652434f5ad76f85848f60ab543e93d9ce0df3e5d2186376f1
   ignore_detectors:
     - filename
 - filename: src/environments/environment.rules.ts
-  checksum: 34a2650d10ba2b892e17bde5d8f0947afe5ed669b46be0b4d527c39349c8dcf8
+  checksum: 9249178e6c5e0aba5e4ce33e67186acc3207bc0366a64ad9fd83b5f502eaf423
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.ts
@@ -336,7 +341,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 47317e2767ecf41a22f3ba728f2c5a8098f8d17879af095199504e4eab54081f
+  checksum: 914eec8b18685c5e5c8298617f69f90a77e12692cce05f42f088d1e5c1cf8922
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
@@ -493,24 +498,14 @@ fileignoreconfig:
   checksum: 2a8df02d571a14f88fc9127eef0359dbbf5e8c61331466bb22143dfd4745d7ce
 - filename: src/deployments/deployment.inputs.ts
   checksum: c4cae8a809839d4923b49d90a743e532f805117a978cb8e4c3bf5d8deac1874a
-- filename: src/environments/environment.create.test.ts
-  checksum: 320c80c82dfdbfc9090d061e432ac6b62be25a7c10efa481640aba43e4076a14
-- filename: src/environments/environment.create.ts
-  checksum: 6d88e67c59a006ed90b21ce41a4d717085c94d9e9088c2031863f6f3ba31441b
 - filename: src/environments/environment.rules.test.ts
-  checksum: 93df1cfca2055e40cca230431a24906e31cbe6a8c18a096181789bd517eedb97
+  checksum: 581df3caddcef5b2a85e3cec70607b4d419d3e799dc5a7d9b0392afad98f2516
 - filename: src/git/git.api.test.ts
-  checksum: 6ff25dc4a55e12d8c097070ec2e943e44f609f2630654324e443a90964b278a4
+  checksum: a1466277a01c4b90269688a9670190a8a271ce4b57827633133f69d70de70bee
 - filename: src/git/git.prompt.ts
   checksum: 1a798eff484ceef3b8ba652ca346931474e2138282725d8d8145698d17939ac9
 - filename: src/git/git.provider.ts
-  checksum: ae05f2313191c68ebd45fb8789a030d51ef18aa2069adafac3cf5706c630d7c5
+  checksum: 7ac1c17506229e57a7fc897b42cb91c77a121e5dd543ae27fd99009c0ceb764f
 - filename: src/git/types.ts
   checksum: a05f6f08232a1e9ff32f37c695dd91494e0a7d2206871a1754eced6f07a51dc1
-- filename: src/projects/project.presenter.test.ts
-  checksum: 956a093041e4a479cb9474ae0e87b889678f984c86bcf53e2cf2a8c18984c3dc
-- filename: src/projects/project.presenter.ts
-  checksum: 236f7c733586c3c23ec27f77bb4881376294410fb345c442750051389936a784
-- filename: src/projects/projects.api.test.ts
-  checksum: 311dc38091860a78bbade6edbbe4fac17def89e7de0ef1fadf871755ca9e5795
 version: "1.0"
