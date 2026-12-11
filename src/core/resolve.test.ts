@@ -6,7 +6,7 @@ import type { AnyInputs } from './inputs';
 import { inputs } from './inputs';
 import * as resolutionModule from '../resources';
 import type { AnyResolutionSpec } from './resolution';
-import { resolveInputs, resolveInputsTraced } from './resolve';
+import { resolveInputs, resolveInputsTraced, sourcesOfFailure } from './resolve';
 import { atLeastOneOf, exactlyOneOf } from './rules';
 
 const ORG_UID = 'blt1111111111111111';
@@ -872,5 +872,150 @@ describe('resolveInputsTraced', () => {
       resolved: { org: 'from-config', limit: 100, skip: 5 },
       sources: { org: 'config', limit: 'default', skip: 'flag' },
     });
+  });
+});
+
+describe('sourcesOfFailure', () => {
+  async function failureOf(promise: Promise<unknown>): Promise<unknown> {
+    return promise.then(
+      () => {
+        throw new Error('expected the resolution to fail');
+      },
+      (error: unknown) => error,
+    );
+  }
+
+  it('carries the config sources taken before a required input turned out missing', async () => {
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: {}, project: {}, env: { required: true } }), {
+        parsed: {},
+        projectConfig: { organizationUid: ORG_UID, uid: PROJECT_UID },
+        services: services(),
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(MissingInputError);
+    expect((failure as MissingInputError).flag).toBe('env');
+    expect(sourcesOfFailure(failure)).toEqual({ org: 'config', project: 'config' });
+  });
+
+  it('counts a project uid read from the config file even though the project then turned out to belong to another organization', async () => {
+    const lookedUp: unknown[] = [];
+    const stale = services();
+    stale.api.projects.get = async (params: { org: string; project: string }) => {
+      lookedUp.push(params);
+      return { uid: params.project, organizationUid: ORG_FROM_FLAG };
+    };
+
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: { required: true }, project: { required: true } }), {
+        parsed: {},
+        projectConfig: { organizationUid: ORG_UID, uid: PROJECT_UID },
+        services: stale,
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe(`No project with UID "${PROJECT_UID}" found in this organization.`);
+    expect(lookedUp).toEqual([{ org: ORG_UID, project: PROJECT_UID }]);
+    expect(sourcesOfFailure(failure)).toEqual({ org: 'config', project: 'config' });
+  });
+
+  it('carries the sources taken so far when a project flag names no project', async () => {
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: { required: true }, project: { required: true } }), {
+        parsed: { project: 'ghost' },
+        projectConfig: { organizationUid: ORG_UID, uid: PROJECT_UID },
+        services: services(),
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('No project named "ghost" found in this organization.');
+    expect(sourcesOfFailure(failure)).toEqual({ org: 'config' });
+  });
+
+  it('carries no source and never reads the config file when the org flag is a name', async () => {
+    const loaded: string[] = [];
+
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: { required: true }, project: {} }), {
+        parsed: { org: 'acme' },
+        projectConfig: () => {
+          loaded.push('read');
+          return { organizationUid: ORG_UID, uid: PROJECT_UID };
+        },
+        services: services(),
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('--org accepts an organization UID, not a name.');
+    expect(sourcesOfFailure(failure)).toEqual({});
+    expect(loaded).toEqual([]);
+  });
+
+  it.each([null, '', '   '])('carries no source when the organizationUid in the config file is %j', async (blank) => {
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: { required: true } }), {
+        parsed: {},
+        projectConfig: { organizationUid: blank },
+        services: services(),
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(MissingInputError);
+    expect((failure as MissingInputError).flag).toBe('org');
+    expect(sourcesOfFailure(failure)).toEqual({});
+  });
+
+  it('keeps every source gathered when a cross-flag rule fails after all inputs resolved', async () => {
+    const asked: unknown[] = [];
+    const prompting = services({ isTTY: true });
+    prompting.ux.inquire = (async (question: unknown) => {
+      asked.push(question);
+      return 'FileUpload';
+    }) as UxLike['inquire'];
+
+    const failure = await failureOf(
+      resolveInputsTraced(inputs({ org: {}, type: {}, limit: {} }), {
+        parsed: {},
+        projectConfig: { organizationUid: ORG_UID },
+        services: prompting,
+        rules: [exactlyOneOf('org', 'type')],
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect(String(failure)).toContain('exactly one of --org, --type');
+    expect(asked).toHaveLength(1);
+    expect(sourcesOfFailure(failure)).toEqual({ org: 'config', type: 'prompt', limit: 'default' });
+  });
+
+  it('hands back the very error the normalizer threw, unchanged, from both resolve entry points', async () => {
+    const thrown = new UsageError('--org accepts an organization UID, not a name.');
+    const original = resolutionModule.resolutionTable.org;
+    const failing = { ...resolutionModule.resolutionTable, org: { ...original, normalize: async () => { throw thrown; } } };
+    const args = { parsed: { org: ORG_UID }, projectConfig: {}, services: services() };
+    const spec = inputs({ org: { required: true } });
+
+    const fromResolve = await failureOf(withResolution(failing, () => resolveInputs(spec, args)));
+    const fromTraced = await failureOf(withResolution(failing, () => resolveInputsTraced(spec, args)));
+
+    expect(fromResolve).toBe(thrown);
+    expect(fromTraced).toBe(thrown);
+    expect(thrown.exitCode).toBe(2);
+    expect(thrown.message).toBe('--org accepts an organization UID, not a name.');
+  });
+
+  it('answers with no sources for an error the resolver did not raise', () => {
+    const unrelated = new Error('unrelated');
+    const notAnObject = 'not an error object';
+
+    const fromError = sourcesOfFailure(unrelated);
+    const fromString = sourcesOfFailure(notAnObject);
+
+    expect(fromError).toEqual({});
+    expect(fromString).toEqual({});
   });
 });
