@@ -123,7 +123,7 @@ fileignoreconfig:
   allowed_patterns:
     - "assertArray\\(response, key, `\\$\\{key\\} response`\\)"
 - filename: src/environments/environment.inputs.ts
-  checksum: aad346ce288f2f72c7e88c3cea21e9bd6939dfc3c76d1cf997688cd31fcbf460
+  checksum: 15455f477f37ef0cd5f6b3ca194c8ecce34e11dda46d065080950cbcb8498ad0
   ignore_detectors:
     - filename
 - filename: src/environments/environment.builder.ts
@@ -182,7 +182,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.inputs.test.ts
-  checksum: 84a4bfb957f641716113f79890b4c03ff519a173baffa1fbf93235b8702f85bc
+  checksum: b530a14faffbef1d58ca2b84014ff7ed9dbea9e651549a0a2a25ec235dc6db9c
   ignore_detectors:
     - filename
 - filename: src/core/inputs.ts
@@ -341,7 +341,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 914eec8b18685c5e5c8298617f69f90a77e12692cce05f42f088d1e5c1cf8922
+  checksum: 80c07f6416eb9b5f3fb0d1232530d18d5b11c394625bdeb0a0c21e8f6bda2290
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
@@ -451,7 +451,7 @@ fileignoreconfig:
 - filename: src/deployments/deployment.create.ts
   checksum: 2044e6a21776dd17e9cf54b9a0316da8ac433ecb79b33415fc2475e1a850e0ff
 - filename: src/commands/launch/deployments/create.test.ts
-  checksum: 5d6812f3f7aadf3be311827a292088306ed39f9267dae3650840fab28af204ab
+  checksum: 8fc768aaa1943bb2607d8fea8554ed4ece618caee8213fd807febd57df356bf4
 - filename: src/deployments/deployment.create.test.ts
   checksum: e770feb5743df3dc299a222d2d8f3ac100b130bb9f6e1c86d06f7367e3374131
 - filename: test/integration/deployments-rollback.test.ts
