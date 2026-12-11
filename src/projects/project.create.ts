@@ -168,7 +168,7 @@ export class ProjectCreator {
     colour: boolean,
   ): Promise<IdentifiedProject> {
     if (renames >= PROJECT_RENAME_ATTEMPTS) {
-      this.services.ux.print(renameRetryLimitLine(colour));
+      this.services.ux.print(renameRetryLimitLine(PROJECT_RENAME_ATTEMPTS + 1, colour));
       throw new DuplicateProjectNameError();
     }
 

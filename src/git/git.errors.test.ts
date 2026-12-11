@@ -50,7 +50,7 @@ describe('GitConnectionMissingError', () => {
   it('names the provider, exits 1, and reports itself as already printed', () => {
     const failure = new GitConnectionMissingError('GitHub', 'https://app.example.test/accounts');
 
-    expect(failure.message).toBe('GitHub connection not found!');
+    expect(failure.message).toBe('GitHub connection not found.');
     expect(failure.name).toBe('GitConnectionMissingError');
     expect(failure.exitCode).toBe(EXIT_RUNTIME);
     expect(failure.reported).toBe(true);

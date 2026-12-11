@@ -66,7 +66,7 @@ export class GitConnectionMissingError extends LaunchError {
   readonly connectUrl?: string;
 
   constructor(provider: string, connectUrl?: string) {
-    super(`${provider} connection not found!`);
+    super(`${provider} connection not found.`);
     this.name = 'GitConnectionMissingError';
     this.connectUrl = connectUrl;
   }

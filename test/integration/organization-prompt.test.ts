@@ -241,7 +241,7 @@ describe('integration: the organization prompt', () => {
     expect(scoped.isDone()).toBe(true);
     expect(projects.isDone()).toBe(true);
     expect(inquired).toEqual([]);
-    expect(stdout).toContain(`Using the organization your OAuth session is scoped to: Acme Production (${ORG_UID}).`);
+    expect(stdout).toContain(`Using the OAuth session's organization: Acme Production (${ORG_UID}).`);
     expect(onWire).toEqual([]);
   });
 

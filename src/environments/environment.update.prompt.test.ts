@@ -67,7 +67,7 @@ describe('promptForEnvironmentUpdate', () => {
 
     await promptForEnvironmentUpdate(services, githubContext());
 
-    expect(SETTINGS_QUESTION).toBe('Select the fields to update:');
+    expect(SETTINGS_QUESTION).toBe('Choose the fields to update');
     expect(asked[0]).toEqual({
       type: 'checkbox',
       name: 'value',
@@ -81,7 +81,7 @@ describe('promptForEnvironmentUpdate', () => {
         { name: 'Output directory', value: 'outputDir', description: MORE_CHOICES_HINT },
         { name: 'Response mode', value: 'resMode', description: MORE_CHOICES_HINT },
         { name: 'Auto deploy', value: 'autoDeploy', description: MORE_CHOICES_HINT },
-        { name: 'Contentstack Authentication', value: 'csAuth', description: MORE_CHOICES_HINT },
+        { name: 'Contentstack authentication', value: 'csAuth', description: MORE_CHOICES_HINT },
         { name: 'Cache priming', value: 'cachePriming', description: MORE_CHOICES_HINT },
         { name: 'Password protection', value: 'passwordProtection', description: MORE_CHOICES_HINT },
       ],
@@ -189,7 +189,7 @@ describe('promptForEnvironmentUpdate', () => {
     const { services } = servicesAnswering({
       [SETTINGS_QUESTION]: ['autoDeploy', 'csAuth', 'passwordProtection'],
       'Auto deploy': 'enable',
-      'Contentstack Authentication': 'enable',
+      'Contentstack authentication': 'enable',
       'Password protection': 'disable',
     });
 
@@ -251,7 +251,7 @@ describe('promptForEnvironmentUpdate', () => {
   });
 
   it('sends the Contentstack Authentication answer even when it matches the current setting', async () => {
-    const { services } = servicesAnswering({ [SETTINGS_QUESTION]: ['csAuth'], 'Contentstack Authentication': 'disable' });
+    const { services } = servicesAnswering({ [SETTINGS_QUESTION]: ['csAuth'], 'Contentstack authentication': 'disable' });
 
     await expect(promptForEnvironmentUpdate(services, githubContext())).resolves.toEqual({ csAuth: 'disable' });
   });

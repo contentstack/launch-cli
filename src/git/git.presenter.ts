@@ -7,7 +7,7 @@ import type { GitRepository } from './types';
  * copied whole. It is three lines rather than one because the URL is the answer, not a detail.
  */
 export function gitConnectionLines(provider: string, connectUrl: string | undefined, colour: boolean): string[] {
-  const lines = [styled(`error: ${provider} connection not found!`, 'red', colour)];
+  const lines = [styled(`error: ${provider} connection not found.`, 'red', colour)];
 
   if (connectUrl === undefined) {
     return lines;
@@ -15,7 +15,7 @@ export function gitConnectionLines(provider: string, connectUrl: string | undefi
 
   return [
     ...lines,
-    styled(`info: You can connect your ${provider} account to the UI using the following URL:`, 'green', colour),
+    styled(`info: To connect a ${provider} account, open:`, 'green', colour),
     styled(connectUrl, 'green', colour),
   ];
 }
@@ -38,12 +38,13 @@ export function namespaceNotConnectedLines(
   connectUrl: string | undefined,
   colour: boolean,
 ): string[] {
+  const subject = connected.length === 1 ? 'account' : 'accounts';
   const owns = connected.length === 1 ? 'does not own' : 'do not own';
   const manage = connectUrl === undefined ? '' : ` Manage your GitHub connections: ${connectUrl}`;
 
   return [
     styled(
-      `error: You are connected to GitHub as ${quotedList(connected)}, which ${owns} this repository.`,
+      `error: The connected GitHub ${subject} ${quotedList(connected)} ${owns} this repository.`,
       'red',
       colour,
     ),
@@ -52,7 +53,7 @@ export function namespaceNotConnectedLines(
 }
 
 export function gitConnectionIdentifiedLine(provider: string, colour: boolean): string {
-  return styled(`info: ${provider} connection identified!`, 'green', colour);
+  return styled(`info: ${provider} connection identified.`, 'green', colour);
 }
 
 export function localRepositoryLine(repoName: string, root: string, colour: boolean): string {

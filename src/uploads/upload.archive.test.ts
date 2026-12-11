@@ -583,7 +583,7 @@ describe('project archive', () => {
 
     expect(() => archiveDirectory(missing)).toThrow(UsageError);
     expect(() => archiveDirectory(missing)).toThrow(
-      `No files to upload were found in "${missing}". Pass your project folder with --data-dir.`,
+      `No files to upload were found in "${missing}". Pass the project folder with --data-dir.`,
     );
   });
 
@@ -610,13 +610,13 @@ describe('project archive', () => {
     mkdirSync(empty);
 
     expect(message(join(root, 'no-such-folder'))).toBe(
-      'No files to upload were found in "<dir>". Pass your project folder with --data-dir.',
+      'No files to upload were found in "<dir>". Pass the project folder with --data-dir.',
     );
     expect(message(join(root, 'index.html'))).toBe(
-      'No files to upload were found in "<dir>". Pass your project folder with --data-dir.',
+      'No files to upload were found in "<dir>". Pass the project folder with --data-dir.',
     );
     expect(message(empty)).toBe(
-      'No files to upload were found in "<dir>". Pass your project folder with --data-dir.',
+      'No files to upload were found in "<dir>". Pass the project folder with --data-dir.',
     );
   });
 
@@ -631,7 +631,7 @@ describe('project archive', () => {
     file('.cs-launch.json', '{}');
 
     expect(() => archiveDirectory(root)).toThrow(
-      `No files to upload were found in "${root}". Pass your project folder with --data-dir.`,
+      `No files to upload were found in "${root}". Pass the project folder with --data-dir.`,
     );
   });
 

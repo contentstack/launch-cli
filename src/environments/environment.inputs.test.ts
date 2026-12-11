@@ -49,6 +49,12 @@ describe('environment inputs', () => {
     ]);
   });
 
+  it('describes the --cs-auth flag with Contentstack authentication in sentence case', () => {
+    expect(environmentFlags['cs-auth'].description).toBe(
+      `Contentstack authentication (${TOGGLE_VALUES.join(' | ')})`,
+    );
+  });
+
   it('declares no flag as required, so the resolution chain can still supply it', () => {
     for (const flag of Object.values(environmentFlags)) {
       expect((flag as { required?: boolean }).required).toBeFalsy();
