@@ -727,6 +727,10 @@ the one style here that means neither success (green) nor warning (yellow) - and
 with or without a terminal, and says nothing when every value came from a flag, a prompt or a
 default. `resolveInputsTraced` is what reports where each value came from; `resolveInputs` is the
 same resolution without the sources.
+The notice is also printed before a resolution error, naming every input whose value was read from the file
+before the failure, even one whose lookup then rejected it (`sourcesOfFailure` in `src/core/resolve.ts` reads them
+off the error, which is otherwise untouched). On that path `resolveLaunchContext` writes it itself, because `init`
+never returns; it is not written when the error is a `CancelledError` (Ctrl-C at a prompt).
 
 The store's second constructor argument says whether the path was one the **user named**.
 At the implicit default path a missing or unreadable file is simply an empty config; at a

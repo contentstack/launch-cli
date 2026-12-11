@@ -9,13 +9,13 @@ import type { ProjectConfig } from './project-config';
 import { ProjectConfigStore, configSourceNotice } from './project-config';
 import type { RegionLike } from './region';
 import { resolveLaunchHubUrl } from './region';
-import { FlagValueError, LaunchError, UsageError } from './errors';
+import { CancelledError, FlagValueError, LaunchError, UsageError } from './errors';
 import type { FlagKey } from '../resources';
 import { catalog, resolutionTable } from '../resources';
 import type { AnyInputs, Resolved } from './inputs';
-import { resolveInputsTraced } from './resolve';
+import { resolveInputsTraced, sourcesOfFailure } from './resolve';
 import { isAbsent } from './values';
-import type { Rule } from './rules';
+import type { InputSources, Rule } from './rules';
 import { cancelOnInterrupt } from './interruptible-ux';
 import { refusePasswordOnArgv } from './password-argv';
 import type { UxLike } from './prompt';
@@ -77,15 +77,34 @@ export async function resolveLaunchContext<S extends AnyInputs>(
         : projectConfigLoader(new ProjectConfigStore(configPath, named, skipFlags), named),
     services,
     rules: args.rules,
+  }).catch((error: unknown) => {
+    if (!(error instanceof CancelledError)) {
+      const notice = configNoticeOf(sourcesOfFailure(error), configPath, args.outputIsTTY);
+
+      if (notice !== undefined) {
+        writeToStderr(notice);
+      }
+    }
+
+    throw error;
   });
 
+  const configNotice = configNoticeOf(sources, configPath, args.outputIsTTY);
+
+  return { services, resolved, dataDir, configPath, configNotice };
+}
+
+function configNoticeOf(
+  sources: InputSources,
+  configPath: string,
+  outputIsTTY: boolean | undefined,
+): string | undefined {
   const configLabels = Object.entries(sources)
     .filter(([, source]) => source === 'config')
     .map(([key]) => resolutionTable[key as FlagKey].configLabel)
     .filter((label): label is string => label !== undefined);
-  const configNotice = configSourceNotice(configLabels, resolvePath(configPath), args.outputIsTTY === true);
 
-  return { services, resolved, dataDir, configPath, configNotice };
+  return configSourceNotice(configLabels, resolvePath(configPath), outputIsTTY === true);
 }
 
 export function projectConfigLoader(store: ProjectConfigStore, named: boolean): ProjectConfig | (() => ProjectConfig) {

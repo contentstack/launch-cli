@@ -12,6 +12,7 @@ import { answerPrompts, CTRL_C, pretendTerminal, stubPrompts } from '../support/
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
 
 import getFixture from '../fixtures/project-get.json';
+import environmentsFixture from '../fixtures/environments-list.json';
 import listFixture from '../fixtures/projects-list.json';
 
 const LAUNCH_HUB_URL = 'https://launch-api.integration.test';
@@ -196,6 +197,57 @@ describe('integration: end-to-end command flows', () => {
     expect(error).toBeUndefined();
     expect(scope.isDone()).toBe(true);
     expect(stdout).toContain('\u2502  NAME            \u2502  TYPE         \u2502  PROJECT UID               \u2502  DESCRIPTION  \u2502');
+  });
+
+  it('prints the config file notice before the error when an environment the folder config cannot supply does not exist', async () => {
+    useSession(basicSession());
+    const { dir } = projectFolder({ project: { organizationUid: ORG_UID, uid: PROJECT_UID } });
+    jest.spyOn(process, 'cwd').mockReturnValue(dir);
+    const project = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get(`/manage/projects/${PROJECT_UID}`)
+      .query({})
+      .reply(200, getFixture);
+    const environments = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get(`/manage/projects/${PROJECT_UID}/environments`)
+      .query({ limit: '100', skip: '0' })
+      .reply(200, environmentsFixture);
+
+    const { error, stdout, stderr } = await runLaunch(['launch:env:get', '--env', 'does-not-exist']);
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect([project.isDone(), environments.isDone()]).toEqual([true, true]);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      `Using the organization and project UIDs from ${join(dir, PROJECT_CONFIG_FILE)}.\n` +
+        'error: No environment named "does-not-exist" found in this project.\n',
+    );
+  });
+
+  it('prints the config file notice before the error when --env is missing and the config file named by --config supplied the rest', async () => {
+    useSession(basicSession());
+    const { path } = projectFolder({ main: { organizationUid: ORG_UID, uid: PROJECT_UID } }, 'elsewhere.json');
+    const project = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get(`/manage/projects/${PROJECT_UID}`)
+      .query({})
+      .reply(200, getFixture);
+    const environments = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get(`/manage/projects/${PROJECT_UID}/environments`)
+      .query(true)
+      .reply(200, environmentsFixture);
+
+    const { error, stdout, stderr } = await runLaunch(['launch:env:get', '--config', path]);
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect([project.isDone(), environments.isDone()]).toEqual([true, false]);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      `Using the organization and project UIDs from ${path}.\n` +
+        'error: Missing required value for --env. Pass --env.\n',
+    );
   });
 
   it('prefers an org passed on argv over the one the project folder config holds', async () => {

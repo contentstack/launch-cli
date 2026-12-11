@@ -22,6 +22,7 @@ import { pretendTerminal, stdinReportingTTY, stdoutReportingTTY } from '../../te
 
 const ORG_UID = 'blt1111111111111111';
 const ORG_FROM_FLAG = 'blt2222222222222222';
+const PROJECT_FROM_CONFIG = 'a'.repeat(24);
 
 class Probe extends LaunchCommand {
   static flags = {};
@@ -572,6 +573,25 @@ class ProbeWithOrg extends LaunchCommand {
   }
 }
 
+class ProbeWithOrgAndType extends LaunchCommand {
+  static flags = {};
+  static inputs = { org: {}, type: {}, limit: {} };
+  static rules = [exactlyOneOf('org', 'type')];
+
+  async run(): Promise<void> {
+    return undefined;
+  }
+}
+
+class ProbeWithOrgAndProject extends LaunchCommand {
+  static flags = {};
+  static inputs = { org: {}, project: { required: true } };
+
+  async run(): Promise<void> {
+    return undefined;
+  }
+}
+
 describe('LaunchCommand.init config file notice', () => {
   const tempDirs: string[] = [];
 
@@ -580,23 +600,46 @@ describe('LaunchCommand.init config file notice', () => {
     tempDirs.length = 0;
   });
 
-  async function initInFolderHoldingAnOrg(
+  type Layout = 'cwd' | 'data-dir' | 'config';
+
+  interface InitOptions {
+    layout?: Layout;
+    command?: new (argv: string[], config: never) => LaunchCommand;
+    contents?: unknown;
+    inquire?: UxLike['inquire'];
+  }
+
+  async function initWithConfig(
     flags: Record<string, unknown>,
-  ): Promise<{ printed: string[]; stderr: string[]; configFile: string }> {
+    {
+      layout = 'cwd',
+      command = ProbeWithOrg,
+      contents = { project: { organizationUid: 'org-from-cwd' } },
+      inquire = async () => undefined as never,
+    }: InitOptions = {},
+  ): Promise<{ failure: unknown; printed: string[]; stderr: string[]; configFile: string }> {
     const dir = mkdtempSync(join(tmpdir(), 'launch-cli-'));
     tempDirs.push(dir);
-    writeFileSync(join(dir, PROJECT_CONFIG_FILE), JSON.stringify({ project: { organizationUid: 'org-from-cwd' } }));
-    jest.spyOn(process, 'cwd').mockReturnValue(dir);
+    const configFile = join(dir, layout === 'config' ? 'named.json' : PROJECT_CONFIG_FILE);
+    writeFileSync(configFile, JSON.stringify(contents));
+    const layoutFlags: Record<Layout, Record<string, unknown>> = {
+      cwd: {},
+      'data-dir': { 'data-dir': dir },
+      config: { config: configFile },
+    };
+    jest.spyOn(process, 'cwd').mockReturnValue(layout === 'cwd' ? dir : tmpdir());
     jest.spyOn(authHandler, 'isAuthenticated').mockReturnValue(true);
-    const instance = new ProbeWithOrg([], {} as never);
+    const instance = new command([], {} as never);
     Object.defineProperty(instance, 'launchRegion', {
       value: { launchHubUrl: 'https://launch-api.test' },
       configurable: true,
     });
     Object.defineProperty(instance, 'config', { value: { userAgent: 'cli/2.0.0' }, configurable: true });
-    (instance as unknown as { parse: jest.Mock }).parse = jest.fn().mockResolvedValue({ flags });
+    (instance as unknown as { parse: jest.Mock }).parse = jest
+      .fn()
+      .mockResolvedValue({ flags: { ...layoutFlags[layout], ...flags } });
     const printed: string[] = [];
-    const ux: UxLike = { print: (message) => printed.push(message), inquire: async () => undefined as never };
+    const ux: UxLike = { print: (message) => printed.push(message), inquire };
     Object.defineProperty(instance, 'ux', { value: ux, configurable: true });
     const stderr: string[] = [];
     jest.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
@@ -604,14 +647,18 @@ describe('LaunchCommand.init config file notice', () => {
       return true;
     });
 
-    await instance.init();
+    const failure = await instance.init().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
 
-    return { printed, stderr, configFile: join(dir, PROJECT_CONFIG_FILE) };
+    return { failure, printed, stderr, configFile: resolvePath(configFile) };
   }
 
   it('writes the notice to stderr, never stdout, when a value came from the config file', async () => {
-    const { printed, stderr, configFile } = await initInFolderHoldingAnOrg({});
+    const { failure, printed, stderr, configFile } = await initWithConfig({});
 
+    expect(failure).toBeUndefined();
     expect(stderr).toEqual([`Using the organization UID from ${configFile}.\n`]);
     expect(printed).toEqual([]);
   });
@@ -619,18 +666,150 @@ describe('LaunchCommand.init config file notice', () => {
   it('colours only the config file path cyan when stdout is a terminal', async () => {
     const restore = stdoutReportingTTY(true);
 
-    const { printed, stderr, configFile } = await initInFolderHoldingAnOrg({});
-    restore();
+    const { failure, printed, stderr, configFile } = await initWithConfig({}).finally(restore);
 
+    expect(failure).toBeUndefined();
     expect(stderr).toEqual([`Using the organization UID from \u001b[36m${configFile}\u001b[39m.\n`]);
     expect(printed).toEqual([]);
   });
 
   it('prints nothing when every value came from a flag', async () => {
-    const { printed, stderr } = await initInFolderHoldingAnOrg({ org: ORG_FROM_FLAG });
+    const { failure, printed, stderr } = await initWithConfig({ org: ORG_FROM_FLAG });
 
+    expect(failure).toBeUndefined();
     expect(printed).toEqual([]);
     expect(stderr).toEqual([]);
+  });
+
+  it.each<Layout>(['cwd', 'data-dir', 'config'])(
+    'prints the notice on stderr before the missing-input error when the org came from the config file (%s)',
+    async (layout) => {
+      const { failure, printed, stderr, configFile } = await initWithConfig(
+        {},
+        { layout, command: ProbeWithOrgAndProject },
+      );
+
+      expect(failure).toBeInstanceOf(MissingInputError);
+      expect((failure as MissingInputError).flag).toBe('project');
+      expect(stderr).toEqual([`Using the organization UID from ${configFile}.\n`]);
+      expect(printed).toEqual([]);
+    },
+  );
+
+  it('colours only the config file path cyan on a terminal when a later input fails', async () => {
+    const restore = stdoutReportingTTY(true);
+
+    const { failure, printed, stderr, configFile } = await initWithConfig(
+      {},
+      { command: ProbeWithOrgAndProject },
+    ).finally(restore);
+
+    expect(failure).toBeInstanceOf(MissingInputError);
+    expect(stderr).toEqual([`Using the organization UID from \u001b[36m${configFile}\u001b[39m.\n`]);
+    expect(printed).toEqual([]);
+  });
+
+  it('names only the organization when a project flag beats the config file and then names no project', async () => {
+    const headers: Record<string, string>[] = [];
+    jest.spyOn(HttpClient, 'create').mockReturnValue(fakeHttpClient(() => undefined, (sent) => headers.push(sent)));
+
+    const { failure, printed, stderr, configFile } = await initWithConfig(
+      { project: 'ghost' },
+      {
+        command: ProbeWithOrgAndProject,
+        contents: { project: { organizationUid: 'org-from-cwd', uid: PROJECT_FROM_CONFIG } },
+      },
+    );
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('No project named "ghost" found in this organization.');
+    expect(stderr).toEqual([`Using the organization UID from ${configFile}.\n`]);
+    expect(printed).toEqual([]);
+    expect(headers.map((sent) => sent['x-organization-uid'])).toEqual(['org-from-cwd']);
+  });
+
+  it('prints nothing when the org flag is a name, so the config file was never read', async () => {
+    const loadSpy = jest.spyOn(ProjectConfigStore.prototype, 'load');
+
+    const { failure, printed, stderr } = await initWithConfig({ org: 'acme' }, { command: ProbeWithOrgAndProject });
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('--org accepts an organization UID, not a name.');
+    expect(loadSpy).not.toHaveBeenCalled();
+    expect(stderr).toEqual([]);
+    expect(printed).toEqual([]);
+  });
+
+  it('names only the organization when a cross-flag rule fails after a prompt and a default filled the rest', async () => {
+    const restore = pretendTerminal();
+
+    const { failure, printed, stderr, configFile } = await initWithConfig(
+      {},
+      { command: ProbeWithOrgAndType, inquire: async () => 'FileUpload' as never },
+    ).finally(restore);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect(String(failure)).toContain('exactly one of --org, --type');
+    expect(stderr).toEqual([`Using the organization UID from ${configFile}.\n`]);
+    expect(printed).toEqual([]);
+  });
+
+  it.each<Layout>(['cwd', 'data-dir', 'config'])(
+    'names both inputs when a uid read from the config file is rejected by its lookup (%s)',
+    async (layout) => {
+      const requests: [string, string][] = [];
+      const stale = fakeHttpClient(() => undefined, undefined, { queries: [], bodies: [], sent: requests });
+      jest.spyOn(HttpClient, 'create').mockReturnValue(stale);
+      (stale as unknown as { send: unknown }).send = async (method: string, path: string) => {
+        requests.push([method, path]);
+        return { status: 200, data: { project: { uid: PROJECT_FROM_CONFIG, organizationUid: 'org-of-someone-else' } } };
+      };
+
+      const { failure, printed, stderr, configFile } = await initWithConfig(
+        {},
+        {
+          layout,
+          command: ProbeWithOrgAndProject,
+          contents: { project: { organizationUid: 'org-from-cwd', uid: PROJECT_FROM_CONFIG } },
+        },
+      );
+
+      expect(failure).toBeInstanceOf(UsageError);
+      expect((failure as UsageError).message).toBe(
+        `No project with UID "${PROJECT_FROM_CONFIG}" found in this organization.`,
+      );
+      expect(requests).toEqual([['GET', `/projects/${PROJECT_FROM_CONFIG}`]]);
+      expect(stderr).toEqual([`Using the organization and project UIDs from ${configFile}.\n`]);
+      expect(printed).toEqual([]);
+    },
+  );
+
+  it('prints no notice when the user cancels a prompt after the org came from the config file', async () => {
+    const restore = pretendTerminal();
+    const cancelled = new CancelledError();
+    const picker = fakeHttpClient(() => undefined);
+    jest.spyOn(HttpClient, 'create').mockReturnValue(picker);
+    (picker as unknown as { send: unknown }).send = async () => ({
+      status: 200,
+      data: { projects: [{ uid: PROJECT_FROM_CONFIG, name: 'Project One' }], pagination: { count: 1, limit: 1, skip: 0 } },
+    });
+    const prompts: unknown[] = [];
+
+    const { failure, printed, stderr } = await initWithConfig(
+      {},
+      {
+        command: ProbeWithOrgAndProject,
+        inquire: async (question) => {
+          prompts.push(question);
+          throw cancelled;
+        },
+      },
+    ).finally(restore);
+
+    expect(prompts).toHaveLength(1);
+    expect(failure).toBe(cancelled);
+    expect(stderr).toEqual([]);
+    expect(printed).toEqual([]);
   });
 });
 

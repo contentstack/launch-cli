@@ -69,12 +69,37 @@ export async function resolveInputs<S extends AnyInputs>(spec: S, args: ResolveA
   return (await resolveInputsTraced(spec, args)).resolved;
 }
 
+const sourcesOfFailures = new WeakMap<object, InputSources>();
+
+export function sourcesOfFailure(error: unknown): InputSources {
+  return typeof error === 'object' && error !== null ? (sourcesOfFailures.get(error) ?? {}) : {};
+}
+
 export async function resolveInputsTraced<S extends AnyInputs>(
   spec: S,
   args: ResolveArgs,
 ): Promise<TracedResolution<S>> {
-  const resolved = {} as Resolved<S>;
   const sources: InputSources = {};
+  const readFromConfig: InputSources = {};
+
+  try {
+    return await traceResolution(spec, args, sources, readFromConfig);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null) {
+      sourcesOfFailures.set(error, { ...sources, ...readFromConfig });
+    }
+
+    throw error;
+  }
+}
+
+async function traceResolution<S extends AnyInputs>(
+  spec: S,
+  args: ResolveArgs,
+  sources: InputSources,
+  readFromConfig: InputSources,
+): Promise<TracedResolution<S>> {
+  const resolved = {} as Resolved<S>;
   const readConfig = (): ProjectConfig =>
     typeof args.projectConfig === 'function' ? args.projectConfig() : args.projectConfig;
 
@@ -97,6 +122,10 @@ export async function resolveInputsTraced<S extends AnyInputs>(
     if (isAbsent(value) && rule.configPath) {
       value = readConfig()[rule.configPath];
       source = 'config';
+
+      if (!isAbsent(value)) {
+        readFromConfig[key] = source;
+      }
     }
 
     if (isAbsent(value) && rule.prompt && args.services.isTTY && (rule.promptWhen?.(spec[key]) ?? true)) {
