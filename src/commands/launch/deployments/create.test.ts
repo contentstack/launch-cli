@@ -131,4 +131,11 @@ describe('launch:deployments:create help text', () => {
   it('keeps the space after the colon in its description', () => {
     expect(DeploymentsCreate.description).toMatch(/^Deploy a Launch environment: the branch tip /);
   });
+
+  it('says a Git project, not a GitHub project, can be deployed from a branch tip or a commit', () => {
+    expect(DeploymentsCreate.description).toBe(
+      'Deploy a Launch environment: the branch tip or a chosen commit on a Git project, ' +
+        'the project directory or the last uploaded bundle on a FileUpload project',
+    );
+  });
 });
