@@ -82,7 +82,7 @@ export const deploymentFlags = {
   }),
   commit: Flags.string({
     description:
-      'GitHub projects: deploy this commit. Pass --commit with no value to pick one from the recent commits',
+      'Git projects: deploy this commit. Pass --commit with no value to pick one from the recent commits',
     exclusive: ['last-upload'],
   }),
   reason: Flags.string({ description: 'Why the environment is being rolled back, recorded with the rollback' }),

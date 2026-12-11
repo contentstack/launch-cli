@@ -4,6 +4,7 @@ import { isRecord } from '../core/values';
 import { assertPage, hasUid, malformed, unwrap } from '../transport/envelope';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import type { DetectedFramework } from '../environments/types';
+import { providerScopeQuery } from '../git/git.provider';
 import { PROJECT_ERROR_MESSAGES } from './project.errors';
 import type {
   CreateProjectInput,
@@ -50,6 +51,7 @@ export interface GitFrameworkParams {
   repoName: string;
   branchName: string;
   namespace?: string;
+  projectUid?: string;
 }
 
 export interface FileFrameworkParams {
@@ -161,7 +163,7 @@ export class ProjectsApi {
         provider: params.provider,
         repoName: params.repoName,
         branchName: params.branchName,
-        namespace: params.namespace,
+        ...providerScopeQuery(params),
       },
     });
   }

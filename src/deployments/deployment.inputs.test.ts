@@ -56,6 +56,12 @@ describe('deployment inputs', () => {
     expect(deploymentFlags['last-upload'].required).toBeFalsy();
   });
 
+  it('describes --commit for Git projects rather than GitHub projects alone', () => {
+    expect(deploymentFlags.commit.description).toBe(
+      'Git projects: deploy this commit. Pass --commit with no value to pick one from the recent commits',
+    );
+  });
+
   it('declares --commit and --last-upload as mutually exclusive on the flag so --help shows it', () => {
     expect(deploymentFlags.commit.exclusive).toEqual(['last-upload']);
   });

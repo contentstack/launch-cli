@@ -47,7 +47,7 @@ function lastUploadOnGitHub(): UsageError {
 
 function commitOnFileUpload(): UsageError {
   return new UsageError(
-    '--commit applies only to GitHub projects. Use --last-upload to redeploy the last uploaded bundle.',
+    '--commit applies only to Git projects. Use --last-upload to redeploy the last uploaded bundle.',
   );
 }
 

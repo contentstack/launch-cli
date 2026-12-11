@@ -71,6 +71,20 @@ describe('launch:projects:get', () => {
     ]);
   });
 
+  it('shows the provider name of an external Git project in the type column', async () => {
+    const { command, lines } = commandUnderTest({
+      uid: 'a'.repeat(24),
+      name: 'site',
+      projectType: 'GITPROVIDER',
+      repository: { gitProvider: 'ExternalGitProvider', providerName: 'Bitbucket' },
+    });
+
+    await command.run();
+
+    expect(lines[1]).toBe('\u2502  NAME  \u2502  TYPE       \u2502  PROJECT UID               \u2502  DESCRIPTION  \u2502');
+    expect(lines[3]).toBe('\u2502  site  \u2502  Bitbucket  \u2502  aaaaaaaaaaaaaaaaaaaaaaaa  \u2502  -            \u2502');
+  });
+
   it('renders a dash in every cell for a project carrying neither a uid nor a name', async () => {
     const { command, lines } = commandUnderTest({});
 

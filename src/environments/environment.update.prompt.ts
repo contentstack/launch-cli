@@ -41,6 +41,7 @@ type Setting = keyof EnvironmentChanges;
 
 export interface UpdatePromptContext {
   org: string;
+  project: string;
   projectType?: string;
   repository?: ProjectRepository;
   current: Environment;
@@ -103,7 +104,11 @@ class SettingAsker {
       return this.text(askText(ux, 'Name', current.name, ENVIRONMENT_NAME_MAX_LENGTH), current.name);
     case 'branch':
       return this.text(
-        askBranch(this.services, gitScopeOf(this.context.org, this.context.repository), current.gitBranch),
+        askBranch(
+          this.services,
+          gitScopeOf(this.context.org, this.context.repository, this.context.project),
+          current.gitBranch,
+        ),
         current.gitBranch,
       );
     case 'framework':

@@ -13,6 +13,7 @@ export interface ProjectRepository {
   repositoryName?: string;
   username?: string;
   gitProvider?: string;
+  providerName?: string;
 }
 
 export type ProjectType = 'GITPROVIDER' | 'FILEUPLOAD';

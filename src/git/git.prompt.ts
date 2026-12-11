@@ -21,7 +21,7 @@ export function findRepository(repositories: GitRepository[], wanted: string): G
 
 export async function askBranch(
   deps: PromptDeps,
-  params: { org: string; provider: string; namespace: string; repoName: string },
+  params: { org: string; provider: string; repoName: string; namespace?: string; projectUid?: string },
   initial?: string,
 ): Promise<string> {
   const page = await deps.api.git.branches({ ...params, limit: PICKER_PAGE_SIZE, skip: 0 });

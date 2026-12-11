@@ -74,7 +74,7 @@ export class EnvironmentCreator {
     const { name, source } =
       current.projectType === 'FILEUPLOAD'
         ? await this.fromUpload(request)
-        : await this.fromRepository(request, gitScopeOf(org, current.repository));
+        : await this.fromRepository(request, gitScopeOf(org, current.repository, project));
 
     const input = await new EnvironmentBuilder(this.services).build(request, name, source, request.autoDeploy);
 
@@ -125,6 +125,7 @@ export class EnvironmentCreator {
         repoName: git.repoName,
         branchName: branch,
         namespace: git.namespace,
+        projectUid: git.projectUid,
       }),
     );
 

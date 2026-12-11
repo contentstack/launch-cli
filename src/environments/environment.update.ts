@@ -193,6 +193,7 @@ export class EnvironmentUpdater {
         ...given,
         ...(await promptForEnvironmentUpdate(this.services, {
           org,
+          project,
           projectType: current.projectType,
           repository: current.repository,
           current: existing,
