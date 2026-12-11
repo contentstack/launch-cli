@@ -187,7 +187,7 @@ _See code: [src/commands/launch/deployments/cancel.ts](https://github.com/conten
 
 ## `csdx launch:deployments:create`
 
-Deploy a Launch environment: the branch tip or a chosen commit on a GitHub project, the project directory or the last uploaded bundle on a FileUpload project
+Deploy a Launch environment: the branch tip or a chosen commit on a Git project, the project directory or the last uploaded bundle on a FileUpload project
 
 ```
 USAGE
@@ -205,7 +205,7 @@ FLAGS
       --project=<value>   Project name or UID
 
 DESCRIPTION
-  Deploy a Launch environment: the branch tip or a chosen commit on a GitHub project, the project directory or the last
+  Deploy a Launch environment: the branch tip or a chosen commit on a Git project, the project directory or the last
   uploaded bundle on a FileUpload project
 
 EXAMPLES
@@ -318,8 +318,8 @@ FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                              prompt
   -d, --data-dir=<value>     Current working directory
-      --auto-deploy=<value>  Deploy on every push, GitHub projects only (enable | disable)
-      --branch=<value>       Git branch name, GitHub projects only
+      --auto-deploy=<value>  Deploy on every push, Git projects only (enable | disable)
+      --branch=<value>       Git branch name, Git projects only
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack Authentication (enable | disable)
@@ -441,8 +441,8 @@ FLAGS
   -p, --password                     With --password-protection enable: read the password from standard input when there
                                      is no terminal (on a terminal it is asked at a hidden prompt)
   -u, --username=<value>             Password protection username, with --password-protection enable
-      --auto-deploy=<value>          Deploy on every push, GitHub projects only (enable | disable)
-      --branch=<value>               Git branch name, GitHub projects only
+      --auto-deploy=<value>          Deploy on every push, Git projects only (enable | disable)
+      --branch=<value>               Git branch name, Git projects only
       --build-cmd=<value>            Build command
       --cache-priming=<value>        Cache priming (enable | disable)
       --config=<value>               Path to the local '.cs-launch.json' file
@@ -614,8 +614,8 @@ FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                              prompt
   -d, --data-dir=<value>     Current working directory
-      --auto-deploy=<value>  Deploy on every push, GitHub projects only (enable | disable)
-      --branch=<value>       Git branch name, GitHub projects only
+      --auto-deploy=<value>  Deploy on every push, Git projects only (enable | disable)
+      --branch=<value>       Git branch name, Git projects only
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack Authentication (enable | disable)

@@ -174,6 +174,13 @@ function envServices(pages: { uid?: string; name?: string }[][]) {
 
 const RESOLVED_SCOPE = { org: 'org1', project: 'proj1' };
 
+describe('the repository flags', () => {
+  it('describes --branch and --auto-deploy as for Git projects rather than GitHub projects alone', () => {
+    expect(environmentFlags.branch.description).toBe('Git branch name, Git projects only');
+    expect(environmentFlags['auto-deploy'].description).toBe('Deploy on every push, Git projects only (enable | disable)');
+  });
+});
+
 describe('the --env input', () => {
   it('describes the flag as taking a name or a uid, with no short form', () => {
     expect(environmentFlags.env.description).toBe('Environment name or UID');
