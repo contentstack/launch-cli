@@ -1,6 +1,6 @@
 import type { ErrorMessages } from '../transport/errors';
 
-const CLI_BUG_MESSAGE = 'The update could not be sent correctly. This is a bug in the CLI.';
+const CLI_BUG_MESSAGE = 'The update could not be sent correctly. Update the CLI, or contact support if this continues.';
 
 export const ENVIRONMENT_ERROR_MESSAGES: ErrorMessages = {
   'launch.ENVIRONMENT.NOT_FOUND': 'No environment found with that name or UID.',

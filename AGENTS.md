@@ -304,10 +304,12 @@ worth raising rather than a routine edit.
 **Confirm gate.** A destructive command opts in by adding `yes: {}` to its `inputs` - `--yes`
 is deliberately not a global flag: it sits in `coreFlags` like `limit` (`org` lives in `src/organizations/`), and only
 `LaunchCommand.baseFlags` (`--config`, `--data-dir`) reaches every command - and
-`await this.confirm('<question>')` in `run()` before the first request that changes anything. Reads
+`await this.confirm('<question>', '<requirement>')` in `run()` before the first request that changes anything. Reads
 before it are expected: `projects:delete` fetches the project so the question can name it.
-It returns silently when `--yes` was passed, prompts on a TTY, exits 2 when there is neither, and
-exits 3 when the user declines. Never assume a yes yourself.
+It returns silently when `--yes` was passed, prompts on a TTY with the question, exits 2 when there is neither,
+and exits 3 when the user declines. Without a terminal the refusal states the requirement instead of asking the
+question: `Deleting this environment needs confirmation. Pass --yes to confirm without an interactive terminal.`
+Never assume a yes yourself.
 
 **Retired V1 command names (FR27).** `launch` (bare), `launch:deployments`, `launch:environments`,
 `launch:open`, `launch:logs`, `launch:rollback` and `launch:functions` still exist as commands, and
@@ -696,6 +698,10 @@ validation failure **field-named** - `errors: [{ "<field>": { code, message } }]
 (`all-http-exception.filter.ts`) - and an entry with exactly one key whose value is an object is read
 that way, keeping the field name; without it every validation 400 read "request failed with status
 400".
+
+A 403 whose code the repository has no wording for reads `Permission denied. Ask an organization admin for access.`
+whatever Launch's own text says (`LaunchApiError`); a mapped code, and `cache:purge`'s own 403 wording, win over it.
+A field-keyed rejection whose message is only `Bad request` reads `The request was not accepted: <field> is not valid.`
 
 **The `.cs-launch.json` file.** `ProjectConfigStore` owns it. `load()` returns a typed
 `ProjectConfig`, applying the v1 rule that several branch blocks are usable only when they

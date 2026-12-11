@@ -194,7 +194,7 @@ describe('promptForEnvironmentUpdate', () => {
 
     await expect(promptForEnvironmentUpdate(services, githubContext())).resolves.toEqual({});
     expect(asked).toHaveLength(1);
-    expect(lines).toEqual(['Server command skipped: the NEXTJS framework runs no server command.']);
+    expect(lines).toEqual(['Server command skipped: the NextJs framework runs no server command.']);
   });
 
   it('asks the server command when the framework chosen in the same session takes one', async () => {

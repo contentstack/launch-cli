@@ -136,7 +136,7 @@ describe('environment inputs', () => {
     expect(SERVER_COMMAND_FRAMEWORKS).toEqual(['ANALOG', 'ANGULAR', 'NUXT', 'ASTRO', 'REMIX', 'OTHER']);
     expect(() => serverCommandFrameworkGate({ 'server-cmd': 'npm start', framework: 'REMIX' }, FROM_FLAGS)).not.toThrow();
     expect(() => serverCommandFrameworkGate({ 'server-cmd': 'npm start', framework: 'GATSBY' }, FROM_FLAGS)).toThrow(
-      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework Gatsby. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
   });
 });

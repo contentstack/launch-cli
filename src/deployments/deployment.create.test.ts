@@ -469,7 +469,7 @@ describe('DeploymentCreator interrupted with Ctrl-C while waiting', () => {
       });
   }
 
-  it('stops the wait, says the deployment was not cancelled and names deployments:get, sends no cancel, and exits 3', async () => {
+  it('stops the wait, says the deployment was not canceled and names deployments:get, sends no cancel, and exits 3', async () => {
     const holder: { stop?: AbortSignal } = {};
     const { creator, signals, methods } = harness({ watch: waitingForever(holder) });
 
@@ -487,7 +487,7 @@ describe('DeploymentCreator interrupted with Ctrl-C while waiting', () => {
     expect(failure).toBeInstanceOf(DeploymentWaitInterruptedError);
     expect((failure as LaunchError).exitCode).toBe(3);
     expect(failure.message).toBe(
-      `Stopped waiting. Deployment "${DEPLOYMENT}" was not cancelled and continues on Launch.\n` +
+      `Stopped waiting. Deployment "${DEPLOYMENT}" was not canceled and continues on Launch.\n` +
         `To check its status, run:\n  csdx launch:deployments:get --org ${ORG} --project ${PROJECT} --env ${ENVIRONMENT} ` +
         `--deployment ${DEPLOYMENT}`,
     );

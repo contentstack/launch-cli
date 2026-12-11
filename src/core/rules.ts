@@ -48,16 +48,23 @@ export function requireValueOf(
   gate: string,
   allowed: readonly string[],
   value: string | undefined,
+  display: (value: string) => string = (shown) => shown,
 ): void {
   if (value === undefined || !allowed.includes(value)) {
-    const problem = value === undefined ? `without --${gate}` : `with --${gate} ${value}`;
-    const fix = allowed.length === 1 ? `--${gate} ${allowed[0]}` : `one of ${allowed.join(', ')}`;
+    const problem = value === undefined ? `without --${gate}` : `with --${gate} ${display(value)}`;
+    const shown = allowed.map(display);
+    const fix = shown.length === 1 ? `--${gate} ${shown[0]}` : `one of ${shown.join(', ')}`;
 
     throw new UsageError(`--${flag} cannot be used ${problem}. Use ${fix}.`);
   }
 }
 
-export function onlyWithValueOf(flag: FlagKey, gate: FlagKey, allowed: readonly string[]): Rule {
+export function onlyWithValueOf(
+  flag: FlagKey,
+  gate: FlagKey,
+  allowed: readonly string[],
+  display?: (value: string) => string,
+): Rule {
   return (resolved, sources) => {
     if (!(gate in resolved)) {
       throw new InputDependencyError(
@@ -75,7 +82,7 @@ export function onlyWithValueOf(flag: FlagKey, gate: FlagKey, allowed: readonly 
       return;
     }
 
-    requireValueOf(flag, gate, allowed, value);
+    requireValueOf(flag, gate, allowed, value, display);
   };
 }
 

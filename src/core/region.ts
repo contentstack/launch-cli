@@ -18,7 +18,7 @@ export function resolveLaunchHubUrl(region: RegionLike | undefined): string {
   const cma = region?.cma;
 
   if (!cma) {
-    throw new UsageError('Region not configured. Please set the region with command $ csdx config:set:region');
+    throw new UsageError('Region not configured. Set it with csdx config:set:region.');
   }
 
   let host = cma.replace('api', 'launch-api').replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');

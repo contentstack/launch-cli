@@ -1,6 +1,6 @@
 import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError } from '../core/errors';
-import { isRecord } from '../core/values';
+import { asSentence, isRecord } from '../core/values';
 import { proxyFailureMessage, proxyUrl } from './proxy';
 
 export interface ApiErrorEntry {
@@ -16,6 +16,10 @@ export function messageForCode(messages: ErrorMessages, code?: string): string |
 }
 
 const GENERIC_REJECTION = 'bad request';
+
+const HTTP_FORBIDDEN = 403;
+
+const PERMISSION_DENIED_MESSAGE = 'Permission denied. Ask an organization admin for access.';
 
 const FIELDS_NAMED = 3;
 
@@ -33,9 +37,9 @@ function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
   const details = errors
     .filter((entry) => entry.field !== undefined && entry.code !== undefined)
     .slice(0, FIELDS_NAMED)
-    .map((entry) => `${entry.field}: ${isGeneric(entry.message) ? entry.code : entry.message}`);
+    .map((entry) => (isGeneric(entry.message) ? `${entry.field} is not valid` : entry.message?.trim()));
 
-  return details.length === 0 ? undefined : `The request was not accepted: ${details.join('; ')}`;
+  return details.length === 0 ? undefined : `The request was not accepted: ${asSentence(details.join('; '))}`;
 }
 
 export class LaunchApiError extends LaunchError {
@@ -55,6 +59,7 @@ export class LaunchApiError extends LaunchError {
     const [primary] = errors;
     super(
       messageForCode(messages, primary?.code) ??
+        (status === HTTP_FORBIDDEN ? PERMISSION_DENIED_MESSAGE : undefined) ??
         rejectedFields(errors) ??
         primary?.message ??
         'The request failed. Try again; if it keeps happening, contact support.',

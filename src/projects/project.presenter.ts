@@ -27,6 +27,7 @@ export const PROJECT_DETAIL_COLUMNS: TableColumn<Project>[] = [
 ];
 
 export const PROJECT_DELETE_QUESTION = 'Are you sure you want to delete this project?';
+export const PROJECT_DELETE_REQUIREMENT = 'Deleting this project needs confirmation.';
 
 export const PROJECT_DELETED = '\u2714 Project deleted successfully.';
 

@@ -10,6 +10,7 @@ import {
   FRAMEWORK_PRESET_BY_LABEL,
   OUTPUT_DIRECTORY_BY_FRAMEWORK,
   SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
 } from './frameworks';
 import { variablesForCreate } from '../variables/variable.create';
 import type { CreateEnvironmentInput, DetectedFramework, EnvironmentRequest, EnvironmentSource } from './types';
@@ -106,7 +107,7 @@ export class EnvironmentBuilder {
     detected: DetectedFramework,
   ): Promise<string | undefined> {
     if (request.serverCmd !== undefined) {
-      requireValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS, framework);
+      requireValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS, framework, displayFramework);
 
       return request.serverCmd;
     }

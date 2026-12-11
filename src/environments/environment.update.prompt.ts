@@ -13,7 +13,7 @@ import {
 import type { ProjectRepository } from './environment.rules';
 import { gitScopeOf } from './environment.rules';
 import type { EnvironmentUpdateRequest } from './environment.update';
-import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS } from './frameworks';
+import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS, displayFramework } from './frameworks';
 import type { Environment } from './types';
 
 export const SETTINGS_QUESTION = 'Select the fields to update:';
@@ -163,7 +163,7 @@ class SettingAsker {
       this.services.ux.print(
         framework === undefined
           ? 'Server command skipped: this environment has no framework that runs a server command.'
-          : `Server command skipped: the ${framework} framework runs no server command.`,
+          : `Server command skipped: the ${displayFramework(framework)} framework runs no server command.`,
       );
       return undefined;
     }

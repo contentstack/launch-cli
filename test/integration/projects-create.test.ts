@@ -415,7 +415,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework NextJs. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(create.isDone()).toBe(false);
     expect(onWire).toEqual([]);
@@ -609,7 +609,7 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await onTerminal(() => runCommand(['launch:projects:create', '--data-dir', dataDir], config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(prompts.messages.at(-1)).toBe('Contentstack Authentication');
     expect(create.isDone()).toBe(false);
     expect(onWire).toEqual([]);
@@ -1219,7 +1219,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework NextJs. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(create.scope.isDone()).toBe(false);
   });

@@ -186,7 +186,7 @@ export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Com
     }
   }
 
-  protected async confirm(message: string): Promise<boolean> {
+  protected async confirm(message: string, requirement: string): Promise<boolean> {
     const inputs = this.contract.inputs;
 
     if (!('yes' in inputs)) {
@@ -198,7 +198,7 @@ export abstract class LaunchCommand<S extends AnyInputs = AnyInputs> extends Com
     }
 
     if (!this.services.isTTY) {
-      throw new UsageError(`${message} Pass --yes to confirm.`);
+      throw new UsageError(`${requirement} Pass --yes to confirm without an interactive terminal.`);
     }
 
     const confirmed = await this.ux.inquire<boolean>({

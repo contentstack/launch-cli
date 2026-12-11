@@ -94,14 +94,14 @@ describe('resolveLaunchHubUrl', () => {
   it('throws a usage error naming the region command when the region has neither', () => {
     expect(() => resolveLaunchHubUrl({})).toThrow(UsageError);
     expect(() => resolveLaunchHubUrl({})).toThrow(
-      'Region not configured. Please set the region with command $ csdx config:set:region',
+      'Region not configured. Set it with csdx config:set:region.',
     );
   });
 
   it('throws a usage error when no region is configured at all', () => {
     expect(() => resolveLaunchHubUrl(undefined)).toThrow(UsageError);
     expect(() => resolveLaunchHubUrl(undefined)).toThrow(
-      'Region not configured. Please set the region with command $ csdx config:set:region',
+      'Region not configured. Set it with csdx config:set:region.',
     );
   });
 });

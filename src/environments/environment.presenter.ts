@@ -3,6 +3,7 @@ import { UID_WIDTH } from '../core/render';
 import { styled } from '../core/style';
 import { firstDeploymentFailureMessage } from '../deployments/deployment.presenter';
 import { isAbsent } from '../core/values';
+import { displayFramework } from './frameworks';
 import type { Environment } from './types';
 
 export interface DetailRow {
@@ -12,6 +13,10 @@ export interface DetailRow {
 
 function text(value: string | null | undefined): string {
   return value === undefined || value === null || isAbsent(value) ? '-' : value;
+}
+
+function frameworkText(value: string | null | undefined): string {
+  return text(typeof value === 'string' ? displayFramework(value) : value);
 }
 
 function toggle(value: boolean | null | undefined): string {
@@ -50,7 +55,7 @@ export function environmentDetailRows(environment: Environment, showBranch = tru
     { field: 'ENVIRONMENT UID', value: text(environment.uid) },
     { field: 'NAME', value: text(environment.name) },
     { field: 'BRANCH', value: text(environment.gitBranch) },
-    { field: 'FRAMEWORK', value: text(environment.frameworkPreset) },
+    { field: 'FRAMEWORK', value: frameworkText(environment.frameworkPreset) },
     { field: 'BUILD COMMAND', value: text(environment.buildCommand) },
     { field: 'OUTPUT DIRECTORY', value: text(environment.outputDirectory) },
     { field: 'SERVER COMMAND', value: text(environment.serverCommand) },
@@ -70,6 +75,7 @@ export function environmentDetailRows(environment: Environment, showBranch = tru
 }
 
 export const ENVIRONMENT_DELETE_QUESTION = 'Are you sure you want to delete this environment?';
+export const ENVIRONMENT_DELETE_REQUIREMENT = 'Deleting this environment needs confirmation.';
 
 export function environmentDeletedLine(outputIsTTY: boolean): string {
   return styled('\u2714 Environment deleted successfully.', 'green', outputIsTTY);
@@ -89,6 +95,10 @@ export function environmentNotUpdatedLine(outputIsTTY: boolean): string {
 
 export function disableQuestion(feature: string): string {
   return `Are you sure you want to disable ${feature} for this environment?`;
+}
+
+export function disableRequirement(feature: string): string {
+  return `Disabling ${feature} for this environment needs confirmation.`;
 }
 
 export function environmentCreatedLine(outputIsTTY: boolean): string {

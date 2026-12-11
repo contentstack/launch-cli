@@ -391,14 +391,14 @@ describe('rollback and cancel wording', () => {
   it('prints the success lines in green on a terminal and as exact plain text otherwise', () => {
     expect(rolledBackLine(UID, true)).toBe(`\u001b[32m✔ Environment rolled back to deployment "${UID}" successfully.\u001b[39m`);
     expect(rolledBackLine(UID, false)).toBe(`✔ Environment rolled back to deployment "${UID}" successfully.`);
-    expect(deploymentCancelledLine(UID, true)).toBe(`\u001b[32m✔ Deployment "${UID}" cancelled successfully.\u001b[39m`);
-    expect(deploymentCancelledLine(UID, false)).toBe(`✔ Deployment "${UID}" cancelled successfully.`);
+    expect(deploymentCancelledLine(UID, true)).toBe(`\u001b[32m✔ Deployment "${UID}" canceled successfully.\u001b[39m`);
+    expect(deploymentCancelledLine(UID, false)).toBe(`✔ Deployment "${UID}" canceled successfully.`);
   });
 
   it('prints the decline lines in yellow on a terminal and plain otherwise', () => {
     expect(deploymentNotRolledBackLine(true)).toBe('\u001b[33mEnvironment not rolled back.\u001b[39m');
     expect(deploymentNotRolledBackLine(false)).toBe('Environment not rolled back.');
-    expect(deploymentNotCancelledLine(true)).toBe('\u001b[33mDeployment not cancelled.\u001b[39m');
-    expect(deploymentNotCancelledLine(false)).toBe('Deployment not cancelled.');
+    expect(deploymentNotCancelledLine(true)).toBe('\u001b[33mDeployment not canceled.\u001b[39m');
+    expect(deploymentNotCancelledLine(false)).toBe('Deployment not canceled.');
   });
 });

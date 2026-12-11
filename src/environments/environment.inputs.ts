@@ -8,7 +8,12 @@ import { ResourceRef } from '../core/resource-ref';
 import { promptForEnvironment } from './environment.prompt';
 import { EnvironmentResolver } from './environment.resolver';
 import type { FrameworkPreset } from './frameworks';
-import { FRAMEWORK_CHOICES, FRAMEWORK_PRESET_BY_LABEL, SERVER_COMMAND_FRAMEWORKS } from './frameworks';
+import {
+  FRAMEWORK_CHOICES,
+  FRAMEWORK_PRESET_BY_LABEL,
+  SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
+} from './frameworks';
 
 export const ENVIRONMENT_NAME_MAX_LENGTH = 200;
 
@@ -93,7 +98,12 @@ export async function usernameOf(value: string): Promise<string> {
   return username;
 }
 
-export const serverCommandFrameworkGate = onlyWithValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS);
+export const serverCommandFrameworkGate = onlyWithValueOf(
+  'server-cmd',
+  'framework',
+  SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
+);
 
 export const environmentResolution = {
   env: {

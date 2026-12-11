@@ -193,6 +193,9 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
+const QUESTION = 'Delete project "marketing-site"?';
+const REQUIREMENT = 'Deleting the project "marketing-site" needs confirmation.';
+
 describe('LaunchCommand.confirm', () => {
   function gated(yes: boolean, isTTY: boolean, answer?: boolean) {
     const instance = new ProbeWithYes([], {} as never) as ProbeWithYes & { error: jest.Mock };
@@ -219,7 +222,7 @@ describe('LaunchCommand.confirm', () => {
     };
     (instance as unknown as { resolved: Record<string, unknown> }).resolved = {};
 
-    await expect(instance['confirm']('Delete project "marketing-site"?')).rejects.toThrow(
+    await expect(instance['confirm'](QUESTION, REQUIREMENT)).rejects.toThrow(
       'Probe calls confirm() but does not declare yes: {} in its static inputs.',
     );
   });
@@ -227,7 +230,7 @@ describe('LaunchCommand.confirm', () => {
   it('resolves true without prompting when --yes was supplied, even with no TTY', async () => {
     const { instance, inquired } = gated(true, false);
 
-    await expect(instance['confirm']('Delete project "marketing-site"?')).resolves.toBe(true);
+    await expect(instance['confirm'](QUESTION, REQUIREMENT)).resolves.toBe(true);
 
     expect(inquired).toEqual([]);
     expect(instance.error).not.toHaveBeenCalled();
@@ -236,17 +239,17 @@ describe('LaunchCommand.confirm', () => {
   it('prompts on a TTY and resolves true when the user accepts', async () => {
     const { instance, inquired } = gated(false, true, true);
 
-    await expect(instance['confirm']('Delete project "marketing-site"?')).resolves.toBe(true);
+    await expect(instance['confirm'](QUESTION, REQUIREMENT)).resolves.toBe(true);
 
     expect(inquired).toEqual([
-      { type: 'confirm', name: 'confirm', message: 'Delete project "marketing-site"?', default: false },
+      { type: 'confirm', name: 'confirm', message: QUESTION, default: false },
     ]);
   });
 
   it('resolves false when the user declines on a TTY, leaving the command to report it', async () => {
     const { instance, inquired } = gated(false, true, false);
 
-    await expect(instance['confirm']('Delete project "marketing-site"?')).resolves.toBe(false);
+    await expect(instance['confirm'](QUESTION, REQUIREMENT)).resolves.toBe(false);
 
     expect(inquired).toHaveLength(1);
     expect(instance.error).not.toHaveBeenCalled();
@@ -257,13 +260,13 @@ describe('LaunchCommand.confirm', () => {
 
     const spy = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
 
-    const rejection = await instance['confirm']('Delete project "marketing-site"?').catch((err: Error) => err);
+    const rejection = await instance['confirm'](QUESTION, REQUIREMENT).catch((err: Error) => err);
     const reported = (await instance['catch'](rejection as Error).catch((err: unknown) => err)) as Errors.CLIError;
 
     expect(rejection).toBeInstanceOf(UsageError);
     expect(inquired).toEqual([]);
     expect(reported.message).toBe(
-      'Delete project "marketing-site"? Pass --yes to confirm.',
+      'Deleting the project "marketing-site" needs confirmation. Pass --yes to confirm without an interactive terminal.',
     );
     expect(reported.oclif.exit).toBe(2);
     spy.mockRestore();
@@ -272,7 +275,7 @@ describe('LaunchCommand.confirm', () => {
   it('does not accept a truthy non-boolean yes value as a confirmation', async () => {
     const { instance, inquired } = gated('true' as unknown as boolean, false);
 
-    const rejection = await instance['confirm']('Delete project "marketing-site"?').catch((err: Error) => err);
+    const rejection = await instance['confirm'](QUESTION, REQUIREMENT).catch((err: Error) => err);
 
     expect(rejection).toBeInstanceOf(UsageError);
     expect(inquired).toEqual([]);
@@ -413,7 +416,7 @@ describe('LaunchCommand.init', () => {
 
     await expect(instance.init()).rejects.toBeInstanceOf(UsageError);
     await expect(instance.init()).rejects.toThrow(
-      'Region not configured. Please set the region with command $ csdx config:set:region',
+      'Region not configured. Set it with csdx config:set:region.',
     );
 
     authSpy.mockRestore();

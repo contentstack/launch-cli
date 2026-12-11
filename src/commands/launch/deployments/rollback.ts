@@ -4,6 +4,7 @@ import { flagsFor, inputs } from '../../../core/inputs';
 import {
   deploymentNotRolledBackLine,
   deploymentRollbackQuestion,
+  deploymentRollbackRequirement,
   rolledBackLine,
 } from '../../../deployments/deployment.presenter';
 import { ALL_DEPLOYMENTS } from '../../../deployments/deployment.prompt';
@@ -41,7 +42,7 @@ export default class DeploymentsRollback extends LaunchCommand<typeof rollbackIn
 
     await fetchDeployment(this.services.api.deployments, { ...scope, deployment });
 
-    if (!(await this.confirm(deploymentRollbackQuestion(deployment)))) {
+    if (!(await this.confirm(deploymentRollbackQuestion(deployment), deploymentRollbackRequirement(deployment)))) {
       this.ux.print(deploymentNotRolledBackLine(outputIsTTY));
       this.exit(EXIT_CANCELLED);
     }

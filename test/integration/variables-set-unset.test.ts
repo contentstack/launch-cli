@@ -502,7 +502,10 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     const { error } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'key1'], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toContain('Pass --yes');
+    expect(error?.message).toBe(
+      'Removing the variable key1 from the "production" environment needs confirmation. ' +
+        'Pass --yes to confirm without an interactive terminal.',
+    );
     expect(sent.order).toEqual(['get']);
   });
 
