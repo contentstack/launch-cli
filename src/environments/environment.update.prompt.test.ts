@@ -1,5 +1,6 @@
 import { MORE_CHOICES_HINT } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
+import { plain, throughRegistry } from '../../test/support/terminal';
 import type { Environment } from './types';
 import { SETTINGS_QUESTION, promptForEnvironmentUpdate } from './environment.update.prompt';
 
@@ -89,6 +90,45 @@ describe('promptForEnvironmentUpdate', () => {
       theme: { style: { description: expect.any(Function) } },
       validate: expect.any(Function),
     });
+  });
+
+  it('opens the settings checklist on its first page, in order, with the cursor on the first setting', async () => {
+    const { services } = servicesAnswering({ Name: 'production' });
+    const offered: { name: string }[][] = [];
+
+    const { first } = await throughRegistry(
+      (ux) =>
+        promptForEnvironmentUpdate(
+          {
+            ...services,
+            ux: {
+              print: services.ux.print,
+              inquire: async <T>(payload: unknown): Promise<T> => {
+                const { message, choices } = payload as { message: string; choices: { name: string }[] };
+
+                if (message !== SETTINGS_QUESTION) {
+                  return services.ux.inquire<T>(payload);
+                }
+
+                offered.push(choices);
+                return ux.inquire<T>(payload);
+              },
+            },
+          } as ServiceContext,
+          githubContext(),
+        ),
+      [' ', '\r'],
+    );
+
+    const labels = offered[0].map((choice) => choice.name);
+    const rows = plain(first)
+      .split('\n')
+      .filter((line) => labels.some((label) => line.endsWith(label)));
+    expect(rows).toHaveLength(7);
+    expect(rows.map((row) => labels.find((label) => row.endsWith(label)))).toEqual(labels.slice(0, 7));
+    expect(rows.filter((row) => !row.startsWith(' '))).toEqual([rows[0]]);
+    expect(rows[0].endsWith('Name')).toBe(true);
+    expect(plain(first)).not.toContain(labels[7]);
   });
 
   it('leaves Branch and Auto deploy off the checklist for a FileUpload project', async () => {

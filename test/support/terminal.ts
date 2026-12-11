@@ -33,6 +33,36 @@ export function stdoutOfWidth(columns: number | undefined): () => void {
   return pinned(process.stdout, 'columns', columns);
 }
 
+function pinnedEnv(name: string, value: string | undefined): () => void {
+  const before = process.env[name];
+
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
+
+  return () => {
+    if (before === undefined) {
+      delete process.env[name];
+      return;
+    }
+
+    process.env[name] = before;
+  };
+}
+
+export function colourTerminal(options: { tty: boolean; noColor?: string }): () => void {
+  const restores = [
+    stdoutReportingTTY(options.tty),
+    pinnedEnv('TERM', 'xterm-256color'),
+    pinnedEnv('FORCE_COLOR', undefined),
+    pinnedEnv('NO_COLOR', options.noColor),
+  ];
+
+  return () => restores.reverse().forEach((restore) => restore());
+}
+
 export function pretendTerminal(): () => void {
   return stdinReportingTTY(true);
 }
@@ -117,24 +147,87 @@ interface PromptModule {
   prompts: unknown;
 }
 
+function deferred<V>(): { promise: Promise<V>; resolve(value: V): void } {
+  let resolve: (value: V) => void = () => undefined;
+  const promise = new Promise<V>((done) => {
+    resolve = done;
+  });
+
+  return { promise, resolve };
+}
+
 const ENTER = '\r';
+const QUIET_MS = 25;
+
+interface Watch {
+  output: PassThrough;
+  drawn: string[];
+  message: Promise<string>;
+  waitMs: number;
+}
+
+function watchFor({ output, drawn, message, waitMs }: Watch) {
+  const timers: NodeJS.Timeout[] = [];
+  const stop = (): void => {
+    timers.forEach(clearTimeout);
+    timers.length = 0;
+  };
+  const shown = message.then(
+    (text) =>
+      new Promise<void>((resolve, reject) => {
+        const settle = (): void => {
+          timers.splice(1).forEach(clearTimeout);
+          if (plain(drawn.join('')).includes(text)) {
+            timers.push(setTimeout(resolve, QUIET_MS));
+          }
+        };
+
+        timers.push(
+          setTimeout(() => {
+            reject(new Error(`the prompt did not draw "${text}" within ${waitMs}ms; drawn so far: ${JSON.stringify(drawn)}`));
+          }, waitMs),
+        );
+        output.on('data', settle);
+        settle();
+      }),
+  );
+
+  return { shown, stop };
+}
 
 export async function throughRegistry<T>(
   ask: (ux: UxLike) => Promise<T>,
   typing: string[] = [ENTER],
+  waitMs = 2000,
 ): Promise<RenderedPrompt<T>> {
   const { createPromptModule } = utilitiesLoader()('inquirer') as { createPromptModule(streams: Streams): PromptModule };
   const input = new PassThrough();
   const output = new PassThrough();
   const drawn: string[] = [];
-  const firstDrawn = new Promise<void>((resolve) => output.once('data', () => resolve()));
+  const asked = deferred<string>();
   output.on('data', (chunk: Buffer) => drawn.push(chunk.toString()));
-  const module = createPromptModule({ input, output });
-  module.prompts = promptLibrary().prompt.prompts;
-  const answering = ask(libraryUx(() => ({ prompt: async (question) => module(question) }), () => undefined));
+  const promptModule = createPromptModule({ input, output });
+  promptModule.prompts = promptLibrary().prompt.prompts;
+  const answering = ask(
+    libraryUx(
+      () => ({
+        prompt: async (question) => {
+          asked.resolve(String((question as { message: unknown }).message));
+          return promptModule(question);
+        },
+      }),
+      () => undefined,
+    ),
+  );
 
-  await Promise.race([firstDrawn, answering]);
-  await new Promise((resolve) => setImmediate(resolve));
+  const waiting = watchFor({ output, drawn, message: asked.promise, waitMs });
+
+  try {
+    await Promise.race([waiting.shown, answering]);
+  } finally {
+    waiting.stop();
+  }
+
   const first = drawn.join('');
   typing.forEach((text) => input.write(text));
   const answer = await answering;

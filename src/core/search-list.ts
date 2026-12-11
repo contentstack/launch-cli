@@ -58,8 +58,6 @@ export function startingPointer(list: SearchChoice[], initial: unknown): number 
   return Math.max(index, 0);
 }
 
-export { MORE_CHOICES_HINT };
-
 interface Paginator {
   paginate(output: string, active: number, pageSize?: number): string;
 }

@@ -1,8 +1,7 @@
-import { PROMPT_PAGE_SIZE } from './prompt';
+import { MORE_CHOICES_HINT, PROMPT_PAGE_SIZE } from './prompt';
 import type { SearchListClass } from './search-list';
 import { throughRegistry } from '../../test/support/terminal';
 import {
-  MORE_CHOICES_HINT,
   UnlistedAnswer,
   answerFor,
   launchSearchList,

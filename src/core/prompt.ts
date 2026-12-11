@@ -1,3 +1,5 @@
+import { WriteStream } from 'node:tty';
+
 import type { ApiSurface } from '../resources';
 import { CancelledError, MissingInputError } from './errors';
 import type { ServiceContext } from './service-context';
@@ -81,6 +83,10 @@ export const PROMPT_PAGE_SIZE = 7;
 
 export const MORE_CHOICES_HINT = '(Use ↑/↓ to see more options)';
 
+function colourWanted(): boolean {
+  return Boolean(process.stdout.isTTY) && WriteStream.prototype.hasColors(process.env);
+}
+
 interface Scrolling {
   choices: Choice[];
   loop: false;
@@ -98,7 +104,7 @@ function scrolling(choices: Choice[]): Scrolling {
   return {
     choices: choices.map((choice) => ({ ...choice, description: MORE_CHOICES_HINT })),
     ...page,
-    theme: { style: { description: (text) => styled(text, 'dim', true) } },
+    theme: { style: { description: (text) => styled(text, 'dim', colourWanted()) } },
   };
 }
 

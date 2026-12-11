@@ -1,9 +1,9 @@
 import { CancelledError, MissingInputError } from './errors';
-import { PROMPT_PAGE_SIZE, askChoices, askOption, askSecret, askText, needInput } from './prompt';
+import { MORE_CHOICES_HINT, PROMPT_PAGE_SIZE, askChoices, askOption, askSecret, askText, needInput } from './prompt';
 import type { UxLike } from './prompt';
 import type { ServiceContext } from './service-context';
-import { MORE_CHOICES_HINT } from './search-list';
-import { plain, throughRegistry } from '../../test/support/terminal';
+import { promptLibrary } from './search-list';
+import { colourTerminal, plain, throughRegistry } from '../../test/support/terminal';
 
 const HINT = '\u001b[2m(Use ↑/↓ to see more options)\u001b[22m';
 
@@ -27,20 +27,6 @@ function cursorRows(rows: string[]): string[] {
   return rows.filter((row) => !row.startsWith(' '));
 }
 
-const SETTING_LABELS = [
-  'Name',
-  'Branch',
-  'Framework preset',
-  'Build command',
-  'Server command',
-  'Output directory',
-  'Response mode',
-  'Auto deploy',
-  'Contentstack Authentication',
-  'Cache priming',
-  'Password protection',
-];
-
 function scriptedUx(answers: unknown[]) {
   const asked: unknown[] = [];
   let index = 0;
@@ -59,6 +45,14 @@ function scriptedUx(answers: unknown[]) {
 }
 
 describe('prompt helpers', () => {
+  let restoreColour: () => void;
+
+  beforeEach(() => {
+    restoreColour = colourTerminal({ tty: true });
+  });
+
+  afterEach(() => restoreColour());
+
   it('asks for free text and returns what was typed', async () => {
     const { asked, ux } = scriptedUx(['My Site']);
 
@@ -239,6 +233,49 @@ describe('prompt helpers', () => {
     expect(done).not.toContain('Row 1');
   });
 
+  it('takes the first frame only once the message has been drawn and the output has gone quiet, however the prompt splits its drawing', async () => {
+    const prompts = promptLibrary().prompt.prompts as Record<string, unknown>;
+    prompts.chunked = (_config: unknown, { input, output }: { input: NodeJS.EventEmitter; output: NodeJS.WritableStream }) =>
+      new Promise((resolve) => {
+        output.write('\u001b[?25l');
+        setTimeout(() => output.write('? Pick one\n'), 5);
+        setTimeout(() => output.write('> Row 0\n  Row 1'), 15);
+        input.once('data', () => resolve('done'));
+      });
+
+    const { answer, first } = await throughRegistry((ux) =>
+      ux.inquire<string>({ type: 'chunked', name: 'value', message: 'Pick one' }),
+    ).finally(() => delete prompts.chunked);
+
+    expect(plain(first)).toBe('? Pick one\n> Row 0\n  Row 1');
+    expect(answer).toBe('done');
+  });
+
+  it('rejects with the frames drawn so far when the prompt never draws its message', async () => {
+    const prompts = promptLibrary().prompt.prompts as Record<string, unknown>;
+    prompts.silent = (_config: unknown, { output }: { output: NodeJS.WritableStream }) =>
+      new Promise(() => output.write('\u001b[?25l'));
+
+    const failure = throughRegistry((ux) => ux.inquire({ type: 'silent', name: 'value', message: 'Pick one' }), ['\r'], 50)
+      .finally(() => delete prompts.silent);
+
+    await expect(failure).rejects.toThrow('did not draw "Pick one" within 50ms; drawn so far: ["\\u001b[?25l"]');
+  });
+
+  it.each([
+    ['NO_COLOR is set', { tty: true, noColor: '1' }],
+    ['the output is not a terminal', { tty: false }],
+  ])('draws the hint without colour codes when %s', async (_, colour) => {
+    restoreColour();
+    restoreColour = colourTerminal(colour);
+
+    const { first } = await throughRegistry((ux) => askOption(ux, 'Pick one', numbered(11)));
+
+    expect(plain(first)).toContain(MORE_CHOICES_HINT);
+    expect(first).not.toContain(`\u001b[2m${MORE_CHOICES_HINT}`);
+    expect(first).not.toContain(`${MORE_CHOICES_HINT}\u001b[22m`);
+  });
+
   it('rejects with the prompt\'s own error rather than waiting for a frame when it fails before drawing anything', async () => {
     await expect(throughRegistry((ux) => askOption(ux, 'Pick', []))).rejects.toThrow('No selectable choices');
   });
@@ -300,6 +337,14 @@ describe('needInput', () => {
 });
 
 describe('askChoices', () => {
+  let restoreColour: () => void;
+
+  beforeEach(() => {
+    restoreColour = colourTerminal({ tty: true });
+  });
+
+  afterEach(() => restoreColour());
+
   it('asks with a checkbox prompt and returns the values ticked', async () => {
     const { asked, ux } = scriptedUx([['b', 'c']]);
     const choices = [
@@ -380,18 +425,12 @@ describe('askChoices', () => {
     expect(drawn.at(-1)).toContain('space select');
   });
 
-  it('opens a checklist of the settings on its first page, in order, with the cursor on the first row', async () => {
-    const settings = SETTING_LABELS.map((label) => ({ name: label, value: label.toLowerCase() }));
+  it('opens a checklist on its first page, in order, with the cursor on the first row', async () => {
+    const { first } = await throughRegistry((ux) => askChoices(ux, 'Pick some', numbered(11), { requireOne: false }));
 
-    const { first } = await throughRegistry((ux) =>
-      askChoices(ux, 'Select the fields to update', settings, { requireOne: false }),
-    );
-
-    const rows = lines(first).filter((line) => SETTING_LABELS.some((label) => line.endsWith(label)));
-    expect(rows.map((row) => SETTING_LABELS.find((label) => row.endsWith(label)))).toEqual(SETTING_LABELS.slice(0, 7));
+    const rows = rowsOf(first);
+    expect(rows.map(nameOf)).toEqual(numbered(7).map((choice) => choice.name));
     expect(cursorRows(rows)).toEqual([rows[0]]);
-    expect(rows[0].endsWith('Name')).toBe(true);
-    expect(first).not.toContain('Cache priming');
-    expect(first).not.toContain('Password protection');
+    expect(first).not.toContain('Row 7');
   });
 });
