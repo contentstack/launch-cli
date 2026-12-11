@@ -3,6 +3,7 @@ import {
   FRAMEWORK_CHOICES,
   FRAMEWORK_PRESETS,
   FRAMEWORK_PRESET_BY_LABEL,
+  displayFramework,
   OUTPUT_DIRECTORY_BY_FRAMEWORK,
   SERVER_COMMAND_FRAMEWORKS,
 } from './frameworks';
@@ -69,5 +70,31 @@ describe('framework table', () => {
       OTHER: './',
     });
     expect(SERVER_COMMAND_FRAMEWORKS).toEqual(['ANALOG', 'ANGULAR', 'NUXT', 'ASTRO', 'REMIX', 'OTHER']);
+  });
+});
+
+describe('displayFramework', () => {
+  it.each([
+    ['GATSBY', 'Gatsby'],
+    ['NEXTJS', 'NextJs'],
+    ['CRA', 'CRA'],
+    ['CSR', 'CSR'],
+    ['ANALOG', 'Analog'],
+    ['ANGULAR', 'Angular'],
+    ['NUXT', 'Nuxt'],
+    ['ASTRO', 'Astro'],
+    ['VUEJS', 'VueJs'],
+    ['REMIX', 'Remix'],
+    ['OTHER', 'Other'],
+  ])('shows the preset %s as the --framework value %s', (preset, label) => {
+    expect(displayFramework(preset)).toBe(label);
+  });
+
+  it.each(['nextjs', 'NextJs', 'NEXTJS', ' nextjs '])('shows %p, whatever its case, as NextJs', (value) => {
+    expect(displayFramework(value)).toBe('NextJs');
+  });
+
+  it('hands a preset the table does not know back as it came', () => {
+    expect(displayFramework('SVELTE')).toBe('SVELTE');
   });
 });

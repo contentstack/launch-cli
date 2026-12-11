@@ -475,7 +475,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await onTerminal(() => runCommand(createArgs('--commit', '--data-dir', dataDir), config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toContain('Cancelled. Nothing was changed.');
+    expect(error?.message).toContain('Canceled. Nothing was changed.');
     expect(create.scope.isDone()).toBe(false);
     expect(onWire).toEqual([]);
   });
@@ -649,7 +649,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('The request was not accepted: environment: property environment should not exist');
+    expect(error?.message).toBe('The request was not accepted: environment is not valid.');
     expect(error?.message).not.toBe('Bad request');
     expect(create.scope.isDone()).toBe(true);
     expect(onWire).toEqual([]);
@@ -689,7 +689,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Your deployment files could not be uploaded. Try again.');
+    expect(error?.message).toBe('The deployment files could not be uploaded. Try again.');
     expect(signed.isDone()).toBe(true);
     expect(create.scope.isDone()).toBe(false);
     expect(onWire).toEqual([]);

@@ -130,7 +130,7 @@ describe('variables api', () => {
 
     const rejection = new LaunchApiError(status, [{ code }], messages[0] as Record<string, string>);
 
-    expect(rejection.message).toBe('The update could not be sent correctly. This is a bug in the CLI.');
+    expect(rejection.message).toBe('The update could not be sent correctly. Update the CLI, or contact support if this continues.');
   });
 
   it('tells the user to run the command again when another writer changed the variables first', async () => {

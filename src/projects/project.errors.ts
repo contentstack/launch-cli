@@ -14,15 +14,15 @@ export class DuplicateProjectNameError extends LaunchError {
   readonly reported = true;
 
   constructor() {
-    super('Duplicate project name identified');
+    super('A project with this name already exists.');
     this.name = 'DuplicateProjectNameError';
   }
 }
 
 /**
- * Any other create failure, reported under V1's "New project creation failed!" header with its cause on
- * the line below. Both lines are printed when this is thrown, so the command exits on the cause's own
- * code without printing the message again.
+ * Any other create failure, reported under the "New project creation failed." header (V1 printed it with
+ * a "!", V2 uses a ".") with its cause on the line below. Both lines are printed when this is thrown, so
+ * the command exits on the cause's own code without printing the message again.
  */
 export class ProjectCreateFailedError extends LaunchError {
   readonly exitCode: ExitCode;
@@ -46,5 +46,5 @@ export const PROJECT_ERROR_MESSAGES: ErrorMessages = {
   'launch.PROJECT.CREATE_FAILED': 'The project could not be created. Try again.',
   'launch.PROJECT.NAME.TOO_LONG': 'Project name must be 200 characters or fewer.',
   'launch.PROJECT.UPLOADED_FILE_NOT_FOUND_ERROR':
-    'Your uploaded project files could not be found; the upload may have expired. Run the command again.',
+    'The uploaded project files could not be found. The upload may have expired. Run the command again.',
 };

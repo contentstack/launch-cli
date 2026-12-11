@@ -143,9 +143,22 @@ export interface FirstDeploymentFailure {
   project: string;
   status: string;
   environmentUid?: string;
+  environmentName?: string;
   deploymentUid?: string;
   reason?: string;
   timedOut?: boolean;
+}
+
+function escapedForDoubleQuotes(value: string): string {
+  return value.replace(/[\\"$`]/g, '\\$&');
+}
+
+function environmentFlagOf(failure: FirstDeploymentFailure): string {
+  if (failure.environmentUid !== undefined) {
+    return ` --env ${failure.environmentUid}`;
+  }
+
+  return failure.environmentName === undefined ? '' : ` --env "${escapedForDoubleQuotes(failure.environmentName)}"`;
 }
 
 function createdSentence(failure: FirstDeploymentFailure, created = failure.created): string {
@@ -158,7 +171,7 @@ function createdSentence(failure: FirstDeploymentFailure, created = failure.crea
 
 export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): string {
   const scope = `--org ${failure.org} --project ${failure.project}`;
-  const environment = failure.environmentUid === undefined ? '' : ` --env ${failure.environmentUid}`;
+  const environment = environmentFlagOf(failure);
   const deployment = failure.deploymentUid === undefined ? '' : ` --deployment ${failure.deploymentUid}`;
   const subject = failure.deploymentUid === undefined ? 'The deployment' : `Deployment "${failure.deploymentUid}"`;
   const created = createdSentence(failure);
@@ -213,7 +226,7 @@ function checkRollbackCommand(followUp: RollbackFollowUp): string {
 
 export function rollbackInterruptedMessage(followUp: RollbackFollowUp): string {
   return (
-    `Stopped waiting. The rollback to deployment "${followUp.deployment}" was not cancelled ` +
+    `Stopped waiting. The rollback to deployment "${followUp.deployment}" was not canceled ` +
     'and continues on Launch.\n' +
     `To check its status, run:\n  ${checkRollbackCommand(followUp)}`
   );
@@ -238,8 +251,16 @@ export function deploymentRollbackQuestion(uid: string): string {
   return `Are you sure you want to roll back this environment to deployment "${uid}"?`;
 }
 
+export function deploymentRollbackRequirement(uid: string): string {
+  return `Rolling back this environment to deployment "${uid}" needs confirmation.`;
+}
+
 export function deploymentCancelQuestion(uid: string): string {
   return `Are you sure you want to cancel deployment "${uid}"?`;
+}
+
+export function deploymentCancelRequirement(uid: string): string {
+  return `Canceling deployment "${uid}" needs confirmation.`;
 }
 
 export function rolledBackLine(uid: string, outputIsTTY: boolean): string {
@@ -247,7 +268,7 @@ export function rolledBackLine(uid: string, outputIsTTY: boolean): string {
 }
 
 export function deploymentCancelledLine(uid: string, outputIsTTY: boolean): string {
-  return styled(`\u2714 Deployment "${uid}" cancelled successfully.`, 'green', outputIsTTY);
+  return styled(`\u2714 Deployment "${uid}" canceled successfully.`, 'green', outputIsTTY);
 }
 
 export function deploymentNotRolledBackLine(outputIsTTY: boolean): string {
@@ -255,7 +276,7 @@ export function deploymentNotRolledBackLine(outputIsTTY: boolean): string {
 }
 
 export function deploymentNotCancelledLine(outputIsTTY: boolean): string {
-  return styled('Deployment not cancelled.', 'yellow', outputIsTTY);
+  return styled('Deployment not canceled.', 'yellow', outputIsTTY);
 }
 
 export interface DeploymentDetailRow {

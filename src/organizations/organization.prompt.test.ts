@@ -98,14 +98,14 @@ describe('promptForOrganization', () => {
 
     await expect(promptForOrganization(d)).resolves.toBe('org7');
     expect(asked).toEqual([]);
-    expect(printed).toEqual(['Using the organization your OAuth session is scoped to: Scoped Org (org7).']);
+    expect(printed).toEqual(["Using the OAuth session's organization: Scoped Org (org7)."]);
   });
 
   it('names a scoped organization by its uid when it has no name', async () => {
     const { deps: d, printed } = deps({ organizations: [{ uid: 'org7' }], scoped: true });
 
     await expect(promptForOrganization(d)).resolves.toBe('org7');
-    expect(printed).toEqual(['Using the organization your OAuth session is scoped to: org7 (org7).']);
+    expect(printed).toEqual(["Using the OAuth session's organization: org7 (org7)."]);
   });
 
   it('refuses without asking when the account belongs to no organization', async () => {

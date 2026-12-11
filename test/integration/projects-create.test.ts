@@ -341,8 +341,8 @@ describe('integration: launch:projects:create on the wire', () => {
         gitProviderMetadata: { gitProvider: 'GitHub' },
       },
     });
-    expect(stdout).toContain('info: GitHub connection identified!\n');
-    expect(stdout).toContain('info: New project created successfully\n');
+    expect(stdout).toContain('info: GitHub connection identified.\n');
+    expect(stdout).toContain('\u2714 Project created successfully.\n');
     expect(stdout).toContain('Deployment URL: https://my-site.example.test\n');
     expect(stdout).not.toContain('Deployment #1 is');
     expect(open).toHaveBeenCalledWith('https://my-site.example.test');
@@ -415,7 +415,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework NextJs. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(create.isDone()).toBe(false);
     expect(onWire).toEqual([]);
@@ -527,7 +527,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
   it('asks on a terminal in the pinned order: type, organization, project name, environment name, then the build and Contentstack Authentication', async () => {
     const prompts = answerPrompts({
-      'Choose a project type to proceed': 'FileUpload',
+      'Choose a project type': 'FileUpload',
       'Choose an organization': ORG_UID,
       'Project name': 'My Site',
       'Environment name': 'Default',
@@ -535,7 +535,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command': 'npm run build',
       'Output directory': './public',
       'Response mode': 'buffered',
-      'Contentstack Authentication': 'enable',
+      'Contentstack authentication': 'enable',
       'Add environment variables': ['Skip adding environment variables'],
     });
     const organizations = nock('https://cma.integration.test')
@@ -564,7 +564,7 @@ describe('integration: launch:projects:create on the wire', () => {
     expect(organizations.isDone()).toBe(true);
     expect(create.isDone()).toBe(true);
     expect(prompts.messages).toEqual([
-      'Choose a project type to proceed',
+      'Choose a project type',
       'Choose an organization',
       'Project name',
       'Environment name',
@@ -572,7 +572,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
       'Add environment variables',
     ]);
     expect(prompts.payloads[2].default).toBe(basename(dataDir));
@@ -581,7 +581,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
   it('exits 3 as cancelled, not 130, and creates nothing when Ctrl-C is pressed at the last create prompt', async () => {
     const prompts = answerPrompts({
-      'Choose a project type to proceed': 'FileUpload',
+      'Choose a project type': 'FileUpload',
       'Choose an organization': ORG_UID,
       'Project name': 'My Site',
       'Environment name': 'Default',
@@ -589,7 +589,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command': 'npm run build',
       'Output directory': './public',
       'Response mode': 'buffered',
-      'Contentstack Authentication': CTRL_C,
+      'Contentstack authentication': CTRL_C,
     });
     nock('https://cma.integration.test')
       .get('/v3/organizations')
@@ -609,8 +609,8 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error } = await onTerminal(() => runCommand(['launch:projects:create', '--data-dir', dataDir], config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
-    expect(prompts.messages.at(-1)).toBe('Contentstack Authentication');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
+    expect(prompts.messages.at(-1)).toBe('Contentstack authentication');
     expect(create.isDone()).toBe(false);
     expect(onWire).toEqual([]);
     expect(process.listenerCount('SIGINT')).toBe(0);
@@ -619,7 +619,7 @@ describe('integration: launch:projects:create on the wire', () => {
   it('asks all eleven GitHub prompts in the pinned order and submits exactly what was answered', async () => {
     let body: unknown;
     const prompts = answerPrompts({
-      'Choose a project type to proceed': 'GitHub',
+      'Choose a project type': 'GitHub',
       'Choose an organization': ORG_UID,
       'Project name': 'My Site',
       'Environment name': 'Default',
@@ -628,7 +628,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command': 'npm run build',
       'Output directory': '.next',
       'Response mode': 'streaming',
-      'Contentstack Authentication': 'disable',
+      'Contentstack authentication': 'disable',
       'Add environment variables': ['Skip adding environment variables'],
     });
     nock('https://cma.integration.test')
@@ -658,7 +658,7 @@ describe('integration: launch:projects:create on the wire', () => {
     expect(error).toBeUndefined();
     expect([branches.isDone(), create.isDone()]).toEqual([true, true]);
     expect(prompts.messages).toEqual([
-      'Choose a project type to proceed',
+      'Choose a project type',
       'Choose an organization',
       'Project name',
       'Environment name',
@@ -667,7 +667,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
       'Add environment variables',
     ]);
     expect(prompts.payloads.map((payload) => payload.default)).toEqual([
@@ -710,7 +710,7 @@ describe('integration: launch:projects:create on the wire', () => {
     cloneOf('my-org/my-repo');
     let body: unknown;
     const prompts = answerPrompts({
-      'Choose a project type to proceed': 'GitHub',
+      'Choose a project type': 'GitHub',
       'Project name': 'My Site',
       'Environment name': 'Default',
       'Choose a branch': 'main',
@@ -718,7 +718,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command': 'npm run build',
       'Output directory': '.next',
       'Response mode': 'buffered',
-      'Contentstack Authentication': 'enable',
+      'Contentstack authentication': 'enable',
       'Add environment variables': ['Skip adding environment variables'],
     });
     stubRepositoryLookup();
@@ -742,7 +742,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error).toBeUndefined();
     expect(prompts.messages).toEqual([
-      'Choose a project type to proceed',
+      'Choose a project type',
       'Project name',
       'Environment name',
       'Choose a branch',
@@ -750,7 +750,7 @@ describe('integration: launch:projects:create on the wire', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
       'Add environment variables',
     ]);
     expect([branches.isDone(), create.isDone()]).toEqual([true, true]);
@@ -941,7 +941,7 @@ describe('integration: launch:projects:create on the wire', () => {
       const prompts = answerPrompts({
         'Add environment variables': ['Import variables from a dotenv file', 'Manually add custom variables'],
         'Path to the dotenv file': file,
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
       });
       stubGitLookups();
       const create = captureBody();
@@ -953,7 +953,7 @@ describe('integration: launch:projects:create on the wire', () => {
       expect(prompts.messages).toEqual([
         'Add environment variables',
         'Path to the dotenv file',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
       expect(create.scope.isDone()).toBe(true);
       expect(create.body()?.environment?.environmentVariables).toEqual([
@@ -978,7 +978,7 @@ describe('integration: launch:projects:create on the wire', () => {
         Stack: '0',
         'Delivery token': '0',
         'Path to the dotenv file': file,
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'FROM_FILE=typed EXTRA=1',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'FROM_FILE=typed EXTRA=1',
       });
       stubGitLookups();
       const lookups = stubStackPickers();
@@ -993,7 +993,7 @@ describe('integration: launch:projects:create on the wire', () => {
         'Stack',
         'Delivery token',
         'Path to the dotenv file',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
       expect(lookups.every((scope) => scope.isDone())).toBe(true);
       expect(create.body()?.environment?.environmentVariables).toEqual([
@@ -1018,7 +1018,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
       const { error } = await onTerminal(() => runCommand(gitFlags(), config));
 
-      expect(error?.message).toContain("'Skip adding environment variables' cannot be combined with the other options.");
+      expect(error?.message).toContain('"Skip adding environment variables" can\'t be combined with other options.');
       expect(create.scope.isDone()).toBe(false);
     });
   });
@@ -1058,7 +1058,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toContain(
-      'error: New project creation failed!\n' +
+      'error: New project creation failed.\n' +
         'error: Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.\n',
     );
     expect(stdout).not.toContain('auth:login');
@@ -1073,9 +1073,9 @@ describe('integration: launch:projects:create on the wire', () => {
     const { error, stdout } = await runCommand(gitFlags(), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(stdout).toContain('error: GitHub connection not found!\n');
+    expect(stdout).toContain('error: GitHub connection not found.\n');
     expect(stdout).toContain(
-      'info: You can connect your GitHub account to the UI using the following URL:\n' +
+      'info: To connect a GitHub account, open:\n' +
         'https://app.integration.test/#!/launch/settings/connected-accounts\n',
     );
     expect(open).toHaveBeenCalledWith('https://app.integration.test/#!/launch/settings/connected-accounts');
@@ -1098,7 +1098,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toContain(
-      'error: New project creation failed!\nerror: Project name contains characters that are not allowed.\n',
+      'error: New project creation failed.\nerror: Project name contains characters that are not allowed.\n',
     );
   });
 
@@ -1114,8 +1114,8 @@ describe('integration: launch:projects:create on the wire', () => {
     expect(create.isDone()).toBe(true);
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toContain(
-      'error: New project creation failed!\n' +
-        'error: Duplicate project name identified\n' +
+      'error: New project creation failed.\n' +
+        'error: A project with this name already exists.\n' +
         'info: Change the project name and re-run the command.\n',
     );
   });
@@ -1219,7 +1219,7 @@ describe('integration: launch:projects:create on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      '--server-cmd cannot be used with --framework NEXTJS. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework NextJs. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(create.scope.isDone()).toBe(false);
   });

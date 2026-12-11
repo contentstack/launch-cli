@@ -116,10 +116,10 @@ describe('the --type flag', () => {
       {
         type: 'list',
         name: 'value',
-        message: 'Choose a project type to proceed',
+        message: 'Choose a project type',
         choices: [
-          { name: 'Continue with GitHub', value: 'GitHub' },
-          { name: 'Continue with FileUpload', value: 'FileUpload' },
+          { name: 'GitHub', value: 'GitHub' },
+          { name: 'File upload', value: 'FileUpload' },
         ],
         default: undefined,
         loop: false,
@@ -141,6 +141,6 @@ describe('the --type flag', () => {
     await expect(
       projectResolution.type.prompt({ input: {}, services: { api: {} as ApiSurface, ux, isTTY: true }, resolved: {} }),
     ).resolves.toBe('GitHub');
-    expect(asked).toEqual(['Choose a project type to proceed']);
+    expect(asked).toEqual(['Choose a project type']);
   });
 });

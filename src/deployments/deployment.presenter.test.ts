@@ -203,6 +203,44 @@ describe('firstDeploymentFailureMessage', () => {
     );
   });
 
+  it('names the environment by name in the follow-up command when its uid is unknown', () => {
+    expect(
+      firstDeploymentFailureMessage({ org: 'org1', project: 'proj1', environmentName: 'Default', status: 'NONE' }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env "Default"',
+    );
+  });
+
+  it('escapes the characters a shell reads inside double quotes in an environment name', () => {
+    expect(
+      firstDeploymentFailureMessage({
+        org: 'org1',
+        project: 'proj1',
+        environmentName: 'Prod "A" $HOME `id` \\x',
+        status: 'NONE',
+      }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env "Prod \\"A\\" \\$HOME \\`id\\` \\\\x"',
+    );
+  });
+
+  it('prefers the environment uid over its name in the follow-up command', () => {
+    expect(
+      firstDeploymentFailureMessage({
+        org: 'org1',
+        project: 'proj1',
+        environmentName: 'Default',
+        environmentUid: 'env9',
+        status: 'NONE',
+      }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env env9',
+    );
+  });
+
   it.each([
     [false, 'The environment "staging" (env9) was created.'],
     [true, 'The environment "staging" (env9) were created.'],
@@ -391,14 +429,14 @@ describe('rollback and cancel wording', () => {
   it('prints the success lines in green on a terminal and as exact plain text otherwise', () => {
     expect(rolledBackLine(UID, true)).toBe(`\u001b[32m✔ Environment rolled back to deployment "${UID}" successfully.\u001b[39m`);
     expect(rolledBackLine(UID, false)).toBe(`✔ Environment rolled back to deployment "${UID}" successfully.`);
-    expect(deploymentCancelledLine(UID, true)).toBe(`\u001b[32m✔ Deployment "${UID}" cancelled successfully.\u001b[39m`);
-    expect(deploymentCancelledLine(UID, false)).toBe(`✔ Deployment "${UID}" cancelled successfully.`);
+    expect(deploymentCancelledLine(UID, true)).toBe(`\u001b[32m✔ Deployment "${UID}" canceled successfully.\u001b[39m`);
+    expect(deploymentCancelledLine(UID, false)).toBe(`✔ Deployment "${UID}" canceled successfully.`);
   });
 
   it('prints the decline lines in yellow on a terminal and plain otherwise', () => {
     expect(deploymentNotRolledBackLine(true)).toBe('\u001b[33mEnvironment not rolled back.\u001b[39m');
     expect(deploymentNotRolledBackLine(false)).toBe('Environment not rolled back.');
-    expect(deploymentNotCancelledLine(true)).toBe('\u001b[33mDeployment not cancelled.\u001b[39m');
-    expect(deploymentNotCancelledLine(false)).toBe('Deployment not cancelled.');
+    expect(deploymentNotCancelledLine(true)).toBe('\u001b[33mDeployment not canceled.\u001b[39m');
+    expect(deploymentNotCancelledLine(false)).toBe('Deployment not canceled.');
   });
 });

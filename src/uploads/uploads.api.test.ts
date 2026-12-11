@@ -78,14 +78,14 @@ describe('UploadsApi', () => {
   });
 
   it.each([
-    ['launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED', 'Your project files could not be uploaded. Try again.'],
+    ['launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED', 'The project files could not be uploaded. Try again.'],
     [
       'launch.ENVIRONMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED',
-      'Your environment files could not be uploaded. Try again.',
+      'The environment files could not be uploaded. Try again.',
     ],
     [
       'launch.DEPLOYMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED',
-      'Your deployment files could not be uploaded. Try again.',
+      'The deployment files could not be uploaded. Try again.',
     ],
   ])('rewords the refused signed url %s in the upload wording', async (code, wording) => {
     const client = {
@@ -105,11 +105,11 @@ describe('UPLOAD_ERROR_MESSAGES', () => {
   it('maps every upload code the CLI rewords and nothing else', () => {
     expect(UPLOAD_ERROR_MESSAGES).toEqual({
       'launch.PROJECT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'Your project files could not be uploaded. Try again.',
+        'The project files could not be uploaded. Try again.',
       'launch.ENVIRONMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'Your environment files could not be uploaded. Try again.',
+        'The environment files could not be uploaded. Try again.',
       'launch.DEPLOYMENT.FILE_UPLOAD_SIGNED_URL.GET_FAILED':
-        'Your deployment files could not be uploaded. Try again.',
+        'The deployment files could not be uploaded. Try again.',
     });
   });
 });

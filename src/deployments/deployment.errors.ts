@@ -19,11 +19,15 @@ export const CANCEL_NOT_ALLOWED_RAW_MESSAGE =
   'This deployment has progressed beyond the point where it can be cancelled.';
 
 export function cancelNotAllowedMessage(deployment: string): string {
-  return `Deployment "${deployment}" cannot be cancelled because it is no longer in progress.`;
+  return `Deployment "${deployment}" cannot be canceled because it is no longer in progress.`;
 }
 
 export function cancelNotAllowedError(deployment: string, status = 400): LaunchApiError {
-  return new LaunchApiError(status, [{ code: CANCEL_NOT_ALLOWED_CODE, message: cancelNotAllowedMessage(deployment) }]);
+  return new LaunchApiError(
+    status,
+    [{ code: CANCEL_NOT_ALLOWED_CODE, message: cancelNotAllowedMessage(deployment) }],
+    { [CANCEL_NOT_ALLOWED_CODE]: cancelNotAllowedMessage(deployment) },
+  );
 }
 
 export const DEPLOYMENT_ERROR_MESSAGES: ErrorMessages = {

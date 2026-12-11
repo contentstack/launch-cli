@@ -8,7 +8,12 @@ import { ResourceRef } from '../core/resource-ref';
 import { promptForEnvironment } from './environment.prompt';
 import { EnvironmentResolver } from './environment.resolver';
 import type { FrameworkPreset } from './frameworks';
-import { FRAMEWORK_CHOICES, FRAMEWORK_PRESET_BY_LABEL, SERVER_COMMAND_FRAMEWORKS } from './frameworks';
+import {
+  FRAMEWORK_CHOICES,
+  FRAMEWORK_PRESET_BY_LABEL,
+  SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
+} from './frameworks';
 
 export const ENVIRONMENT_NAME_MAX_LENGTH = 200;
 
@@ -71,7 +76,7 @@ export const environmentFlags = {
   'auto-deploy': Flags.string({
     description: `Deploy on every push, GitHub projects only (${TOGGLE_VALUES.join(' | ')})`,
   }),
-  'cs-auth': Flags.string({ description: `Contentstack Authentication (${TOGGLE_VALUES.join(' | ')})` }),
+  'cs-auth': Flags.string({ description: `Contentstack authentication (${TOGGLE_VALUES.join(' | ')})` }),
   'cache-priming': Flags.string({ description: `Cache priming (${TOGGLE_VALUES.join(' | ')})` }),
   'password-protection': Flags.string({ description: `Password protection (${TOGGLE_VALUES.join(' | ')})` }),
   username: Flags.string({ char: 'u', description: 'Password protection username, with --password-protection enable' }),
@@ -93,7 +98,12 @@ export async function usernameOf(value: string): Promise<string> {
   return username;
 }
 
-export const serverCommandFrameworkGate = onlyWithValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS);
+export const serverCommandFrameworkGate = onlyWithValueOf(
+  'server-cmd',
+  'framework',
+  SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
+);
 
 export const environmentResolution = {
   env: {

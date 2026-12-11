@@ -50,19 +50,19 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('too long');
   });
 
-  it('words a field-keyed validation failure whose message is only Bad request from the field and its code', () => {
+  it('words a field-keyed validation failure whose message is only Bad request as the field not being valid', () => {
     const error = parseErrorEnvelope(400, {
       errors: [{ environment: { code: 'property environment should not exist', message: 'Bad request' } }],
       status: 400,
     });
 
-    expect(error.message).toBe('The request was not accepted: environment: property environment should not exist');
+    expect(error.message).toBe('The request was not accepted: environment is not valid.');
     expect(error.status).toBe(400);
     expect(error.exitCode).toBe(1);
     expect(error.code).toBe('property environment should not exist');
   });
 
-  it('names at most the first three rejected fields, each with its own detail', () => {
+  it('names at most the first three rejected fields, saying a generic one is not valid and keeping the service wording of any other', () => {
     const error = parseErrorEnvelope(400, {
       errors: [
         { a: { code: 'a is bad', message: 'Bad request' } },
@@ -74,15 +74,15 @@ describe('parseErrorEnvelope', () => {
       ],
     });
 
-    expect(error.message).toBe('The request was not accepted: a: a is bad; b: b is bad; c: c is bad');
+    expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid; c is bad.');
   });
 
   it.each([['Bad request'], ['bad request'], [' Bad request '], ['']])(
-    'treats %j as the generic message and falls back to the code',
+    'treats %j as the generic message and says the field is not valid',
     (message) => {
       const error = parseErrorEnvelope(400, { errors: [{ name: { code: 'name is bad', message } }] });
 
-      expect(error.message).toBe('The request was not accepted: name: name is bad');
+      expect(error.message).toBe('The request was not accepted: name is not valid.');
     },
   );
 
@@ -184,6 +184,47 @@ describe('parseErrorEnvelope', () => {
     expect(error.code).toBe('launch.UNKNOWN');
     expect(error.status).toBe(502);
     expect(error.errors).toEqual([]);
+  });
+
+  it.each([
+    ['carrying its own message', { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }],
+    ['carrying a field-keyed rejection', { errors: [{ name: { code: 'launch.X', message: 'Bad request' } }] }],
+    ['carrying an empty errors array', { errors: [] }],
+  ])('words a 403 %s as needing an organization admin, with no mapped code', (_label, body) => {
+    const error = parseErrorEnvelope(403, body, MESSAGES);
+
+    expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
+    expect(error.status).toBe(403);
+    expect(error.exitCode).toBe(1);
+  });
+
+  it.each([
+    ['an object that is not an envelope', { nope: true }],
+    ['an empty string', ''],
+    ['an HTML page', '<html><body>Forbidden</body></html>'],
+    ['no body', undefined],
+    ['an errors value that is not an array', { errors: 'Forbidden' }],
+  ])('keeps the generic wording for a 403 carrying %s', (_label, body) => {
+    const error = parseErrorEnvelope(403, body, MESSAGES);
+
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
+    expect(error.status).toBe(403);
+  });
+
+  it('keeps a mapped code wording over the permission wording on a 403', () => {
+    const error = parseErrorEnvelope(
+      403,
+      { errors: [{ code: 'launch.RESOURCE.DUPLICATE_NAME', message: 'Forbidden' }] },
+      MESSAGES,
+    );
+
+    expect(error.message).toBe('Something of that name already exists.');
+  });
+
+  it.each([401, 404, 409])('leaves the API wording of a %i alone', (status) => {
+    const error = parseErrorEnvelope(status, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }, MESSAGES);
+
+    expect(error.message).toBe('Forbidden Resource');
   });
 
   it('returns undefined from messageForCode when no code is given', () => {

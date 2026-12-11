@@ -143,7 +143,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       ],
       },
     ]);
-    expect(stdout).toContain('\u2714 2 variables set \u2014 2 from --var');
+    expect(stdout).toContain('\u2714 2 variables set: 2 from --var.');
     expect(stdout).not.toContain('https://example.test');
     expect(stdout).not.toContain('value1');
   });
@@ -206,7 +206,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       ],
       },
     ]);
-    expect(stdout).toContain(`2 variables set \u2014 2 from ${file}, API_URL overridden by --var`);
+    expect(stdout).toContain(`2 variables set: 2 from ${file}, API_URL overridden by --var.`);
   });
 
   it('sends a # with no space before it as part of a dotenv value and drops a comment after a space', async () => {
@@ -285,7 +285,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     const scope = patchEndpoint(sent);
     const prompts = answerPrompts({
       'Add variables from': ['Manually add custom variables'],
-      'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed-value DEBUG=true',
+      'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed-value DEBUG=true',
     });
 
     const { error, stdout } = await onTerminal(() =>
@@ -293,7 +293,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     );
 
     expect(error).toBeUndefined();
-    expect(prompts.messages).toEqual(['Add variables from', 'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")']);
+    expect(prompts.messages).toEqual(['Add variables from', 'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")']);
     expect(prompts.payloads[0]).toMatchObject({ type: 'checkbox' });
     expect((prompts.payloads[0].choices as { value: string }[]).map((choice) => choice.value)).toEqual([
       'Import variables from a stack',
@@ -307,7 +307,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       ],
       },
     ]);
-    expect(stdout).toContain('2 variables set \u2014 2 from manual entry');
+    expect(stdout).toContain('2 variables set: 2 from manual entry.');
     expect(stdout).not.toContain('--var');
     expect(stdout).not.toContain('typed-value');
   });
@@ -502,7 +502,10 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     const { error } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'key1'], config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toContain('Pass --yes');
+    expect(error?.message).toBe(
+      'Removing the variable key1 from the "production" environment needs confirmation. ' +
+        'Pass --yes to confirm without an interactive terminal.',
+    );
     expect(sent.order).toEqual(['get']);
   });
 
@@ -516,7 +519,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     );
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(stdout).toContain('Variables not removed.');
+    expect(stdout).toContain('Variable key1 not removed.');
     expect(sent.order).toEqual(['get']);
   });
 
@@ -553,7 +556,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
         },
       ]);
       expect(stdout).toContain('Using the saved delivery token "my-prod" (environment staging).');
-      expect(stdout).toContain('5 variables set \u2014 5 from stack');
+      expect(stdout).toContain('5 variables set: 5 from stack.');
       expect(stdout).not.toContain(SAVED_TOKEN);
     });
 

@@ -10,19 +10,11 @@ import {
   FRAMEWORK_PRESET_BY_LABEL,
   OUTPUT_DIRECTORY_BY_FRAMEWORK,
   SERVER_COMMAND_FRAMEWORKS,
+  displayFramework,
+  frameworkLabelOf,
 } from './frameworks';
 import { variablesForCreate } from '../variables/variable.create';
 import type { CreateEnvironmentInput, DetectedFramework, EnvironmentRequest, EnvironmentSource } from './types';
-
-export function frameworkLabelOf(detected: unknown): string | undefined {
-  if (typeof detected !== 'string') {
-    return undefined;
-  }
-
-  const wanted = detected.trim().toLowerCase();
-
-  return FRAMEWORK_CHOICES.find((label) => label.toLowerCase() === wanted);
-}
 
 export class EnvironmentBuilder {
   constructor(private readonly services: ServiceContext) {}
@@ -106,7 +98,7 @@ export class EnvironmentBuilder {
     detected: DetectedFramework,
   ): Promise<string | undefined> {
     if (request.serverCmd !== undefined) {
-      requireValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS, framework);
+      requireValueOf('server-cmd', 'framework', SERVER_COMMAND_FRAMEWORKS, framework, displayFramework);
 
       return request.serverCmd;
     }
@@ -201,7 +193,7 @@ export class EnvironmentBuilder {
     if (this.services.isTTY) {
       return askOption(
         this.services.ux,
-        'Contentstack Authentication',
+        'Contentstack authentication',
         TOGGLE_VALUES.map((value) => ({ name: value, value })),
         'enable' satisfies ToggleValue,
       );

@@ -160,7 +160,7 @@ export function uploadArchive(target: SignedUploadUrl, archive: Buffer, options:
         return;
       }
 
-      reject(new UploadFailedError('The upload of your project files was refused. Try again.'));
+      reject(new UploadFailedError('The project file upload was refused. Try again.'));
     });
 
     request.on('error', (error: NodeJS.ErrnoException) => {
@@ -171,7 +171,7 @@ export function uploadArchive(target: SignedUploadUrl, archive: Buffer, options:
 
       reject(
         new UploadFailedError(
-          'Your project files could not be uploaded. Check your network connection and try again.',
+          'The project files could not be uploaded. Check your network connection and try again.',
         ),
       );
     });
@@ -179,7 +179,7 @@ export function uploadArchive(target: SignedUploadUrl, archive: Buffer, options:
     request.setTimeout(idleTimeoutMs, () => {
       reject(
         new UploadFailedError(
-          `The upload of your project files stalled: nothing was sent or received for ${idleTimeoutMs / 1000} seconds.`,
+          `The project file upload stalled: nothing was sent or received for ${idleTimeoutMs / 1000} seconds.`,
         ),
       );
       request.destroy();

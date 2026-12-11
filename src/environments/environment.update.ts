@@ -8,6 +8,7 @@ import { responseModeOf, toggleOf, usernameOf } from './environment.inputs';
 import { withoutRepositoryFlags } from './environment.rules';
 import {
   disableQuestion,
+  disableRequirement,
   environmentAlreadyMatchesLine,
   environmentNoChangesLine,
   environmentNotUpdatedLine,
@@ -16,7 +17,7 @@ import {
 import type { EnvironmentChanges } from './environment.update.prompt';
 import { promptForEnvironmentUpdate } from './environment.update.prompt';
 import type { FrameworkPreset } from './frameworks';
-import { SERVER_COMMAND_FRAMEWORKS } from './frameworks';
+import { SERVER_COMMAND_FRAMEWORKS, displayFramework } from './frameworks';
 import type { Environment, EnvironmentUpdate, PasswordProtectionUpdate } from './types';
 
 export interface EnvironmentUpdateRequest {
@@ -38,7 +39,7 @@ export interface EnvironmentUpdateRequest {
   password: boolean;
 }
 
-export type Confirm = (question: string) => Promise<boolean>;
+export type Confirm = (question: string, requirement: string) => Promise<boolean>;
 
 const PIPE_THE_PASSWORD =
   '--password-protection enable needs a password.\nTo pipe it in, run:\n' +
@@ -211,6 +212,7 @@ export class EnvironmentUpdater {
         'framework',
         SERVER_COMMAND_FRAMEWORKS,
         supported.framework ?? existing.frameworkPreset,
+        displayFramework,
       );
     }
 
@@ -269,7 +271,7 @@ export class EnvironmentUpdater {
     ].filter((feature): feature is string => feature !== undefined);
 
     for (const feature of disabling) {
-      if (!(await this.confirm(disableQuestion(feature)))) {
+      if (!(await this.confirm(disableQuestion(feature), disableRequirement(feature)))) {
         return false;
       }
     }

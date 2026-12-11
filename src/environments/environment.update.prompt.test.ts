@@ -56,7 +56,7 @@ describe('promptForEnvironmentUpdate', () => {
 
     await promptForEnvironmentUpdate(services, githubContext());
 
-    expect(SETTINGS_QUESTION).toBe('Select the fields to update:');
+    expect(SETTINGS_QUESTION).toBe('Choose the fields to update');
     expect(asked[0]).toEqual({
       type: 'checkbox',
       name: 'value',
@@ -70,7 +70,7 @@ describe('promptForEnvironmentUpdate', () => {
         { name: 'Output directory', value: 'outputDir' },
         { name: 'Response mode', value: 'resMode' },
         { name: 'Auto deploy', value: 'autoDeploy' },
-        { name: 'Contentstack Authentication', value: 'csAuth' },
+        { name: 'Contentstack authentication', value: 'csAuth' },
         { name: 'Cache priming', value: 'cachePriming' },
         { name: 'Password protection', value: 'passwordProtection' },
       ],
@@ -121,7 +121,7 @@ describe('promptForEnvironmentUpdate', () => {
     const { services } = servicesAnswering({
       [SETTINGS_QUESTION]: ['autoDeploy', 'csAuth', 'passwordProtection'],
       'Auto deploy': 'enable',
-      'Contentstack Authentication': 'enable',
+      'Contentstack authentication': 'enable',
       'Password protection': 'disable',
     });
 
@@ -168,7 +168,7 @@ describe('promptForEnvironmentUpdate', () => {
   });
 
   it('sends the Contentstack Authentication answer even when it matches the current setting', async () => {
-    const { services } = servicesAnswering({ [SETTINGS_QUESTION]: ['csAuth'], 'Contentstack Authentication': 'disable' });
+    const { services } = servicesAnswering({ [SETTINGS_QUESTION]: ['csAuth'], 'Contentstack authentication': 'disable' });
 
     await expect(promptForEnvironmentUpdate(services, githubContext())).resolves.toEqual({ csAuth: 'disable' });
   });
@@ -194,7 +194,7 @@ describe('promptForEnvironmentUpdate', () => {
 
     await expect(promptForEnvironmentUpdate(services, githubContext())).resolves.toEqual({});
     expect(asked).toHaveLength(1);
-    expect(lines).toEqual(['Server command skipped: the NEXTJS framework runs no server command.']);
+    expect(lines).toEqual(['Server command skipped: the NextJs framework runs no server command.']);
   });
 
   it('asks the server command when the framework chosen in the same session takes one', async () => {

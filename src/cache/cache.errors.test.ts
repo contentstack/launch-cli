@@ -5,7 +5,7 @@ import { CACHE_ERROR_MESSAGES, asPurgeFailure } from './cache.errors';
 const QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
 const QUOTA_MESSAGE = "Today's cache purge limit for this organization is reached. It resets at 00:00 UTC.";
 const FAILED_MESSAGE = 'The cache purge could not be started. Try again.';
-const CLI_BUG_MESSAGE = 'The cache purge request could not be sent correctly. This is a bug in the CLI.';
+const CLI_BUG_MESSAGE = 'The cache purge request could not be sent correctly. Update the CLI, or contact support if this continues.';
 const BUG_CODE = 'launch.ENVIRONMENT.REVALIDATE_CDN_CACHE.INVALID_INPUT.ONLY_ONE_OF_CACHEPATH_CACHETAGS_HOSTNAMES_ALLOWED';
 
 describe('CACHE_ERROR_MESSAGES', () => {
@@ -53,7 +53,7 @@ describe('CACHE_ERROR_MESSAGES', () => {
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 
-  it('reports a one-criterion rejection as a bug in the CLI, exiting 1', () => {
+  it('reports a one-criterion rejection as needing a CLI update, exiting 1', () => {
     const error = parseErrorEnvelope(400, { errors: [{ code: BUG_CODE }] }, CACHE_ERROR_MESSAGES);
 
     expect(error.message).toBe(CLI_BUG_MESSAGE);

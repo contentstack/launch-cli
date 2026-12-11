@@ -76,7 +76,7 @@ describe('EnvironmentBuilder', () => {
 
     expect(environment.environmentVariables).toEqual([{ key: 'API_URL', value: 'https://example.test' }]);
     expect(asked).toEqual([]);
-    expect(printed).toEqual(['\u2714 1 variable ready to set \u2014 1 from --var']);
+    expect(printed).toEqual(['\u2714 1 variable ready to set: 1 from --var.']);
   });
 
   it('sends no variables and asks nothing about them without a terminal and without flags', async () => {
@@ -94,7 +94,7 @@ describe('EnvironmentBuilder', () => {
 
     await environments.build({ ...EVERY_FLAG, csAuth: undefined }, ENV_NAME, GIT_SOURCE, undefined);
 
-    expect(asked.map((entry) => entry.message)).toEqual(['Contentstack Authentication', 'Add environment variables']);
+    expect(asked.map((entry) => entry.message)).toEqual(['Contentstack authentication', 'Add environment variables']);
   });
 
   it('carries an upload uid and leaves auto-deploy unset when none was given', async () => {
@@ -191,7 +191,7 @@ describe('EnvironmentBuilder', () => {
       { message: 'Output directory', default: './public' },
       { message: 'Server command', default: 'node .' },
       { message: 'Response mode', default: 'buffered' },
-      { message: 'Contentstack Authentication', default: 'enable' },
+      { message: 'Contentstack authentication', default: 'enable' },
       { message: 'Add environment variables', default: undefined },
     ]);
     expect(environment).toEqual(

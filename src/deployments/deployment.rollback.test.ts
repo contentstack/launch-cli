@@ -194,7 +194,7 @@ describe('DeploymentRollback interrupted with Ctrl-C while waiting', () => {
       });
   }
 
-  it('stops the wait, says the rollback was not cancelled and names deployments:get, sends nothing more, and exits 3', async () => {
+  it('stops the wait, says the rollback was not canceled and names deployments:get, sends nothing more, and exits 3', async () => {
     const holder: { stop?: AbortSignal } = {};
     const { rollback, signals, rolledBack } = harness({ wait: waitingForever(holder) });
 
@@ -211,7 +211,7 @@ describe('DeploymentRollback interrupted with Ctrl-C while waiting', () => {
     expect(failure).toBeInstanceOf(DeploymentWaitInterruptedError);
     expect((failure as LaunchError).exitCode).toBe(3);
     expect(failure.message).toBe(
-      `Stopped waiting. The rollback to deployment "${TARGET}" was not cancelled and continues on Launch.\n` +
+      `Stopped waiting. The rollback to deployment "${TARGET}" was not canceled and continues on Launch.\n` +
         `To check its status, run:\n  ${CHECK}`,
     );
     expect(rolledBack).toHaveLength(1);

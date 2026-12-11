@@ -346,7 +346,7 @@ describe('launch:site:open', () => {
   });
 
   it('describes the domain prompt in its help', () => {
-    expect(SiteOpen.description).toContain('choose which one to open');
+    expect(SiteOpen.description).toContain('a picker lists them');
     expect(SiteOpen.description).not.toContain('--deployment');
     expect(SiteOpen.examples).toContain(
       '$ url=$(csdx launch:site:open --org <org-uid> --project <name-or-uid> --env <name-or-uid>)',

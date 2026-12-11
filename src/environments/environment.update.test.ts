@@ -29,6 +29,7 @@ function updaterUnderTest(harness: Harness = {}) {
   const lines: string[] = [];
   const asked: string[] = [];
   const questions: string[] = [];
+  const requirements: string[] = [];
   const sent: unknown[] = [];
   let confirmIndex = 0;
 
@@ -79,8 +80,9 @@ function updaterUnderTest(harness: Harness = {}) {
     },
   } as unknown as ServiceContext;
 
-  const confirm = async (question: string): Promise<boolean> => {
+  const confirm = async (question: string, requirement: string): Promise<boolean> => {
     questions.push(question);
+    requirements.push(requirement);
     const answer = harness.confirmations?.[confirmIndex] ?? true;
     confirmIndex += 1;
     return answer;
@@ -92,7 +94,7 @@ function updaterUnderTest(harness: Harness = {}) {
   };
   const updater = new EnvironmentUpdater(services, confirm, readSecret);
 
-  return { updater, calls, lines, asked, questions, sent };
+  return { updater, calls, lines, asked, questions, requirements, sent };
 }
 
 function request(fields: Partial<EnvironmentUpdateRequest>): EnvironmentUpdateRequest {
@@ -225,7 +227,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ current: { frameworkPreset: 'GATSBY', serverCommand: 'npm start' } });
 
     await expect(updater.update(request({ serverCmd: 'npm start' }))).rejects.toThrow(
-      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework Gatsby. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(calls).not.toContain('update');
   });
@@ -284,7 +286,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ frameworkPreset: 'GATSBY' });
 
     await expect(updater.update(request({ framework: 'GATSBY', serverCmd: 'node server' }))).rejects.toThrow(
-      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework Gatsby. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(calls).not.toContain('update');
   });
@@ -326,7 +328,7 @@ describe('EnvironmentUpdater', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      '--server-cmd cannot be used with --framework GATSBY. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used with --framework Gatsby. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(calls).not.toContain('update');
   });
@@ -335,7 +337,7 @@ describe('EnvironmentUpdater', () => {
     const { updater, calls } = updaterUnderTest({ frameworkPreset: undefined });
 
     await expect(updater.update(request({ serverCmd: 'npm start' }))).rejects.toThrow(
-      '--server-cmd cannot be used without --framework. Use one of ANALOG, ANGULAR, NUXT, ASTRO, REMIX, OTHER.',
+      '--server-cmd cannot be used without --framework. Use one of Analog, Angular, Nuxt, Astro, Remix, Other.',
     );
     expect(calls).not.toContain('update');
   });
@@ -368,20 +370,22 @@ describe('EnvironmentUpdater', () => {
   });
 
   it('asks before disabling cache priming and sends the toggle once confirmed', async () => {
-    const { updater, questions, sent } = updaterUnderTest();
+    const { updater, questions, requirements, sent } = updaterUnderTest();
 
     await expect(updater.update(request({ cachePriming: 'disable' }))).resolves.toBe('updated');
 
     expect(questions).toEqual(['Are you sure you want to disable cache priming for this environment?']);
+    expect(requirements).toEqual(['Disabling cache priming for this environment needs confirmation.']);
     expect(sent).toEqual([{ ...SCOPE, update: { isCachePrimingEnabled: false } }]);
   });
 
   it('asks before disabling password protection and sends only isEnabled false once confirmed', async () => {
-    const { updater, questions, sent } = updaterUnderTest({ passwordProtected: true });
+    const { updater, questions, requirements, sent } = updaterUnderTest({ passwordProtected: true });
 
     await updater.update(request({ passwordProtection: 'disable' }));
 
     expect(questions).toEqual(['Are you sure you want to disable password protection for this environment?']);
+    expect(requirements).toEqual(['Disabling password protection for this environment needs confirmation.']);
     expect(sent).toEqual([{ ...SCOPE, update: { passwordProtection: { isEnabled: false } } }]);
   });
 

@@ -27,6 +27,7 @@ export const PROJECT_DETAIL_COLUMNS: TableColumn<Project>[] = [
 ];
 
 export const PROJECT_DELETE_QUESTION = 'Are you sure you want to delete this project?';
+export const PROJECT_DELETE_REQUIREMENT = 'Deleting this project needs confirmation.';
 
 export const PROJECT_DELETED = '\u2714 Project deleted successfully.';
 
@@ -40,9 +41,9 @@ export function projectNotDeletedLine(outputIsTTY: boolean): string {
   return styled(PROJECT_NOT_DELETED, 'yellow', outputIsTTY);
 }
 
-export const RENAME_PROJECT_QUESTION = 'Would you like to change the project\'s name and try again?';
+export const RENAME_PROJECT_QUESTION = 'Change the project name and try again?';
 
-const V1_PROJECT_LIMIT_CAUSE = 'Launch project limit reached!';
+const V1_PROJECT_LIMIT_CAUSE = 'Launch project limit reached.';
 const FILE_SIZE_CAUSE = 'The file must be between 1 KB and 100 MB.';
 const FILE_SIZE_CODES: readonly string[] = [
   'launch.DEPLOYMENT.INVALID_FILE_SIZE',
@@ -50,7 +51,7 @@ const FILE_SIZE_CODES: readonly string[] = [
 ];
 
 export function projectCreatedLine(outputIsTTY: boolean): string {
-  return styled('info: New project created successfully', 'green', outputIsTTY);
+  return styled('\u2714 Project created successfully.', 'green', outputIsTTY);
 }
 
 /**
@@ -59,11 +60,11 @@ export function projectCreatedLine(outputIsTTY: boolean): string {
  * question, the retry-limit warning in yellow, or - with no terminal to rename in - the way out in green.
  */
 export function projectCreationFailedLine(outputIsTTY: boolean): string {
-  return styled('error: New project creation failed!', 'red', outputIsTTY);
+  return styled('error: New project creation failed.', 'red', outputIsTTY);
 }
 
 export function duplicateProjectNameLine(outputIsTTY: boolean): string {
-  return styled('error: Duplicate project name identified', 'red', outputIsTTY);
+  return styled('error: A project with this name already exists.', 'red', outputIsTTY);
 }
 
 export function createFailureCauseLine(failure: LaunchError, outputIsTTY: boolean): string {
@@ -84,8 +85,8 @@ function createFailureCause(failure: LaunchError): string {
   return failure.message;
 }
 
-export function renameRetryLimitLine(outputIsTTY: boolean): string {
-  return styled('warn: Reached max project creation retry limit', 'yellow', outputIsTTY);
+export function renameRetryLimitLine(attempts: number, outputIsTTY: boolean): string {
+  return styled(`warn: Project not created. The name was already taken ${attempts} times.`, 'yellow', outputIsTTY);
 }
 
 export function renameAndRerunLine(outputIsTTY: boolean): string {
@@ -114,6 +115,7 @@ export function deploymentFailureMessage(failure: PartialCreateFailure): string 
     org: failure.org,
     project: failure.projectUid,
     environmentUid: failure.environmentUid,
+    environmentName: failure.environmentName,
     deploymentUid: failure.deploymentUid,
     status: failure.status,
     reason: failure.reason,

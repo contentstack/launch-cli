@@ -204,7 +204,7 @@ describe('integration: launch:env:create on the wire', () => {
       const prompts = answerPrompts({
         'Add environment variables': ['Import variables from a dotenv file', 'Manually add custom variables'],
         'Path to the dotenv file': file,
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL=typed DEBUG=true',
       });
       const sent: { environmentVariables?: unknown }[] = [];
       stubCreate(sent);
@@ -216,7 +216,7 @@ describe('integration: launch:env:create on the wire', () => {
       expect(prompts.messages).toEqual([
         'Add environment variables',
         'Path to the dotenv file',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
       expect(sent[0].environmentVariables).toEqual([
         { key: 'API_URL', value: 'typed' },
@@ -240,7 +240,7 @@ describe('integration: launch:env:create on the wire', () => {
         Stack: '0',
         'Delivery token': '0',
         'Path to the dotenv file': file,
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'FROM_FILE=typed EXTRA=1',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'FROM_FILE=typed EXTRA=1',
       });
       const sent: { environmentVariables?: unknown }[] = [];
       stubCreate(sent);
@@ -255,7 +255,7 @@ describe('integration: launch:env:create on the wire', () => {
         'Stack',
         'Delivery token',
         'Path to the dotenv file',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")',
       ]);
       expect(lookups.every((scope) => scope.isDone())).toBe(true);
       expect(sent[0].environmentVariables).toEqual([
@@ -304,7 +304,7 @@ describe('integration: launch:env:create on the wire', () => {
 
       const { error } = await onTerminal(() => runCommand(WITH_AUTH, config));
 
-      expect(error?.message).toContain("'Skip adding environment variables' cannot be combined with the other options.");
+      expect(error?.message).toContain('"Skip adding environment variables" can\'t be combined with other options.');
       expect(sent).toEqual([]);
     });
   });

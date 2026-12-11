@@ -162,7 +162,7 @@ export class DeploymentCreator {
 
   private interruptedMessage(followed: FollowedDeployment): string {
     return (
-      `Stopped waiting. Deployment "${followed.deployment}" was not cancelled and continues on Launch.\n` +
+      `Stopped waiting. Deployment "${followed.deployment}" was not canceled and continues on Launch.\n` +
       `To check its status, run:\n  csdx launch:deployments:get --org ${followed.org} --project ${followed.project} ` +
       `--env ${followed.environment} --deployment ${followed.deployment}`
     );

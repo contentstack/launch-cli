@@ -123,7 +123,7 @@ FLAGS
       --hosts=<value>     Comma-separated hostnames to purge
       --org=<value>       Organization UID
       --path=<value>      Path to purge, for example /blog. To also purge everything beneath it, end the path with /*
-                          and quote it so your shell leaves it alone, for example "/blog/*"
+                          and quote it so the shell leaves it alone, for example "/blog/*"
       --project=<value>   Project name or UID
       --tags=<value>      Comma-separated cache tags to purge
 
@@ -322,7 +322,7 @@ FLAGS
       --branch=<value>       Git branch name, GitHub projects only
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
-      --cs-auth=<value>      Contentstack Authentication (enable | disable)
+      --cs-auth=<value>      Contentstack authentication (enable | disable)
       --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
@@ -446,7 +446,7 @@ FLAGS
       --build-cmd=<value>            Build command
       --cache-priming=<value>        Cache priming (enable | disable)
       --config=<value>               Path to the local '.cs-launch.json' file
-      --cs-auth=<value>              Contentstack Authentication (enable | disable)
+      --cs-auth=<value>              Contentstack authentication (enable | disable)
       --env=<value>                  Environment name or UID
       --framework=<value>            Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro |
                                      VueJs | Remix | Other)
@@ -618,7 +618,7 @@ FLAGS
       --branch=<value>       Git branch name, GitHub projects only
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
-      --cs-auth=<value>      Contentstack Authentication (enable | disable)
+      --cs-auth=<value>      Contentstack authentication (enable | disable)
       --description=<value>  Project description (255 characters or fewer)
       --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
       --env-name=<value>     Name of the environment created with the project (200 characters or fewer)
@@ -767,7 +767,7 @@ _See code: [src/commands/launch/rollback.ts](https://github.com/contentstack/lau
 
 ## `csdx launch:site:open`
 
-Open an environment's live site in your browser, or print its URL when there is no terminal. On a terminal, when the environment has more than one domain, you choose which one to open.
+Open an environment's live site in the browser, or print its URL when there is no terminal. On a terminal, when the environment has more than one domain, a picker lists them.
 
 ```
 USAGE
@@ -781,8 +781,8 @@ FLAGS
       --project=<value>   Project name or UID
 
 DESCRIPTION
-  Open an environment's live site in your browser, or print its URL when there is no terminal. On a terminal, when the
-  environment has more than one domain, you choose which one to open.
+  Open an environment's live site in the browser, or print its URL when there is no terminal. On a terminal, when the
+  environment has more than one domain, a picker lists them.
 
 EXAMPLES
   $ csdx launch:site:open --org <org-uid> --project <name-or-uid> --env <name-or-uid>

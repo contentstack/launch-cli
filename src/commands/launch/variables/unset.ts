@@ -33,7 +33,8 @@ export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
       throw new MissingInputError('key', { config: false });
     }
 
-    const removed = await new VariableRemover(this.services, (question) => this.confirm(question)).remove({
+    const confirm = (question: string, requirement: string): Promise<boolean> => this.confirm(question, requirement);
+    const removed = await new VariableRemover(this.services, confirm).remove({
       org: this.resolved.org,
       project: this.resolved.project,
       environment: this.resolved.env,
@@ -41,7 +42,12 @@ export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
     });
 
     if (!removed) {
-      this.ux.print(styled('Variables not removed.', 'yellow', this.services.outputIsTTY === true));
+      const declined = [...new Set(keys)];
+      const noun = declined.length === 1 ? 'Variable' : 'Variables';
+
+      const line = `${noun} ${declined.join(', ')} not removed.`;
+
+      this.ux.print(styled(line, 'yellow', this.services.outputIsTTY === true));
       this.exit(EXIT_CANCELLED);
     }
   }

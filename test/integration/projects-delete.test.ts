@@ -116,7 +116,7 @@ describe('integration: launch:projects:delete on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      'Are you sure you want to delete this project? Pass --yes to confirm.',
+      'Deleting this project needs confirmation. Pass --yes to confirm without an interactive terminal.',
     );
     expect(onWire).toEqual([]);
     expect(lookup.isDone()).toBe(true);
@@ -139,7 +139,7 @@ describe('integration: launch:projects:delete on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe(
-      'Are you sure you want to delete this project? Pass --yes to confirm.',
+      'Deleting this project needs confirmation. Pass --yes to confirm without an interactive terminal.',
     );
     expect(onWire).toEqual([]);
     expect([scan.isDone(), lookup.isDone(), removal.isDone()]).toEqual([true, true, false]);
@@ -196,7 +196,7 @@ describe('integration: launch:projects:delete on the wire', () => {
     );
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(prompts.messages).toEqual([question]);
     expect(lookup.isDone()).toBe(true);
     expect(removal.isDone()).toBe(false);
@@ -230,7 +230,7 @@ describe('integration: launch:projects:delete on the wire', () => {
     );
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Forbidden Resource');
+    expect(error?.message).toBe('Permission denied. Ask an organization admin for access.');
   });
 
   it('exits 1 with the project wording when the uid is unknown to the API', async () => {

@@ -3,6 +3,7 @@ import { LaunchCommand } from '../../../core/launch-command';
 import { flagsFor, inputs } from '../../../core/inputs';
 import {
   deploymentCancelQuestion,
+  deploymentCancelRequirement,
   deploymentCancelledLine,
   deploymentNotCancelledLine,
 } from '../../../deployments/deployment.presenter';
@@ -43,7 +44,7 @@ export default class DeploymentsCancel extends LaunchCommand<typeof cancelInputs
       throw cancelNotAllowedError(deployment);
     }
 
-    if (!(await this.confirm(deploymentCancelQuestion(deployment)))) {
+    if (!(await this.confirm(deploymentCancelQuestion(deployment), deploymentCancelRequirement(deployment)))) {
       this.ux.print(deploymentNotCancelledLine(outputIsTTY));
       this.exit(EXIT_CANCELLED);
     }

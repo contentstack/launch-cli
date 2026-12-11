@@ -1,7 +1,7 @@
 import { askChoices, askOption, askOptionalText, askText } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import { askBranch } from '../git/git.prompt';
-import { frameworkLabelOf } from './environment.builder';
+import { frameworkLabelOf } from './frameworks';
 import {
   ENVIRONMENT_NAME_MAX_LENGTH,
   RESPONSE_MODES,
@@ -13,10 +13,10 @@ import {
 import type { ProjectRepository } from './environment.rules';
 import { gitScopeOf } from './environment.rules';
 import type { EnvironmentUpdateRequest } from './environment.update';
-import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS } from './frameworks';
+import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS, displayFramework } from './frameworks';
 import type { Environment } from './types';
 
-export const SETTINGS_QUESTION = 'Select the fields to update:';
+export const SETTINGS_QUESTION = 'Choose the fields to update';
 
 const STREAMING_FIRST = [...RESPONSE_MODES].reverse();
 
@@ -55,7 +55,7 @@ const SETTINGS: { setting: Setting; label: string; repositoryOnly?: boolean }[] 
   { setting: 'outputDir', label: 'Output directory' },
   { setting: 'resMode', label: 'Response mode' },
   { setting: 'autoDeploy', label: 'Auto deploy', repositoryOnly: true },
-  { setting: 'csAuth', label: 'Contentstack Authentication' },
+  { setting: 'csAuth', label: 'Contentstack authentication' },
   { setting: 'cachePriming', label: 'Cache priming' },
   { setting: 'passwordProtection', label: 'Password protection' },
 ];
@@ -119,7 +119,7 @@ class SettingAsker {
     case 'autoDeploy':
       return this.toggle('Auto deploy', current.autoDeployOnPush);
     case 'csAuth':
-      return this.toggle('Contentstack Authentication', current.isContentstackAuthenticationEnabled, true);
+      return this.toggle('Contentstack authentication', current.isContentstackAuthenticationEnabled, true);
     case 'cachePriming':
       return this.toggle('Cache priming', current.isCachePrimingEnabled);
     default:
@@ -163,7 +163,7 @@ class SettingAsker {
       this.services.ux.print(
         framework === undefined
           ? 'Server command skipped: this environment has no framework that runs a server command.'
-          : `Server command skipped: the ${framework} framework runs no server command.`,
+          : `Server command skipped: the ${displayFramework(framework)} framework runs no server command.`,
       );
       return undefined;
     }

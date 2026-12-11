@@ -90,14 +90,34 @@ describe('launch:variables:unset', () => {
     expect(lines).toEqual(['✔ Variable API_KEY removed from the "staging" environment.']);
   });
 
-  it('says the variables were not removed and exits 3 without writing when the user declines', async () => {
+  it('names the variable that was not removed and exits 3 without writing when the user declines', async () => {
     const { command, lines, updates } = commandUnderTest({ answer: false });
 
     const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
 
     expect(error.oclif?.exit).toBe(3);
     expect(updates).toEqual([]);
-    expect(lines).toEqual(['Variables not removed.']);
+    expect(lines).toEqual(['Variable API_KEY not removed.']);
+  });
+
+  it('names a key given twice once, in the singular, when it is declined', async () => {
+    const { command, lines, updates } = commandUnderTest({ answer: false, key: ['API_KEY', 'API_KEY'] });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
+
+    expect(error.oclif?.exit).toBe(3);
+    expect(updates).toEqual([]);
+    expect(lines).toEqual(['Variable API_KEY not removed.']);
+  });
+
+  it('names every variable that was not removed, in the plural, when several keys are declined', async () => {
+    const { command, lines, updates } = commandUnderTest({ answer: false, key: ['API_KEY', 'DEBUG'] });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
+
+    expect(error.oclif?.exit).toBe(3);
+    expect(updates).toEqual([]);
+    expect(lines).toEqual(['Variables API_KEY, DEBUG not removed.']);
   });
 
   it('exits 2 naming --yes without asking or writing when there is no terminal', async () => {
@@ -108,7 +128,7 @@ describe('launch:variables:unset', () => {
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
     expect(error.message).toBe(
-      'Are you sure you want to remove the variable API_KEY from the "staging" environment? Pass --yes to confirm.',
+      'Removing the variable API_KEY from the "staging" environment needs confirmation. Pass --yes to confirm without an interactive terminal.',
     );
     expect(inquired).toEqual([]);
     expect(updates).toEqual([]);

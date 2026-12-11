@@ -354,7 +354,7 @@ describe('DeploymentsApi', () => {
     expect(failure.exitCode).toBe(1);
     expect(failure.status).toBe(400);
     expect(failure.code).toBe('launch.DEPLOYMENT.CANCEL_NOT_ALLOWED');
-    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be cancelled because it is no longer in progress.`);
+    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be canceled because it is no longer in progress.`);
     expect(failure.message).not.toBe(CANCEL_NOT_ALLOWED_RAW_MESSAGE);
   });
 
@@ -367,7 +367,19 @@ describe('DeploymentsApi', () => {
       .catch((error: unknown) => error)) as LaunchApiError;
 
     expect(failure.status).toBe(409);
-    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be cancelled because it is no longer in progress.`);
+    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be canceled because it is no longer in progress.`);
+  });
+
+  it('words a 403 cancel refused with the code as the cancel-not-allowed message, not the permission wording', async () => {
+    const rejection = new LaunchApiError(403, [{ code: 'launch.DEPLOYMENT.CANCEL_NOT_ALLOWED', message: 'x' }]);
+    const client = { request: async () => Promise.reject(rejection) } as unknown as RestApiClient;
+
+    const failure = (await new DeploymentsApi(client)
+      .cancel({ ...SCOPE, deployment: DEPLOYMENT })
+      .catch((error: unknown) => error)) as LaunchApiError;
+
+    expect(failure.status).toBe(403);
+    expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" cannot be canceled because it is no longer in progress.`);
   });
 
   it.each([

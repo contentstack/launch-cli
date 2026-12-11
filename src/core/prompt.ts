@@ -35,10 +35,16 @@ export function checkLength(label: string, value: string, max: number): true | s
  * A `max` is checked inside the prompt, the way projects:update checks its fields, so a value that is
  * too long is answered again on the spot rather than failing the command after the upload.
  */
-export async function askText(ux: UxLike, message: string, initial?: string, max?: number): Promise<string> {
+export async function askText(
+  ux: UxLike,
+  message: string,
+  initial?: string,
+  max?: number,
+  emptyMessage = `${message} can't be empty.`,
+): Promise<string> {
   const validate = (value: string): true | string => {
     if (value.trim() === '') {
-      return `${message} can't be empty.`;
+      return emptyMessage;
     }
 
     return max === undefined ? true : checkLength(message, value, max);

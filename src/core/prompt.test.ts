@@ -45,6 +45,16 @@ describe('prompt helpers', () => {
     expect(validate('   ')).toBe('Project name can\'t be empty.');
   });
 
+  it('words a blank answer with the empty message it is given instead of repeating the prompt', async () => {
+    const { asked, ux } = scriptedUx(['A=1']);
+
+    await askText(ux, 'Enter variables', undefined, undefined, 'Enter at least one variable.');
+    const { validate } = asked[0] as { validate: (value: string) => true | string };
+
+    expect(validate('   ')).toBe('Enter at least one variable.');
+    expect(validate('A=1')).toBe(true);
+  });
+
   it('lets real text through the prompt, and still holds it to the length limit when there is one', async () => {
     const { asked, ux } = scriptedUx(['abc', 'abc']);
 
