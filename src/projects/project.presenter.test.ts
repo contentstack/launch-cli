@@ -7,6 +7,7 @@ import {
   projectNotUpdatedLine,
   projectUpdatedLine,
 } from './project.presenter';
+import type { Project } from './types';
 
 describe('PROJECT_COLUMNS', () => {
   it('labels the uid column as the project uid', () => {
@@ -30,12 +31,14 @@ describe('PROJECT_COLUMNS', () => {
     ['GITPROVIDER', { gitProvider: 'ExternalGitProvider' }, 'External Git'],
     ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: '' }, 'External Git'],
     ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: '  ' }, 'External Git'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: null }, 'External Git'],
+    ['GITPROVIDER', { gitProvider: null, repositoryName: 'acme/shop' }, 'GitProvider'],
     ['GITPROVIDER', { repositoryName: 'acme/shop' }, 'GitProvider'],
     ['FILEUPLOAD', { gitProvider: 'GitHub' }, 'FileUpload'],
   ] as const)('shows a %s project with repository %j as %s', (projectType, repository, shown) => {
     const type = PROJECT_COLUMNS.find((column) => column.header === 'TYPE');
 
-    expect(type?.value({ uid: 'p1', name: 'site', projectType, repository })).toBe(shown);
+    expect(type?.value({ uid: 'p1', name: 'site', projectType, repository } as Project)).toBe(shown);
   });
 });
 

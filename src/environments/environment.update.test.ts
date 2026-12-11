@@ -53,7 +53,11 @@ function updaterUnderTest(harness: Harness = {}) {
           if (harness.fails === 'project') {
             throw FAILURE;
           }
-          return { uid: 'proj1', projectType: harness.projectType ?? 'GITPROVIDER', repository: harness.repository };
+          return {
+            uid: 'uid-from-the-response',
+            projectType: harness.projectType ?? 'GITPROVIDER',
+            repository: harness.repository,
+          };
         },
       },
       git: {
@@ -159,17 +163,18 @@ describe('EnvironmentUpdater', () => {
     expect(branchLookups).toStrictEqual([
       { org: 'org1', provider: 'ExternalGitProvider', repoName: 'acme/shop', projectUid: 'proj1', limit: 100, skip: 0 },
     ]);
-    expect(sent).toEqual([expect.objectContaining({ update: { gitBranch: 'release' } })]);
+    expect(sent).toEqual([{ ...SCOPE, update: { gitBranch: 'release' } }]);
   });
 
   it('lists the branches of a GitHub project by its owner namespace', async () => {
-    const { updater, branchLookups } = updaterUnderTest({
+    const { updater, sent, branchLookups } = updaterUnderTest({
       repository: { repositoryName: 'octo-user/site', username: 'octo-user', gitProvider: 'GitHub' },
       answers: { [SETTINGS_QUESTION]: ['branch'], 'Choose a branch': 'release' },
     });
 
-    await updater.update(request({}));
+    await expect(updater.update(request({}))).resolves.toBe('updated');
 
+    expect(sent).toEqual([{ ...SCOPE, update: { gitBranch: 'release' } }]);
     expect(branchLookups).toStrictEqual([
       { org: 'org1', provider: 'GitHub', namespace: 'octo-user', repoName: 'octo-user/site', limit: 100, skip: 0 },
     ]);

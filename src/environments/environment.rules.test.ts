@@ -1,4 +1,5 @@
 import { MALFORMED_CODE } from '../transport/envelope';
+import type { ProjectRepository } from './environment.rules';
 import { gitScopeOf } from './environment.rules';
 
 const ORG = 'org1';
@@ -63,14 +64,37 @@ describe('gitScopeOf', () => {
   });
 
   it.each([
+    ['null', null],
+    ['an empty string', ''],
+    ['whitespace', '  '],
+  ])('treats a project whose provider is %s as GitHub', (_label, gitProvider) => {
+    const scope = gitScopeOf(
+      ORG,
+      { gitProvider, repositoryName: 'octo-user/site', username: 'octo-user' } as unknown as ProjectRepository,
+      PROJECT_UID,
+    );
+
+    expect(scope).toStrictEqual({
+      org: ORG,
+      provider: 'GitHub',
+      namespace: 'octo-user',
+      repoName: 'octo-user/site',
+    });
+  });
+
+  it.each([
     ['no repository', undefined],
+    ['a null repository', null],
+    ['a null repository name', { gitProvider: 'GitHub', repositoryName: null, username: 'octo-user' }],
+    ['a null owner', { gitProvider: 'GitHub', repositoryName: 'octo-user/site', username: null }],
+    ['a null repository name on an external project', { gitProvider: 'ExternalGitProvider', repositoryName: null }],
     ['no repository name', { gitProvider: 'GitHub', username: 'octo-user' }],
     ['a blank repository name', { gitProvider: 'GitHub', repositoryName: ' ', username: 'octo-user' }],
     ['no owner', { gitProvider: 'GitHub', repositoryName: 'octo-user/site' }],
     ['a blank owner', { gitProvider: 'GitHub', repositoryName: 'octo-user/site', username: '' }],
     ['no repository name on an external project', { gitProvider: 'ExternalGitProvider', username: 'acme' }],
   ])('refuses a Git project with %s as a malformed response', (_label, repository) => {
-    expect(() => gitScopeOf(ORG, repository, PROJECT_UID)).toThrow(
+    expect(() => gitScopeOf(ORG, repository as ProjectRepository | undefined, PROJECT_UID)).toThrow(
       expect.objectContaining({
         code: MALFORMED_CODE,
         errors: [

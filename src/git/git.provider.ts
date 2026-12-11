@@ -7,5 +7,9 @@ export interface ProviderScope {
 }
 
 export function providerScopeQuery(scope: ProviderScope): { namespace?: string } | { projectUid?: string } {
-  return scope.provider === GIT_PROVIDER_EXTERNAL ? { projectUid: scope.projectUid } : { namespace: scope.namespace };
+  if (scope.provider === GIT_PROVIDER_EXTERNAL) {
+    return { projectUid: scope.projectUid };
+  }
+
+  return { namespace: scope.namespace };
 }

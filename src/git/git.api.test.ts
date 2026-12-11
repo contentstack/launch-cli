@@ -131,8 +131,14 @@ describe('GitApi', () => {
       projectUid: PROJECT_UID,
     });
 
-    expect(Object.keys(requests[0].query ?? {})).not.toContain('projectUid');
-    expect(requests[0].query).toMatchObject({ provider: 'GitHub', repoName: 'my-org/my-repo', namespace: 'my-org' });
+    expect(requests[0].query).toStrictEqual({
+      provider: 'GitHub',
+      repoName: 'my-org/my-repo',
+      namespace: 'my-org',
+      search: undefined,
+      limit: undefined,
+      skip: undefined,
+    });
   });
 
   it('drops a namespace handed with an external provider rather than send it', async () => {
@@ -146,8 +152,14 @@ describe('GitApi', () => {
       projectUid: PROJECT_UID,
     });
 
-    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
-    expect(requests[0].query).toMatchObject({ projectUid: PROJECT_UID });
+    expect(requests[0].query).toStrictEqual({
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      projectUid: PROJECT_UID,
+      search: undefined,
+      limit: undefined,
+      skip: undefined,
+    });
   });
 
   it('raises a malformed-response error when a repositories body has no repositories array', async () => {

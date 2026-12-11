@@ -614,8 +614,12 @@ describe('ProjectsApi create and detection endpoints', () => {
       projectUid: 'p'.repeat(24),
     });
 
-    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
-    expect(requests[0].query).toMatchObject({ projectUid: 'p'.repeat(24) });
+    expect(requests[0].query).toStrictEqual({
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      branchName: 'main',
+      projectUid: 'p'.repeat(24),
+    });
   });
 
   it('detects a framework from an uploaded bundle', async () => {
