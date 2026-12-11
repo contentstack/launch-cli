@@ -1,7 +1,7 @@
 import { API_VERSION } from '../core/constants';
 import type { AuthStrategy } from './auth-strategy';
 import type { ErrorMessages } from './errors';
-import { diagnoseTransportError, parseErrorEnvelope } from './errors';
+import { diagnoseTransportError, isExpiredTokenBody, parseErrorEnvelope, refusalError } from './errors';
 import type { HttpMethod } from './retry-policy';
 import { DEFAULT_REQUEST_TIMEOUT_MS, RetryPolicy, retryAfterMs } from './retry-policy';
 import { createUtilityHttpClient } from './utility-http-client';
@@ -94,8 +94,6 @@ export async function buildRequestHeaders(
   return headers;
 }
 
-const EXPIRED_TOKEN_MESSAGE = 'access token is invalid or expired';
-
 const GIT_PROVIDER_CODE_PREFIX = 'launch.GIT_PROVIDER.';
 
 function isGitProviderRejection(status: number, data: unknown): boolean {
@@ -107,9 +105,7 @@ function isAuthChallenge(status: number, data: unknown): boolean {
     return !isGitProviderRejection(status, data);
   }
 
-  const { error_message: errorMessage } = (data ?? {}) as { error_message?: unknown };
-
-  return typeof errorMessage === 'string' && errorMessage.includes(EXPIRED_TOKEN_MESSAGE);
+  return isExpiredTokenBody(data);
 }
 
 function answeredCodes(response: HttpResponse, req: RestRequest): string[] {
@@ -162,7 +158,7 @@ export class RestApiClient {
         continue;
       }
 
-      throw parseErrorEnvelope(response.status, response.data, errorMessages);
+      throw refusalError(response.status, response.data, errorMessages);
     }
   }
 

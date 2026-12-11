@@ -76,7 +76,7 @@ describe('EnvironmentBuilder', () => {
 
     expect(environment.environmentVariables).toEqual([{ key: 'API_URL', value: 'https://example.test' }]);
     expect(asked).toEqual([]);
-    expect(printed).toEqual(['\u2714 1 variable ready to set \u2014 1 from --var']);
+    expect(printed).toEqual(['\u2714 1 variable ready to set: 1 from --var.']);
   });
 
   it('sends no variables and asks nothing about them without a terminal and without flags', async () => {

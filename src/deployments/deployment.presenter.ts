@@ -149,12 +149,16 @@ export interface FirstDeploymentFailure {
   timedOut?: boolean;
 }
 
+function escapedForDoubleQuotes(value: string): string {
+  return value.replace(/[\\"$`]/g, '\\$&');
+}
+
 function environmentFlagOf(failure: FirstDeploymentFailure): string {
   if (failure.environmentUid !== undefined) {
     return ` --env ${failure.environmentUid}`;
   }
 
-  return failure.environmentName === undefined ? '' : ` --env "${failure.environmentName}"`;
+  return failure.environmentName === undefined ? '' : ` --env "${escapedForDoubleQuotes(failure.environmentName)}"`;
 }
 
 function createdSentence(failure: FirstDeploymentFailure, created = failure.created): string {

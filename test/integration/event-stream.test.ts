@@ -328,6 +328,45 @@ describe('integration: the server-sent events client on a real socket', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('T81: refreshes once on a 403 reporting an expired access token and retries with the new token', async () => {
+    const stale = randomUUID();
+    const fresh = randomUUID();
+    let token = stale;
+    const refresh = jest.fn(async () => {
+      token = fresh;
+    });
+    harness = await serve((_req, res, index) => {
+      if (index === 0) {
+        res.writeHead(403, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error_message: 'access token is invalid or expired' }));
+        return;
+      }
+      stream(res);
+      res.end('data: ok\n\n');
+    });
+
+    const frames = await collect(clientFor(harness.baseUrl, { headers: async () => ({ authtoken: token }), refresh }));
+
+    expect(frames).toEqual([{ event: undefined, data: 'ok' }]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(harness.seen.map((request) => request.headers.authtoken)).toEqual([stale, fresh]);
+  });
+
+  it('T81: ends a repeated 403 reporting an expired access token as a session timeout', async () => {
+    const refresh = jest.fn(async () => undefined);
+    harness = await serve((_req, res) => {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error_message: 'access token is invalid or expired' }));
+    });
+
+    const error = await collect(clientFor(harness.baseUrl, { refresh })).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SessionExpiredError);
+    expect((error as SessionExpiredError).message).toBe('The session has timed out. Run csdx auth:login to continue.');
+    expect(harness.seen).toHaveLength(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it.each([400, 403, 404])('T81: never refreshes the session for a %i', async (status) => {
     const refresh = jest.fn(async () => undefined);
     harness = await serve((_req, res) => {

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpClient, configHandler } from '@contentstack/cli-utilities';
 
 import { API_VERSION } from '../core/constants';
+import { SessionExpiredError } from '../core/errors';
 import { LaunchApiError, LaunchNetworkError } from './errors';
 import type { HttpClientLike } from './rest-client';
 import { RestApiClient, buildRequestHeaders } from './rest-client';
@@ -634,12 +635,22 @@ describe('RestApiClient', () => {
 
     const error = (await buildClient(http, { auth: { headers: async () => ({ authtoken: 'tok' }), refresh } })
       .request({ method: 'GET', path: '/projects' })
-      .catch((e) => e)) as LaunchApiError;
+      .catch((e) => e)) as SessionExpiredError;
 
-    expect(error).toBeInstanceOf(LaunchApiError);
-    expect(error.status).toBe(403);
+    expect(error).toBeInstanceOf(SessionExpiredError);
+    expect(error.message).toBe('The session has timed out. Run csdx auth:login to continue.');
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(http.calls).toHaveLength(2);
+  });
+
+  it('words a 403 with an enveloped body, after no refresh was possible, as a permission failure', async () => {
+    const http = fakeHttpClient([{ status: 403, data: { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] } }]);
+
+    const error = (await buildClient(http)
+      .request({ method: 'GET', path: '/projects' })
+      .catch((e) => e)) as LaunchApiError;
+
+    expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
   });
 
   it('does not treat a successful body carrying that wording as an auth challenge', async () => {
