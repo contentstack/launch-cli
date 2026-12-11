@@ -158,7 +158,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.test.ts
-  checksum: 129141545002b62f078d48c129c9f7a128f6024fe56aa0143dad1cb1292baf46
+  checksum: 9bd847688ea9cfb214ff8879733723caaf285984abba65e3f4d3e88efc882d1d
   ignore_detectors:
     - filename
 - filename: src/environments/environment.presenter.ts
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: f76b99954666996c7a905c01341a4749560c59062a63e99ec9b806618d5b812a
+  checksum: aafb1e27bb647db4ff59680b6493c6dfff805c8f73ee0e826c35e648f600794b
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -315,7 +315,7 @@ fileignoreconfig:
 - filename: src/transport/cma-client.test.ts
   checksum: 1ef65faac0a6f38dc43335bca2f9696b908b31bde2baf025a055479206099351
 - filename: src/core/search-list.test.ts
-  checksum: 5f5cf7d3a20da6f025858b4772b04beb8f7f4396a7dc87f7006a0147303967a4
+  checksum: 84f2bf30914638ada139497517e02ef5f2952418f98dd6438b6b47b6686f39f7
 - filename: src/core/catalog.test.ts
   checksum: 630e2635f0db27ab0d71406a96ea923558d6572aacb55c492154b8a96d158679
 - filename: test/credential-guard.setup.ts
@@ -331,9 +331,9 @@ fileignoreconfig:
 - filename: src/environments/environment.errors.ts
   checksum: 2cf9b4a951cb5f46d1f1603134c34ed722a77e442f07b0d5ec189850b41d053f
 - filename: src/core/prompt.ts
-  checksum: e8f5af2c6c90abc291c05142c6cf425321939fa5c7c8d1e0a240b4724d17929c
+  checksum: 4adacda7d1187af804f2c2d44f1bd27f2dc09dd982e697e8d45de3942a0a72a3
 - filename: src/core/prompt.test.ts
-  checksum: 4845e492e70c74736eb56e3d3fbfe5aeb05cb36b0f15658f8b7a152ee27f9fbd
+  checksum: 4d22fff2a758f74281eb6a67de9bfcbf5b670782e6bb334f7108847a4f931ef8
 - filename: test/integration/environments-update.test.ts
   checksum: 5963c085d1382716983027f918ad210febaa9bfd1e45f5ea9ad55ac8c5813bf2
 - filename: src/commands/launch/env/update.ts
