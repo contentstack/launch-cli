@@ -212,6 +212,20 @@ describe('firstDeploymentFailureMessage', () => {
     );
   });
 
+  it('escapes the characters a shell reads inside double quotes in an environment name', () => {
+    expect(
+      firstDeploymentFailureMessage({
+        org: 'org1',
+        project: 'proj1',
+        environmentName: 'Prod "A" $HOME `id` \\x',
+        status: 'NONE',
+      }),
+    ).toBe(
+      'No deployment was found to follow.\n' +
+        'To check, run:\n  csdx launch:deployments:list --org org1 --project proj1 --env "Prod \\"A\\" \\$HOME \\`id\\` \\\\x"',
+    );
+  });
+
   it('prefers the environment uid over its name in the follow-up command', () => {
     expect(
       firstDeploymentFailureMessage({

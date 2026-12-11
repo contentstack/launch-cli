@@ -100,6 +100,16 @@ describe('launch:variables:unset', () => {
     expect(lines).toEqual(['Variable API_KEY not removed.']);
   });
 
+  it('names a key given twice once, in the singular, when it is declined', async () => {
+    const { command, lines, updates } = commandUnderTest({ answer: false, key: ['API_KEY', 'API_KEY'] });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
+
+    expect(error.oclif?.exit).toBe(3);
+    expect(updates).toEqual([]);
+    expect(lines).toEqual(['Variable API_KEY not removed.']);
+  });
+
   it('names every variable that was not removed, in the plural, when several keys are declined', async () => {
     const { command, lines, updates } = commandUnderTest({ answer: false, key: ['API_KEY', 'DEBUG'] });
 

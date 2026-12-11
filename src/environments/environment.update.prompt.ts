@@ -1,7 +1,7 @@
 import { askChoices, askOption, askOptionalText, askText } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import { askBranch } from '../git/git.prompt';
-import { frameworkLabelOf } from './environment.builder';
+import { frameworkLabelOf } from './frameworks';
 import {
   ENVIRONMENT_NAME_MAX_LENGTH,
   RESPONSE_MODES,
