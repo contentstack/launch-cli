@@ -143,9 +143,18 @@ export interface FirstDeploymentFailure {
   project: string;
   status: string;
   environmentUid?: string;
+  environmentName?: string;
   deploymentUid?: string;
   reason?: string;
   timedOut?: boolean;
+}
+
+function environmentFlagOf(failure: FirstDeploymentFailure): string {
+  if (failure.environmentUid !== undefined) {
+    return ` --env ${failure.environmentUid}`;
+  }
+
+  return failure.environmentName === undefined ? '' : ` --env "${failure.environmentName}"`;
 }
 
 function createdSentence(failure: FirstDeploymentFailure, created = failure.created): string {
@@ -158,7 +167,7 @@ function createdSentence(failure: FirstDeploymentFailure, created = failure.crea
 
 export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): string {
   const scope = `--org ${failure.org} --project ${failure.project}`;
-  const environment = failure.environmentUid === undefined ? '' : ` --env ${failure.environmentUid}`;
+  const environment = environmentFlagOf(failure);
   const deployment = failure.deploymentUid === undefined ? '' : ` --deployment ${failure.deploymentUid}`;
   const subject = failure.deploymentUid === undefined ? 'The deployment' : `Deployment "${failure.deploymentUid}"`;
   const created = createdSentence(failure);

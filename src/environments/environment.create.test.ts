@@ -345,7 +345,7 @@ describe('EnvironmentCreator', () => {
         'Build command': 'npm run build',
         'Output directory': './.next',
         'Response mode': 'streaming',
-        'Contentstack Authentication': 'enable',
+        'Contentstack authentication': 'enable',
         'Add environment variables': ['Skip adding environment variables'],
       },
     });
@@ -359,7 +359,7 @@ describe('EnvironmentCreator', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
       'Add environment variables',
     ]);
     expect(calls[1]).toBe(
@@ -378,7 +378,7 @@ describe('EnvironmentCreator', () => {
       isTTY: true,
       answers: {
         'Environment name': 'staging',
-        'Contentstack Authentication': 'enable',
+        'Contentstack authentication': 'enable',
         'Add environment variables': ['Skip adding environment variables'],
       },
     });
@@ -386,7 +386,7 @@ describe('EnvironmentCreator', () => {
     await creator.create(request({ name: undefined, branch: undefined, framework: 'GATSBY', buildCmd: 'b', outputDir: 'o' }));
 
     expect(calls[1]).toMatch(/^upload /);
-    expect(asked).toEqual(['Environment name', 'Contentstack Authentication', 'Add environment variables']);
+    expect(asked).toEqual(['Environment name', 'Contentstack authentication', 'Add environment variables']);
   });
 
   it.each([

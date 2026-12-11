@@ -689,7 +689,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Your deployment files could not be uploaded. Try again.');
+    expect(error?.message).toBe('The deployment files could not be uploaded. Try again.');
     expect(signed.isDone()).toBe(true);
     expect(create.scope.isDone()).toBe(false);
     expect(onWire).toEqual([]);

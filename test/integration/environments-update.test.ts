@@ -222,12 +222,12 @@ describe('integration: launch:env:update on the wire', () => {
     const sent: unknown[] = [];
     reads();
     const put = update(sent);
-    const prompts = answerPrompts({ 'Select the fields to update:': ['name'], Name: 'renamed' });
+    const prompts = answerPrompts({ 'Choose the fields to update': ['name'], Name: 'renamed' });
 
     const { error, stdout } = await onTerminal(() => runCommand(updateArgs(), config));
 
     expect(error).toBeUndefined();
-    expect(prompts.messages).toEqual(['Select the fields to update:', 'Name']);
+    expect(prompts.messages).toEqual(['Choose the fields to update', 'Name']);
     expect(prompts.payloads[0].type).toBe('checkbox');
     expect(put.isDone()).toBe(true);
     expect(sent).toEqual([{ name: 'renamed' }]);
@@ -237,7 +237,7 @@ describe('integration: launch:env:update on the wire', () => {
   it('says nothing changed, exits 0 and sends no PUT when every ticked setting keeps its value', async () => {
     reads();
     const put = update([]);
-    answerPrompts({ 'Select the fields to update:': ['name'], Name: 'production' });
+    answerPrompts({ 'Choose the fields to update': ['name'], Name: 'production' });
 
     const { error, stdout } = await onTerminal(() => runCommand(updateArgs(), config));
 

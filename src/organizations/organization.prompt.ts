@@ -13,7 +13,7 @@ export async function promptForOrganization(deps: PromptDeps): Promise<string> {
   if (scoped) {
     const [organization] = organizations;
     deps.ux.print(
-      `Using the organization your OAuth session is scoped to: ${labelOf(organization)} (${organization.uid}).`,
+      `Using the OAuth session's organization: ${labelOf(organization)} (${organization.uid}).`,
     );
 
     return organization.uid;

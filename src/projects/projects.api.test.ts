@@ -359,7 +359,7 @@ describe('PROJECT_ERROR_MESSAGES', () => {
       'launch.PROJECT.CREATE_FAILED': 'The project could not be created. Try again.',
       'launch.PROJECT.NAME.TOO_LONG': 'Project name must be 200 characters or fewer.',
       'launch.PROJECT.UPLOADED_FILE_NOT_FOUND_ERROR':
-        'Your uploaded project files could not be found; the upload may have expired. Run the command again.',
+        'The uploaded project files could not be found. The upload may have expired. Run the command again.',
     });
   });
 });
