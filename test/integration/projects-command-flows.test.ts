@@ -409,7 +409,7 @@ describe('integration: end-to-end command flows', () => {
     restoreTTY();
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
   });
 
   it('exits 3 when Ctrl-C aborts the searchable project picker', async () => {
@@ -424,7 +424,7 @@ describe('integration: end-to-end command flows', () => {
     restoreTTY();
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(process.listenerCount('SIGINT')).toBe(0);
   });
 });

@@ -188,6 +188,14 @@ describe('onlyWithValueOf', () => {
     );
   });
 
+  it('words the value and the supported values through the display function when one is given', () => {
+    const rule = onlyWithValueOf('server-cmd', 'framework', SUPPORTED, (value) => value.toLowerCase());
+
+    expect(() => rule(...typed({ 'server-cmd': 'npm start', framework: 'NEXTJS' }))).toThrow(
+      '--server-cmd cannot be used with --framework nextjs. Use one of analog, angular, nuxt, astro, remix, other.',
+    );
+  });
+
   it('leaves the decision to the command when the gate has not been decided yet, because it may be prompted or detected later', () => {
     const rule = onlyWithValueOf('server-cmd', 'framework', SUPPORTED);
 
@@ -210,6 +218,17 @@ describe('requireValueOf', () => {
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(UsageError);
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(
       '--branch cannot be used with --type FileUpload. Use --type GitHub.',
+    );
+  });
+
+  it('shows the display form of the found value and of every allowed value, and leaves the missing-gate wording alone', () => {
+    const display = (value: string): string => `<${value}>`;
+
+    expect(() => requireValueOf('branch', 'type', ['GITPROVIDER'], 'FILEUPLOAD', display)).toThrow(
+      '--branch cannot be used with --type <FILEUPLOAD>. Use --type <GITPROVIDER>.',
+    );
+    expect(() => requireValueOf('branch', 'type', ['A', 'B'], undefined, display)).toThrow(
+      '--branch cannot be used without --type. Use one of <A>, <B>.',
     );
   });
 });

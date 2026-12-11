@@ -27,7 +27,7 @@ describe('CancelledError', () => {
     expect(error).toBeInstanceOf(LaunchError);
     expect(error).not.toBeInstanceOf(UsageError);
     expect(error.name).toBe('CancelledError');
-    expect(error.message).toBe('Cancelled. Nothing was changed.');
+    expect(error.message).toBe('Canceled. Nothing was changed.');
     expect(error.exitCode).toBe(EXIT_CANCELLED);
   });
 });

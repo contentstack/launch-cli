@@ -112,7 +112,7 @@ describe('launch:env:delete', () => {
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
     expect(error.message).toBe(
-      'Are you sure you want to delete this environment? Pass --yes to confirm.',
+      'Deleting this environment needs confirmation. Pass --yes to confirm without an interactive terminal.',
     );
     expect(inquired).toEqual([]);
     expect(calls).toEqual(['get']);

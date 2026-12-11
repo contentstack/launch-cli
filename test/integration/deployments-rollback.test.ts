@@ -216,7 +216,10 @@ describe('integration: launch:deployments:rollback on the wire', () => {
     const { error } = await runCommand(args('--deployment', DEPLOYMENT_UID), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
+    expect(error?.message).toBe(
+      `Rolling back this environment to deployment "${DEPLOYMENT_UID}" needs confirmation. ` +
+        'Pass --yes to confirm without an interactive terminal.',
+    );
     expect(onWire).toEqual([]);
     expect(found.isDone()).toBe(true);
     expect(rollback.isDone()).toBe(false);
@@ -231,7 +234,7 @@ describe('integration: launch:deployments:rollback on the wire', () => {
     const { error } = await onTerminal(() => runCommand(args('--deployment', DEPLOYMENT_UID), config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(prompts.messages).toEqual([QUESTION]);
     expect(found.isDone()).toBe(true);
     expect(rollback.isDone()).toBe(false);
@@ -329,7 +332,7 @@ describe('integration: launch:deployments:rollback on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(3);
     expect(error?.message).toBe(
-      `Stopped waiting. The rollback to deployment "${DEPLOYMENT_UID}" was not cancelled and continues on Launch.\n` +
+      `Stopped waiting. The rollback to deployment "${DEPLOYMENT_UID}" was not canceled and continues on Launch.\n` +
         'To check its status, run:\n' +
         `  csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
         `--deployment ${DEPLOYMENT_UID}`,
@@ -449,7 +452,7 @@ describe('integration: launch:deployments:rollback on the wire', () => {
     const { error } = await onTerminal(() => runCommand(args(), config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(prompts.messages).toEqual(['Choose a deployment for rollback']);
     expect(rollback.isDone()).toBe(false);
     expect(onWire).toEqual([]);

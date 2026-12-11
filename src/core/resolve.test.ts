@@ -322,7 +322,7 @@ describe('resolveInputs', () => {
     });
 
     await expect(promise).rejects.toBeInstanceOf(CancelledError);
-    await expect(promise).rejects.toThrow('Cancelled. Nothing was changed.');
+    await expect(promise).rejects.toThrow('Canceled. Nothing was changed.');
   });
 
   it('does not prompt on a TTY when the flag already carries the value', async () => {

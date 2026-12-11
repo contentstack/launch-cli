@@ -8,7 +8,7 @@ export interface RemoveVariablesRequest extends EnvironmentParams {
   keys: string[];
 }
 
-export type Confirm = (question: string) => Promise<boolean>;
+export type Confirm = (question: string, requirement: string) => Promise<boolean>;
 
 export class VariableRemover {
   constructor(
@@ -33,7 +33,9 @@ export class VariableRemover {
     const subject = `${single ? 'variable' : 'variables'} ${listed}`;
     const question = `Are you sure you want to remove the ${subject} from the "${name}" environment?`;
 
-    if (!(await this.confirm(question))) {
+    const requirement = `Removing the ${subject} from the "${name}" environment needs confirmation.`;
+
+    if (!(await this.confirm(question, requirement))) {
       return false;
     }
 

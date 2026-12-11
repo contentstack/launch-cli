@@ -37,7 +37,7 @@ const CANCEL_PATH = `${DEPLOYMENTS}/${DEPLOYMENT_UID}/cancel`;
 const POST_PENDING = `POST ${LAUNCH_HUB_URL}:443${CANCEL_PATH}`;
 const BODYLESS = { badheaders: ['content-type'] };
 const RAW_REFUSAL = 'This deployment has progressed beyond the point where it can be cancelled.';
-const CANCEL_WORDING = `Deployment "${DEPLOYMENT_UID}" cannot be cancelled because it is no longer in progress.`;
+const CANCEL_WORDING = `Deployment "${DEPLOYMENT_UID}" cannot be canceled because it is no longer in progress.`;
 const STATUS_400_WORDING = 'The request failed. Try again; if it keeps happening, contact support.';
 
 let config: Interfaces.Config;
@@ -157,7 +157,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(bodies).toEqual(['""']);
     expect(headers[0]['content-type']).toBeUndefined();
     expect(prompts.messages).toEqual([]);
-    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" cancelled successfully.\n`);
+    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" canceled successfully.\n`);
     expect(onWire).toEqual([]);
   });
 
@@ -176,7 +176,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
-  it('says the deployment was not cancelled, exits 3 and never posts when the user declines', async () => {
+  it('says the deployment was not canceled, exits 3 and never posts when the user declines', async () => {
     const found = lookup();
     const cancel = cancelScope().post(CANCEL_PATH).reply(200, {});
     const restore = pretendTerminal();
@@ -190,7 +190,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
       const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID), config);
 
       expect(error?.oclif?.exit).toBe(3);
-      expect(stdout).toBe('Deployment not cancelled.\n');
+      expect(stdout).toBe('Deployment not canceled.\n');
       expect(inquired).toEqual([{ type: 'confirm', name: 'confirm', message: QUESTION, default: false }]);
       expect(found.isDone()).toBe(true);
       expect(cancel.isDone()).toBe(false);
@@ -208,7 +208,9 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     const { error } = await runCommand(args('--deployment', DEPLOYMENT_UID), config);
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe(`${QUESTION} Pass --yes to confirm.`);
+    expect(error?.message).toBe(
+      `Canceling deployment "${DEPLOYMENT_UID}" needs confirmation. Pass --yes to confirm without an interactive terminal.`,
+    );
     expect(found.isDone()).toBe(true);
     expect(cancel.isDone()).toBe(false);
     expect(nock.pendingMocks()).toEqual([POST_PENDING]);
@@ -223,7 +225,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     const { error } = await onTerminal(() => runCommand(args('--deployment', DEPLOYMENT_UID), config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
     expect(prompts.messages).toEqual([QUESTION]);
     expect(found.isDone()).toBe(true);
     expect(cancel.isDone()).toBe(false);
@@ -240,7 +242,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(error).toBeUndefined();
     expect(prompts.messages).toEqual([QUESTION]);
     expect(cancel.isDone()).toBe(true);
-    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" cancelled successfully.\n`);
+    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" canceled successfully.\n`);
     expect(onWire).toEqual([]);
   });
 
@@ -338,12 +340,12 @@ describe('integration: launch:deployments:cancel on the wire', () => {
       .reply(200, { deployment: { uid: QUEUED_UID, status: 'QUEUED' } });
     const cancel = cancelScope().post(`${DEPLOYMENTS}/${QUEUED_UID}/cancel`).reply(200, {});
     const question = `Are you sure you want to cancel deployment "${QUEUED_UID}"?`;
-    const prompts = answerPrompts({ 'Choose a deployment for cancellation': QUEUED_UID, [question]: true });
+    const prompts = answerPrompts({ 'Choose a deployment to cancel': QUEUED_UID, [question]: true });
 
     const { error, stdout } = await onTerminal(() => runCommand(args(), config));
 
     expect(error).toBeUndefined();
-    expect(prompts.messages).toEqual(['Choose a deployment for cancellation', question]);
+    expect(prompts.messages).toEqual(['Choose a deployment to cancel', question]);
     expect(prompts.payloads[0]).toMatchObject({
       type: 'list',
       choices: [
@@ -354,7 +356,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(listed.isDone()).toBe(true);
     expect(found.isDone()).toBe(true);
     expect(cancel.isDone()).toBe(true);
-    expect(stdout).toBe(`✔ Deployment "${QUEUED_UID}" cancelled successfully.\n`);
+    expect(stdout).toBe(`✔ Deployment "${QUEUED_UID}" canceled successfully.\n`);
     expect(onWire).toEqual([]);
   });
 
@@ -385,7 +387,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     const { error } = await onTerminal(() => runCommand(args(), config));
 
     expect(error?.oclif?.exit).toBe(2);
-    expect(error?.message).toBe('No in-progress deployments are available for cancellation.');
+    expect(error?.message).toBe('No in-progress deployments are available to cancel.');
     expect(prompts.messages).toEqual([]);
     expect(onWire).toEqual([]);
   });
@@ -402,7 +404,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     hub().get(`${DEPLOYMENTS}/${QUEUED_UID}`).reply(200, { deployment: { uid: QUEUED_UID, status: 'QUEUED' } });
     cancelScope().post(`${DEPLOYMENTS}/${QUEUED_UID}/cancel`).reply(200, {});
     const prompts = answerPrompts({
-      'Choose a deployment for cancellation': QUEUED_UID,
+      'Choose a deployment to cancel': QUEUED_UID,
       [`Are you sure you want to cancel deployment "${QUEUED_UID}"?`]: true,
     });
 
@@ -416,13 +418,13 @@ describe('integration: launch:deployments:cancel on the wire', () => {
   it('exits 3 and cancels nothing when Ctrl-C is pressed at the deployment picker', async () => {
     listing();
     const cancel = cancelScope().post(`${DEPLOYMENTS}/${RUNNING_UID}/cancel`).reply(200, {});
-    const prompts = answerPrompts({ 'Choose a deployment for cancellation': CTRL_C });
+    const prompts = answerPrompts({ 'Choose a deployment to cancel': CTRL_C });
 
     const { error } = await onTerminal(() => runCommand(args(), config));
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(error?.message).toBe('Cancelled. Nothing was changed.');
-    expect(prompts.messages).toEqual(['Choose a deployment for cancellation']);
+    expect(error?.message).toBe('Canceled. Nothing was changed.');
+    expect(prompts.messages).toEqual(['Choose a deployment to cancel']);
     expect(cancel.isDone()).toBe(false);
     expect(onWire).toEqual([]);
     expect(process.listenerCount('SIGINT')).toBe(0);
