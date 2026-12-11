@@ -26,9 +26,9 @@ fileignoreconfig:
 - filename: src/transport/auth-strategy.test.ts
   checksum: f66283e8c4c611fd2e8decbacba7aaedbb060709ffd4e81f4cdcce8ea76fcf38
 - filename: src/projects/types.ts
-  checksum: 73826a3686cd0793e7813e80c54bfdc78cddb72b085d2861854f20064a23fdc8
+  checksum: b46fce58c6a73c041ebdb567346c8ba7ee70e1d7f19113a2e1d4217413c53f03
 - filename: src/projects/projects.api.ts
-  checksum: 4393359ce73a1c0cf53b68feb3c5273e68bc334872e61b98b6dc595dc7db897c
+  checksum: 254d4e13e6692f8578d31ab37a65e3d7246fd896952163c34681850eecef236a
 - filename: src/core/service-context.test.ts
   checksum: b9d5a3f355966cefceed66885634100a6657967bb087f60ac23bd98681b188fa
 - filename: src/core/rules.test.ts
@@ -116,7 +116,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/git/git.api.ts
-  checksum: 80c8dceec63e1bb85f23004975f491e97cf2b6dfae15b7f3bafa294b3a0bba08
+  checksum: 10fe854c6a3b56f6f0f6632dc1b75c2c200e444775454f55d72789be96272e3e
   allowed_patterns:
     - "assertArray\\(response, key, `\\$\\{key\\} response`\\)"
 - filename: src/environments/environment.inputs.ts
@@ -131,11 +131,11 @@ fileignoreconfig:
     - filename
   checksum: 7895190eca678d0d7c755924915e4b26bc32e3a0b63bda109e5d8ea81b46e16f
 - filename: src/environments/environment.update.ts
-  checksum: eb5536ef1f2c4a21005ddefe2678ac4ad97ca09530d971e377a301c506a1dbe2
+  checksum: 6509d0ef86f824101af187faf25a32d7a468dd43999a921bb701299637f21076
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.test.ts
-  checksum: 4e4d0980d6d23ca273d4205d00fade0f24758c95af6a95dcd8dcc416a507e2f3
+  checksum: 0662a33f32c55c37c83b884da2e87073b4b6e07614f38a3cd0c00166a6c829a9
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.ts
@@ -145,15 +145,15 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.rules.ts
-  checksum: f80c6965395045b94f2377a5bf185634c2a1f8f94833d932b5fc819bcadc1a39
+  checksum: 34a2650d10ba2b892e17bde5d8f0947afe5ed669b46be0b4d527c39349c8dcf8
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.ts
-  checksum: 0c93fdf5d542a9ef2e1655a4591d5cea8f0fd5e404d204a999c4d5b6a292e895
+  checksum: 11808f49a1710ce0e9e97db344bdbdba6270df691f9eb7a33b5c85b2df0c16a4
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.test.ts
-  checksum: 6130ccd6446fe9dba5736fc53b8ebb8f02dbd3956c68ae2c4aa24e3a22dbe105
+  checksum: 67750ba0fb6a6c347ead0f800e9dfea3b06c79deb44f41e8fa97ef1497ac7404
   ignore_detectors:
     - filename
 - filename: src/environments/environment.presenter.ts
@@ -278,11 +278,11 @@ fileignoreconfig:
 - filename: src/core/redact.test.ts
   checksum: ae497ea8c3a4c3f12217d2c4c028a1da3d1324e18362d68c355ba8120902bcb3
 - filename: src/commands/launch/projects/list.test.ts
-  checksum: 90d2ed6f3170e7da64241116d20b2f3ff4e83e277f33be8fcfcba24096a604c3
+  checksum: 1cdfe79d415f4136cb7ea5b9a3a731fdc6b27fe4d348067aa46950fe7574d01b
 - filename: src/commands/launch/env/list.test.ts
   checksum: f5de16e0fd37a85ceb31a7fbc8e9058347ccc072f53c95d4f49ef15e923f4e95
 - filename: src/commands/launch/projects/get.test.ts
-  checksum: 914afb97915df7afdaa3a5d2d1c276454407f008a3f012aeb8f9856a9180dba0
+  checksum: 5681c0a9e5a4e064cc4ba7f589341807c131ba54f893a62f1249f2e808e37c62
 - filename: test/integration/projects-list-command.test.ts
   checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
@@ -430,7 +430,7 @@ fileignoreconfig:
 - filename: test/integration/deployments-list.test.ts
   checksum: c661f0bd3682ea5b0bfeed782a7c5d03ed75bd86aa1c283bb4b2bda1325bab00
 - filename: src/deployments/deployment.inputs.test.ts
-  checksum: 4c6244f99f62f9731ee925526d17f3ee611d3562cc51cace09ad740ba20c4c84
+  checksum: d4902c0f84bf58a29ad4cd6e961b7769c8869c5a6425e5babae3e8d38398194f
 - filename: test/fixtures/deployment-get.json
   checksum: acae8ee5ba96a2aafcf43e0b35b3bd22df78bb9ddbe3bad5e7f86c537316721a
 - filename: src/commands/launch/deployments/get.test.ts
@@ -444,11 +444,11 @@ fileignoreconfig:
 - filename: src/deployments/deployment.watcher.test.ts
   checksum: b04213c987716247cfb4f1ccac37ba96f0c9a73b4564bd45b4da8ee5def0b9ca
 - filename: src/deployments/deployment.create.ts
-  checksum: a5750a68956ec1f561866cc13a26247b3542c758cc219b852487afd5c626dde4
+  checksum: 2044e6a21776dd17e9cf54b9a0316da8ac433ecb79b33415fc2475e1a850e0ff
 - filename: src/commands/launch/deployments/create.test.ts
   checksum: 5d6812f3f7aadf3be311827a292088306ed39f9267dae3650840fab28af204ab
 - filename: src/deployments/deployment.create.test.ts
-  checksum: 89c30ae065eb89242c5cd6b176719ce40db488fd69253281e8841b66b0454f18
+  checksum: e770feb5743df3dc299a222d2d8f3ac100b130bb9f6e1c86d06f7367e3374131
 - filename: test/integration/deployments-rollback.test.ts
   checksum: 895908434322cf9e624be875c9998881794a7d5798db1711b7d0180bd65a7f49
 - filename: test/integration/deployments-cancel.test.ts
@@ -491,4 +491,26 @@ fileignoreconfig:
   checksum: b71ca5a072dc5a1ecc18ba9f2460fe33285404a7e10c19d454c0697d0fc91d3d
 - filename: src/variables/variable.files.ts
   checksum: 2a8df02d571a14f88fc9127eef0359dbbf5e8c61331466bb22143dfd4745d7ce
+- filename: src/deployments/deployment.inputs.ts
+  checksum: c4cae8a809839d4923b49d90a743e532f805117a978cb8e4c3bf5d8deac1874a
+- filename: src/environments/environment.create.test.ts
+  checksum: 320c80c82dfdbfc9090d061e432ac6b62be25a7c10efa481640aba43e4076a14
+- filename: src/environments/environment.create.ts
+  checksum: 6d88e67c59a006ed90b21ce41a4d717085c94d9e9088c2031863f6f3ba31441b
+- filename: src/environments/environment.rules.test.ts
+  checksum: 93df1cfca2055e40cca230431a24906e31cbe6a8c18a096181789bd517eedb97
+- filename: src/git/git.api.test.ts
+  checksum: 6ff25dc4a55e12d8c097070ec2e943e44f609f2630654324e443a90964b278a4
+- filename: src/git/git.prompt.ts
+  checksum: 1a798eff484ceef3b8ba652ca346931474e2138282725d8d8145698d17939ac9
+- filename: src/git/git.provider.ts
+  checksum: ae05f2313191c68ebd45fb8789a030d51ef18aa2069adafac3cf5706c630d7c5
+- filename: src/git/types.ts
+  checksum: a05f6f08232a1e9ff32f37c695dd91494e0a7d2206871a1754eced6f07a51dc1
+- filename: src/projects/project.presenter.test.ts
+  checksum: 956a093041e4a479cb9474ae0e87b889678f984c86bcf53e2cf2a8c18984c3dc
+- filename: src/projects/project.presenter.ts
+  checksum: 236f7c733586c3c23ec27f77bb4881376294410fb345c442750051389936a784
+- filename: src/projects/projects.api.test.ts
+  checksum: 311dc38091860a78bbade6edbbe4fac17def89e7de0ef1fadf871755ca9e5795
 version: "1.0"
