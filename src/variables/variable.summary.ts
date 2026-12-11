@@ -12,7 +12,7 @@ export function variablesSetLine(merged: MergedVariables, outputIsTTY: boolean, 
     ...merged.overrides.map(({ label, keys }) => `${keys.join(', ')} overridden by ${label}`),
   ];
 
-  const origin = provenance.length > 0 ? ` — ${provenance.join(', ')}` : '';
+  const origin = provenance.length > 0 ? `: ${provenance.join(', ')}` : '';
 
-  return styled(`✔ ${total} ${plural(total)} ${state}${origin}`, 'green', outputIsTTY);
+  return styled(`✔ ${total} ${plural(total)} ${state}${origin}.`, 'green', outputIsTTY);
 }

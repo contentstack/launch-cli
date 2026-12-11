@@ -14,7 +14,7 @@ describe('variable summary', () => {
       false,
     );
 
-    expect(line).toBe('✔ 18 variables set — 12 from stack, 6 from .env, API_URL overridden by --var');
+    expect(line).toBe('✔ 18 variables set: 12 from stack, 6 from .env, API_URL overridden by --var.');
   });
 
   it('uses the singular for one variable', () => {
@@ -23,7 +23,7 @@ describe('variable summary', () => {
       false,
     );
 
-    expect(line).toBe('✔ 1 variable set — 1 from --var');
+    expect(line).toBe('✔ 1 variable set: 1 from --var.');
   });
 
   it('lists several overridden keys of one source together and several overriding sources in order', () => {
@@ -39,7 +39,7 @@ describe('variable summary', () => {
       false,
     );
 
-    expect(line).toBe('✔ 3 variables set — 3 from stack, A, B overridden by .env, C overridden by --var');
+    expect(line).toBe('✔ 3 variables set: 3 from stack, A, B overridden by .env, C overridden by --var.');
   });
 
   it('colours the line green only on a terminal', () => {
@@ -62,9 +62,9 @@ describe('variable summary', () => {
     expect(line).not.toContain('never-printed-value');
   });
 
-  it('names the state it is given and leaves out the dash when no source added anything', () => {
+  it('names the state it is given and leaves out the colon when no source added anything', () => {
     const merged = { variables: [], added: [], overrides: [] };
 
-    expect(variablesSetLine(merged, false, 'ready to set')).toBe('✔ 0 variables ready to set');
+    expect(variablesSetLine(merged, false, 'ready to set')).toBe('✔ 0 variables ready to set.');
   });
 });
