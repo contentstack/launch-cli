@@ -44,7 +44,7 @@ describe('launch:variables:set', () => {
     expect(updates).toEqual([
       { org: 'o', project: 'p', environment: 'e', set: [{ key: 'A', value: '1' }, { key: 'B', value: '2' }] },
     ]);
-    expect(lines).toEqual(['✔ 2 variables set — 2 from --var']);
+    expect(lines).toEqual(['✔ 2 variables set: 2 from --var.']);
   });
 
   it('hands --from-stack and --alias, the data directory and every source flag to the setter', async () => {

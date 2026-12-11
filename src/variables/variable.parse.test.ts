@@ -83,7 +83,7 @@ describe('variable parse split line', () => {
   });
 
   it('reads the example in the manual entry question as three pairs, one per separator and one quoted', () => {
-    const example = /\(Ex: (.+)\)$/.exec(TYPED_QUESTION)?.[1] ?? '';
+    const example = /\(e\.g\. (.+)\)$/.exec(TYPED_QUESTION)?.[1] ?? '';
 
     expect(splitLine(example).map(parseAssignment)).toEqual([
       { key: 'KEY1', value: 'value1' },

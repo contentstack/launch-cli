@@ -26,7 +26,8 @@ export const TYPED_CHOICE = 'Manually add custom variables';
 export const SKIP_CHOICE = 'Skip adding environment variables';
 const FILE_QUESTION = 'Path to the dotenv file';
 export const TYPED_QUESTION =
-  'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")';
+  'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")';
+const TYPED_EMPTY = 'Enter at least one variable.';
 const TYPED_LABEL = 'manual entry';
 
 async function askForFile(
@@ -43,7 +44,7 @@ async function askForFile(
 }
 
 async function askForTyped(services: ServiceContext, io: VariableIo): Promise<EnvironmentVariableInput[]> {
-  const line = await askText(services.ux, TYPED_QUESTION);
+  const line = await askText(services.ux, TYPED_QUESTION, undefined, undefined, TYPED_EMPTY);
   const typed = await completeValues(splitLine(line).map(parseAssignment), { services, readStdin: io.readStdin });
 
   renderTable(services.ux, pairColumns(), typed, process.stdout.columns, services.outputIsTTY === true);
@@ -69,7 +70,7 @@ export async function chooseSources(
   const picked = await askChoices(services.ux, prompt.message, choices, { requireOne: false });
 
   if (picked.includes(SKIP_CHOICE) && picked.length > 1) {
-    throw new UsageError(`'${SKIP_CHOICE}' cannot be combined with the other options.`);
+    throw new UsageError(`"${SKIP_CHOICE}" can't be combined with other options.`);
   }
 
   if (picked.length === 0 || picked.includes(SKIP_CHOICE)) {
