@@ -2,8 +2,10 @@ import type { LaunchError } from '../core/errors';
 import type { TableColumn } from '../core/render';
 import { UID_WIDTH } from '../core/render';
 import { styled } from '../core/style';
+import { isAbsent } from '../core/values';
 import { firstDeploymentFailureMessage } from '../deployments/deployment.presenter';
 import { LaunchApiError } from '../transport/errors';
+import { GIT_PROVIDER_EXTERNAL, GIT_PROVIDER_GITHUB } from '../git/types';
 import type { Project, ProjectType } from './types';
 
 const PROJECT_TYPE_NAMES: Record<ProjectType, string> = {
@@ -11,7 +13,27 @@ const PROJECT_TYPE_NAMES: Record<ProjectType, string> = {
   FILEUPLOAD: 'FileUpload',
 };
 
+const EXTERNAL_GIT_NAME = 'External Git';
+
+function gitProviderName(project: Project): string {
+  const { gitProvider, providerName } = project.repository ?? {};
+
+  if (gitProvider === GIT_PROVIDER_GITHUB) {
+    return GIT_PROVIDER_GITHUB;
+  }
+
+  if (gitProvider === GIT_PROVIDER_EXTERNAL) {
+    return providerName === undefined || isAbsent(providerName) ? EXTERNAL_GIT_NAME : providerName;
+  }
+
+  return PROJECT_TYPE_NAMES.GITPROVIDER;
+}
+
 function projectTypeName(project: Project): string {
+  if (project.projectType === 'GITPROVIDER') {
+    return gitProviderName(project);
+  }
+
   return project.projectType === undefined ? '-' : (PROJECT_TYPE_NAMES[project.projectType] ?? '-');
 }
 

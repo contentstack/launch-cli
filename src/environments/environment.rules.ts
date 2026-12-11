@@ -1,7 +1,7 @@
 import type { UxLike } from '../core/prompt';
 import { styled } from '../core/style';
 import { isAbsent } from '../core/values';
-import { GIT_PROVIDER_GITHUB } from '../git/types';
+import { GIT_PROVIDER_EXTERNAL, GIT_PROVIDER_GITHUB } from '../git/types';
 import { malformed } from '../transport/envelope';
 import type { ToggleValue } from './environment.inputs';
 
@@ -45,24 +45,37 @@ export function withoutRepositoryFlags<T extends RepositoryFlags>(
 export interface GitScope {
   org: string;
   provider: string;
-  namespace: string;
   repoName: string;
+  namespace?: string;
+  projectUid?: string;
 }
 
 export interface ProjectRepository {
   gitProvider?: string;
+  providerName?: string;
   repositoryName?: string;
   username?: string;
 }
 
-export function gitScopeOf(org: string, repository: ProjectRepository = {}): GitScope {
-  const { repositoryName, username } = repository;
+function malformedRepository(): Error {
+  return malformed('Unexpected response: a Git project without its repository name and owner.');
+}
 
-  if (repositoryName === undefined || username === undefined || isAbsent(repositoryName) || isAbsent(username)) {
-    throw malformed('Unexpected response: a GitHub project without its repository name and owner.');
+export function gitScopeOf(org: string, repository: ProjectRepository | undefined, projectUid: string): GitScope {
+  const { repositoryName, username, gitProvider } = repository ?? {};
+  const provider = gitProvider ?? GIT_PROVIDER_GITHUB;
+
+  if (repositoryName === undefined || isAbsent(repositoryName)) {
+    throw malformedRepository();
   }
 
-  const provider = repository.gitProvider ?? GIT_PROVIDER_GITHUB;
+  if (provider === GIT_PROVIDER_EXTERNAL) {
+    return { org, provider, repoName: repositoryName, projectUid };
+  }
+
+  if (username === undefined || isAbsent(username)) {
+    throw malformedRepository();
+  }
 
   return { org, provider, namespace: username, repoName: repositoryName };
 }

@@ -16,6 +16,17 @@ const GITHUB_PROJECT = {
   repository: { repositoryName: 'octo-user/site', username: 'octo-user', gitProvider: 'GitHub' },
 };
 
+const BITBUCKET_PROJECT = {
+  uid: 'proj1',
+  projectType: 'GITPROVIDER',
+  repository: {
+    repositoryName: 'acme/shop',
+    username: 'acme',
+    gitProvider: 'ExternalGitProvider',
+    providerName: 'Bitbucket',
+  },
+};
+
 const UPLOAD_PROJECT = { uid: 'proj1', projectType: 'FILEUPLOAD' };
 
 interface Harness {
@@ -181,6 +192,43 @@ describe('EnvironmentCreator', () => {
     ]);
     expect(lines[lines.length - 1]).toBe('✔ Environment created successfully.');
     expect(lines.some((line) => line.includes('│'))).toBe(false);
+  });
+
+  it('detects the framework of a Bitbucket project by its project uid, with the repository name unchanged and no namespace', async () => {
+    const { creator, calls } = creatorUnderTest({ project: BITBUCKET_PROJECT });
+
+    await creator.create(request({ csAuth: 'disable' }));
+
+    expect(calls[1]).toBe(
+      'gitFramework {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","branchName":"develop","projectUid":"proj1"}',
+    );
+    expect(calls).toContain('create');
+  });
+
+  it('lists the branches of a Bitbucket project by its project uid, with no namespace', async () => {
+    const { creator, calls, asked } = creatorUnderTest({
+      project: BITBUCKET_PROJECT,
+      isTTY: true,
+      answers: {
+        'Choose a branch': 'main',
+        'Framework preset': 'NextJs',
+        'Build command': 'npm run build',
+        'Output directory': './.next',
+        'Response mode': 'streaming',
+        'Contentstack Authentication': 'enable',
+        'Add environment variables': ['Skip adding environment variables'],
+      },
+    });
+
+    await creator.create(request({ branch: undefined, resMode: undefined }));
+
+    expect(asked[0]).toBe('Choose a branch');
+    expect(calls[1]).toBe(
+      'branches {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","projectUid":"proj1","limit":100,"skip":0}',
+    );
+    expect(calls[2]).toBe(
+      'gitFramework {"org":"org1","provider":"ExternalGitProvider","repoName":"acme/shop","branchName":"main","projectUid":"proj1"}',
+    );
   });
 
   it('uploads the data dir without the config file and creates a FileUpload environment from the upload', async () => {

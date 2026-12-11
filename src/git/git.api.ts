@@ -1,6 +1,7 @@
 import { assertArray } from '../transport/envelope';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import { GIT_ERROR_MESSAGES } from './git.errors';
+import { providerScopeQuery } from './git.provider';
 import type { GitBranchesPage, GitNamespacesPage, GitRepositoriesPage } from './types';
 
 export * from './types';
@@ -21,6 +22,7 @@ export interface ListBranchesParams extends GitPageParams {
   provider: string;
   repoName: string;
   namespace?: string;
+  projectUid?: string;
   search?: string;
 }
 
@@ -78,7 +80,7 @@ export class GitApi {
         query: {
           provider: params.provider,
           repoName: params.repoName,
-          namespace: params.namespace,
+          ...providerScopeQuery(params),
           search: params.search,
           limit: params.limit,
           skip: params.skip,

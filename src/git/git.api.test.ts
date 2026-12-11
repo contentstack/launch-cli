@@ -4,9 +4,10 @@ import { LaunchApiError, parseErrorEnvelope } from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import { GIT_CONNECTION_NOT_FOUND_CODE, GIT_ERROR_MESSAGES } from './git.errors';
 import { GitApi } from './git.api';
-import { GIT_PROVIDER_GITHUB } from './types';
+import { GIT_PROVIDER_EXTERNAL, GIT_PROVIDER_GITHUB } from './types';
 
 const ORG = randomBytes(9).toString('hex');
+const PROJECT_UID = randomBytes(12).toString('hex');
 
 function fakeRestClient(result: unknown) {
   const requests: RestRequest[] = [];
@@ -92,6 +93,61 @@ describe('GitApi', () => {
         skip: undefined,
       },
     });
+  });
+
+  it('lists the branches of an external Git project by its project uid, with the repository name unchanged and no namespace', async () => {
+    const { client, requests } = fakeRestClient({ pagination: { count: 1 }, branches: [{ name: 'main' }] });
+
+    await new GitApi(client).branches({
+      org: ORG,
+      provider: GIT_PROVIDER_EXTERNAL,
+      repoName: 'acme/shop',
+      projectUid: PROJECT_UID,
+      limit: 100,
+      skip: 0,
+    });
+
+    expect(requests[0].path).toBe('/git-branches');
+    expect(requests[0].query).toStrictEqual({
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      projectUid: PROJECT_UID,
+      search: undefined,
+      limit: 100,
+      skip: 0,
+    });
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('externalGitProviderId');
+  });
+
+  it('sends the namespace and no project uid for a GitHub branch lookup even when handed a project uid', async () => {
+    const { client, requests } = fakeRestClient({ pagination: { count: 1 }, branches: [{ name: 'main' }] });
+
+    await new GitApi(client).branches({
+      org: ORG,
+      provider: GIT_PROVIDER_GITHUB,
+      repoName: 'my-org/my-repo',
+      namespace: 'my-org',
+      projectUid: PROJECT_UID,
+    });
+
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('projectUid');
+    expect(requests[0].query).toMatchObject({ provider: 'GitHub', repoName: 'my-org/my-repo', namespace: 'my-org' });
+  });
+
+  it('drops a namespace handed with an external provider rather than send it', async () => {
+    const { client, requests } = fakeRestClient({ pagination: { count: 1 }, branches: [{ name: 'main' }] });
+
+    await new GitApi(client).branches({
+      org: ORG,
+      provider: GIT_PROVIDER_EXTERNAL,
+      repoName: 'acme/shop',
+      namespace: 'acme',
+      projectUid: PROJECT_UID,
+    });
+
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
+    expect(requests[0].query).toMatchObject({ projectUid: PROJECT_UID });
   });
 
   it('raises a malformed-response error when a repositories body has no repositories array', async () => {

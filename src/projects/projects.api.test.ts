@@ -558,6 +558,66 @@ describe('ProjectsApi create and detection endpoints', () => {
     });
   });
 
+  it('detects the framework of an external Git project by its project uid, with the repository name unchanged and no namespace', async () => {
+    const detected = { framework: 'NEXTJS' };
+    const { client, requests } = fakeRestClient(detected);
+
+    const result = await new ProjectsApi(client).gitFramework({
+      org: 'org1',
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      branchName: 'main',
+      projectUid: 'p'.repeat(24),
+    });
+
+    expect(result).toBe(detected);
+    expect(requests[0].path).toBe('/projects/framework');
+    expect(requests[0].query).toStrictEqual({
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      branchName: 'main',
+      projectUid: 'p'.repeat(24),
+    });
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('externalGitProviderId');
+  });
+
+  it('sends the namespace and no project uid when detecting a GitHub framework even when handed a project uid', async () => {
+    const { client, requests } = fakeRestClient({ framework: 'NEXTJS' });
+
+    await new ProjectsApi(client).gitFramework({
+      org: 'org1',
+      provider: 'GitHub',
+      repoName: 'my-org/my-repo',
+      branchName: 'main',
+      namespace: 'my-org',
+      projectUid: 'p'.repeat(24),
+    });
+
+    expect(requests[0].query).toStrictEqual({
+      provider: 'GitHub',
+      repoName: 'my-org/my-repo',
+      branchName: 'main',
+      namespace: 'my-org',
+    });
+  });
+
+  it('drops a namespace handed with an external provider rather than send it', async () => {
+    const { client, requests } = fakeRestClient({ framework: 'NEXTJS' });
+
+    await new ProjectsApi(client).gitFramework({
+      org: 'org1',
+      provider: 'ExternalGitProvider',
+      repoName: 'acme/shop',
+      branchName: 'main',
+      namespace: 'acme',
+      projectUid: 'p'.repeat(24),
+    });
+
+    expect(Object.keys(requests[0].query ?? {})).not.toContain('namespace');
+    expect(requests[0].query).toMatchObject({ projectUid: 'p'.repeat(24) });
+  });
+
   it('detects a framework from an uploaded bundle', async () => {
     const detected = { framework: 'OTHER' };
     const { client, requests } = fakeRestClient(detected);

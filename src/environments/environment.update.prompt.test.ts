@@ -15,6 +15,15 @@ const CURRENT: Environment = {
   passwordProtection: { isEnabled: false },
 };
 
+const PROJECT_UID = 'a'.repeat(24);
+
+const BITBUCKET_REPOSITORY = {
+  repositoryName: 'acme/shop',
+  username: 'acme',
+  gitProvider: 'ExternalGitProvider',
+  providerName: 'Bitbucket',
+};
+
 const REPOSITORY = { repositoryName: 'octo-user/site', username: 'octo-user', gitProvider: 'GitHub' };
 
 function servicesAnswering(answers: Record<string, unknown>) {
@@ -47,7 +56,7 @@ function servicesAnswering(answers: Record<string, unknown>) {
 }
 
 function githubContext(current: Environment = CURRENT) {
-  return { org: 'org1', projectType: 'GITPROVIDER', repository: REPOSITORY, current };
+  return { org: 'org1', project: PROJECT_UID, projectType: 'GITPROVIDER', repository: REPOSITORY, current };
 }
 
 describe('promptForEnvironmentUpdate', () => {
@@ -83,7 +92,7 @@ describe('promptForEnvironmentUpdate', () => {
   it('leaves Branch and Auto deploy off the checklist for a FileUpload project', async () => {
     const { services, asked } = servicesAnswering({ [SETTINGS_QUESTION]: [] });
 
-    await promptForEnvironmentUpdate(services, { org: 'org1', projectType: 'FILEUPLOAD', current: CURRENT });
+    await promptForEnvironmentUpdate(services, { org: 'org1', project: PROJECT_UID, projectType: 'FILEUPLOAD', current: CURRENT });
 
     const offered = (asked[0].choices as { value: string }[]).map((choice) => choice.value);
     expect(offered).not.toContain('branch');
@@ -143,8 +152,23 @@ describe('promptForEnvironmentUpdate', () => {
     });
 
     await expect(promptForEnvironmentUpdate(services, githubContext())).resolves.toEqual({ branch: 'release' });
-    expect(branchLookups).toEqual([
+    expect(branchLookups).toStrictEqual([
       { org: 'org1', provider: 'GitHub', namespace: 'octo-user', repoName: 'octo-user/site', limit: 100, skip: 0 },
+    ]);
+    expect(asked[1].default).toBe('main');
+  });
+
+  it('picks the branch of a Bitbucket project by its project uid, with the repository name unchanged and no namespace', async () => {
+    const { services, asked, branchLookups } = servicesAnswering({
+      [SETTINGS_QUESTION]: ['branch'],
+      'Choose a branch': 'release',
+    });
+
+    await expect(
+      promptForEnvironmentUpdate(services, { ...githubContext(), repository: BITBUCKET_REPOSITORY }),
+    ).resolves.toEqual({ branch: 'release' });
+    expect(branchLookups).toStrictEqual([
+      { org: 'org1', provider: 'ExternalGitProvider', repoName: 'acme/shop', projectUid: PROJECT_UID, limit: 100, skip: 0 },
     ]);
     expect(asked[1].default).toBe('main');
   });

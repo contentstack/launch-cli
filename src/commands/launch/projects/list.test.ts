@@ -100,6 +100,37 @@ describe('launch:projects:list', () => {
     expect(lines[9]).toBe('Showing 1-3 of 3');
   });
 
+  it('shows each Git project by the provider the API reports and falls back for an unknown one', async () => {
+    const { command, lines } = commandUnderTest({
+      pagination: { count: 4, limit: 50, skip: 0 },
+      projects: [
+        { uid: 'a'.repeat(24), name: 'gh', projectType: 'GITPROVIDER', repository: { gitProvider: 'GitHub' } },
+        {
+          uid: 'b'.repeat(24),
+          name: 'bb',
+          projectType: 'GITPROVIDER',
+          repository: { gitProvider: 'ExternalGitProvider', providerName: 'Bitbucket' },
+        },
+        {
+          uid: 'c'.repeat(24),
+          name: 'ext',
+          projectType: 'GITPROVIDER',
+          repository: { gitProvider: 'ExternalGitProvider' },
+        },
+        { uid: 'd'.repeat(24), name: 'old', projectType: 'GITPROVIDER', repository: { repositoryName: 'acme/shop' } },
+      ],
+    });
+
+    await command.run();
+
+    expect(lines[1]).toBe(`\u2502  NAME  \u2502  TYPE          \u2502  PROJECT UID${' '.repeat(15)}\u2502`);
+    expect(lines[3]).toBe(`\u2502  gh    \u2502  GitHub        \u2502  ${'a'.repeat(24)}  \u2502`);
+    expect(lines[5]).toBe(`\u2502  bb    \u2502  Bitbucket     \u2502  ${'b'.repeat(24)}  \u2502`);
+    expect(lines[7]).toBe(`\u2502  ext   \u2502  External Git  \u2502  ${'c'.repeat(24)}  \u2502`);
+    expect(lines[9]).toBe(`\u2502  old   \u2502  GitProvider   \u2502  ${'d'.repeat(24)}  \u2502`);
+    expect(lines[11]).toBe('Showing 1-4 of 4');
+  });
+
   it('passes a non-default limit and skip through to the api and reports the rows it printed', async () => {
     const { command, lines, listed } = commandUnderTest(
       {

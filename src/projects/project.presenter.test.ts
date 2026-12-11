@@ -22,6 +22,21 @@ describe('PROJECT_COLUMNS', () => {
 
     expect(type?.value({ uid: 'p1', name: 'site', projectType })).toBe(shown);
   });
+
+  it.each([
+    ['GITPROVIDER', { gitProvider: 'GitHub' }, 'GitHub'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: 'Bitbucket' }, 'Bitbucket'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: 'Gitea' }, 'Gitea'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider' }, 'External Git'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: '' }, 'External Git'],
+    ['GITPROVIDER', { gitProvider: 'ExternalGitProvider', providerName: '  ' }, 'External Git'],
+    ['GITPROVIDER', { repositoryName: 'acme/shop' }, 'GitProvider'],
+    ['FILEUPLOAD', { gitProvider: 'GitHub' }, 'FileUpload'],
+  ] as const)('shows a %s project with repository %j as %s', (projectType, repository, shown) => {
+    const type = PROJECT_COLUMNS.find((column) => column.header === 'TYPE');
+
+    expect(type?.value({ uid: 'p1', name: 'site', projectType, repository })).toBe(shown);
+  });
 });
 
 describe('PROJECT_DELETE_QUESTION', () => {

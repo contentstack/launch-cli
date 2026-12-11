@@ -3,6 +3,7 @@ import type { Pagination } from '../core/render';
 export type { Pagination };
 
 export const GIT_PROVIDER_GITHUB = 'GitHub';
+export const GIT_PROVIDER_EXTERNAL = 'ExternalGitProvider';
 
 export interface GitRepository {
   id?: string;

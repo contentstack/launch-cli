@@ -196,7 +196,7 @@ USAGE
 
 FLAGS
   -d, --data-dir=<value>  Current working directory
-      --commit=<value>    GitHub projects: deploy this commit. Pass --commit with no value to pick one from the recent
+      --commit=<value>    Git projects: deploy this commit. Pass --commit with no value to pick one from the recent
                           commits
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID

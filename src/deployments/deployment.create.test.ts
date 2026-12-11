@@ -293,8 +293,9 @@ describe('DeploymentCreator on a FileUpload project', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as LaunchError).exitCode).toBe(2);
-    expect(failure.message).toContain('--commit');
-    expect(failure.message).toContain('--last-upload');
+    expect(failure.message).toBe(
+      '--commit applies only to Git projects. Use --last-upload to redeploy the last uploaded bundle.',
+    );
     expect(created).toEqual([]);
     expect(picked).toEqual([]);
     expect(signedUrlCalls).toEqual([]);

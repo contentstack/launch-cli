@@ -22,6 +22,7 @@ interface Harness {
   passwordProtected?: boolean;
   piped?: string;
   current?: Record<string, unknown>;
+  repository?: Record<string, unknown>;
 }
 
 function updaterUnderTest(harness: Harness = {}) {
@@ -30,6 +31,7 @@ function updaterUnderTest(harness: Harness = {}) {
   const asked: string[] = [];
   const questions: string[] = [];
   const sent: unknown[] = [];
+  const branchLookups: unknown[] = [];
   let confirmIndex = 0;
 
   const services = {
@@ -51,7 +53,13 @@ function updaterUnderTest(harness: Harness = {}) {
           if (harness.fails === 'project') {
             throw FAILURE;
           }
-          return { uid: 'proj1', projectType: harness.projectType ?? 'GITPROVIDER' };
+          return { uid: 'proj1', projectType: harness.projectType ?? 'GITPROVIDER', repository: harness.repository };
+        },
+      },
+      git: {
+        branches: async (params: unknown) => {
+          branchLookups.push(params);
+          return { pagination: { count: 2 }, branches: [{ name: 'main' }, { name: 'release' }] };
         },
       },
       environments: {
@@ -92,7 +100,7 @@ function updaterUnderTest(harness: Harness = {}) {
   };
   const updater = new EnvironmentUpdater(services, confirm, readSecret);
 
-  return { updater, calls, lines, asked, questions, sent };
+  return { updater, calls, lines, asked, questions, sent, branchLookups };
 }
 
 function request(fields: Partial<EnvironmentUpdateRequest>): EnvironmentUpdateRequest {
@@ -138,6 +146,33 @@ describe('EnvironmentUpdater', () => {
       },
     ]);
     expect(lines).toEqual(['✔ Environment updated successfully.']);
+  });
+
+  it('lists the branches of a Bitbucket project by the project uid the command was given', async () => {
+    const { updater, sent, branchLookups } = updaterUnderTest({
+      repository: { repositoryName: 'acme/shop', username: 'acme', gitProvider: 'ExternalGitProvider', providerName: 'Bitbucket' },
+      answers: { [SETTINGS_QUESTION]: ['branch'], 'Choose a branch': 'release' },
+    });
+
+    await expect(updater.update(request({}))).resolves.toBe('updated');
+
+    expect(branchLookups).toStrictEqual([
+      { org: 'org1', provider: 'ExternalGitProvider', repoName: 'acme/shop', projectUid: 'proj1', limit: 100, skip: 0 },
+    ]);
+    expect(sent).toEqual([expect.objectContaining({ update: { gitBranch: 'release' } })]);
+  });
+
+  it('lists the branches of a GitHub project by its owner namespace', async () => {
+    const { updater, branchLookups } = updaterUnderTest({
+      repository: { repositoryName: 'octo-user/site', username: 'octo-user', gitProvider: 'GitHub' },
+      answers: { [SETTINGS_QUESTION]: ['branch'], 'Choose a branch': 'release' },
+    });
+
+    await updater.update(request({}));
+
+    expect(branchLookups).toStrictEqual([
+      { org: 'org1', provider: 'GitHub', namespace: 'octo-user', repoName: 'octo-user/site', limit: 100, skip: 0 },
+    ]);
   });
 
   it.each([[{}]])(
