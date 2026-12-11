@@ -84,7 +84,7 @@ describe('variable create', () => {
     ]);
     expect(asked).toEqual([]);
     expect(reads).toEqual(['a.env']);
-    expect(printed).toEqual(['✔ 2 variables ready to set — 1 from a.env, 1 from --var']);
+    expect(printed).toEqual(['✔ 2 variables ready to set: 1 from a.env, 1 from --var.']);
   });
 
   it('returns nothing without a terminal and without flags, asking nothing and reading nothing', async () => {
@@ -140,7 +140,7 @@ describe('variable create', () => {
 
     await expect(variablesForCreate(NONE, services, io)).rejects.toThrow(UsageError);
     await expect(variablesForCreate(NONE, services, io)).rejects.toThrow(
-      "'Skip adding environment variables' cannot be combined with the other options.",
+      '"Skip adding environment variables" can\'t be combined with other options.',
     );
     expect(asked.map((entry) => entry.message)).toEqual(['Add environment variables', 'Add environment variables']);
   });
@@ -156,7 +156,7 @@ describe('variable create', () => {
     expect(asked[1].payload).toMatchObject({ default: '/work/.env.local' });
     expect(reads).toEqual(['/work/other.env']);
     expect(variables).toEqual([{ key: 'B', value: '2' }]);
-    expect(printed).toEqual(['✔ 1 variable ready to set — 1 from /work/other.env']);
+    expect(printed).toEqual(['✔ 1 variable ready to set: 1 from /work/other.env.']);
   });
 
   it('reports the empty-value entries of a dotenv file it was pointed at, as the flag path does', async () => {
@@ -188,7 +188,7 @@ describe('variable create', () => {
       answers: {
         'Add environment variables': [FILE, TYPED],
         'Path to the dotenv file': 'a.env',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL="sk live secret" N=2',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_URL="sk live secret" N=2',
       },
     });
 
@@ -204,11 +204,26 @@ describe('variable create', () => {
     expect(printed.join('\n')).not.toContain('sk live secret');
   });
 
+  it('asks for at least one variable, not the whole prompt again, when the manual entry is left empty', async () => {
+    const { services, io, asked } = fakes({
+      answers: {
+        'Add environment variables': [TYPED],
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'A=1',
+      },
+    });
+
+    await variablesForCreate(NONE, services, io);
+    const { validate } = asked[1].payload as { validate: (value: string) => true | string };
+
+    expect(validate('   ')).toBe('Enter at least one variable.');
+    expect(validate('')).toBe('Enter at least one variable.');
+  });
+
   it('asks a hidden prompt for a typed key that has no value', async () => {
     const { services, io, asked } = fakes({
       answers: {
         'Add environment variables': [TYPED],
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_KEY',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'API_KEY',
         'Value for API_KEY': 's3cret',
       },
     });
@@ -221,7 +236,7 @@ describe('variable create', () => {
 
   it('echoes the typed keys with masked values and never a value', async () => {
     const { services, io, printed } = fakes({
-      answers: { 'Add environment variables': [TYPED], 'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'A=never-printed-value' },
+      answers: { 'Add environment variables': [TYPED], 'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'A=never-printed-value' },
     });
 
     await variablesForCreate(NONE, services, io);
@@ -252,7 +267,7 @@ describe('variable create', () => {
     );
 
     const malformed = fakes({
-      answers: { 'Add environment variables': [TYPED], 'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'A="oops' },
+      answers: { 'Add environment variables': [TYPED], 'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'A="oops' },
     });
 
     await expect(variablesForCreate(NONE, malformed.services, malformed.io)).rejects.toThrow(
@@ -282,7 +297,7 @@ describe('variable create', () => {
     expect(printed).toEqual([
       'Using the saved delivery token "my-prod" (environment staging).',
       'No value was available for CONTENTSTACK_CDN, so it was not imported.',
-      '\u2714 4 variables ready to set \u2014 4 from stack, CONTENTSTACK_ENVIRONMENT overridden by --var',
+      '\u2714 4 variables ready to set: 4 from stack, CONTENTSTACK_ENVIRONMENT overridden by --var.',
     ]);
     expect(printed.join('\n')).not.toContain(SAVED_TOKEN);
   });
@@ -302,7 +317,7 @@ describe('variable create', () => {
         'Add environment variables': [STACK, TYPED],
         Stack: '0',
         'Delivery token': '0',
-        'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'EXTRA=1',
+        'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'EXTRA=1',
       },
     });
 
@@ -312,7 +327,7 @@ describe('variable create', () => {
       'Add environment variables',
       'Stack',
       'Delivery token',
-      'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")',
+      'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")',
     ]);
     expect(variables.map((variable) => variable.key)).toEqual([
       'CONTENTSTACK_API_HOST',
@@ -329,7 +344,7 @@ describe('variable create', () => {
     const { services, io } = fakes({ answers: { 'Add environment variables': [SKIP, STACK] } });
 
     await expect(variablesForCreate(NONE, services, io)).rejects.toThrow(
-      "'Skip adding environment variables' cannot be combined with the other options.",
+      '"Skip adding environment variables" can\'t be combined with other options.',
     );
   });
 });

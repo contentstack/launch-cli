@@ -70,7 +70,7 @@ describe('variable setter', () => {
 
     expect(order).toEqual(['read:a.env', 'patch']);
     expect(patches).toEqual([{ ...SCOPE, set: [{ key: 'FROM_FILE', value: '1' }, { key: 'TYPED', value: '2' }] }]);
-    expect(printed).toEqual(['✔ 2 variables set — 1 from a.env, 1 from --var']);
+    expect(printed).toEqual(['✔ 2 variables set: 1 from a.env, 1 from --var.']);
   });
 
   it('auto-detects a file under the data directory when no source is given and names it', async () => {
@@ -78,7 +78,7 @@ describe('variable setter', () => {
 
     await setter.set({ ...SCOPE, vars: undefined, envFiles: undefined, dataDir: '/work' });
 
-    expect(printed).toEqual(['Using variables from /work/.env.local.', '✔ 1 variable set — 1 from /work/.env.local']);
+    expect(printed).toEqual(['Using variables from /work/.env.local.', '✔ 1 variable set: 1 from /work/.env.local.']);
     expect(patches).toEqual([{ ...SCOPE, set: [{ key: 'A', value: '1' }] }]);
   });
 
@@ -96,7 +96,7 @@ describe('variable setter', () => {
 
     await setter.set({ ...SCOPE, vars: ['API_URL=typed'], envFiles: ['a.env'], dataDir: '/work' });
 
-    expect(printed).toEqual(['✔ 1 variable set — 1 from a.env, API_URL overridden by --var']);
+    expect(printed).toEqual(['✔ 1 variable set: 1 from a.env, API_URL overridden by --var.']);
   });
 
   it('writes nothing and prints no summary when a source fails', async () => {
@@ -190,7 +190,7 @@ describe('variable setter with --from-stack', () => {
     expect(printed).toEqual([
       'Using the saved delivery token "my-prod" (environment staging).',
       'No value was available for CONTENTSTACK_CDN, so it was not imported.',
-      '\u2714 4 variables set \u2014 4 from stack',
+      '\u2714 4 variables set: 4 from stack.',
     ]);
     expect(printed.join('\n')).not.toContain(SECRET_TOKEN);
   });
@@ -303,7 +303,7 @@ describe('default variable io', () => {
         {
           'Add variables from': [FILE, TYPED],
           'Path to the dotenv file': '/work/.env.local',
-          'Enter variables separated by spaces (Ex: KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'TYPED=2',
+          'Enter variables separated by spaces (e.g. KEY1=value1 KEY2:value2 KEY3="value with spaces")': 'TYPED=2',
         },
       );
 
@@ -314,7 +314,7 @@ describe('default variable io', () => {
         { key: 'FROM_FILE', value: '1' },
         { key: 'TYPED', value: '2' },
       ]);
-      expect(printed.at(-1)).toBe('✔ 2 variables set — 1 from /work/.env.local, 1 from manual entry');
+      expect(printed.at(-1)).toBe('✔ 2 variables set: 1 from /work/.env.local, 1 from manual entry.');
     });
 
     it.each([
