@@ -1,7 +1,7 @@
-import { PROMPT_PAGE_SIZE } from './prompt';
+import { MORE_CHOICES_HINT, PROMPT_PAGE_SIZE } from './prompt';
 import type { SearchListClass } from './search-list';
+import { throughRegistry } from '../../test/support/terminal';
 import {
-  MORE_CHOICES_HINT,
   UnlistedAnswer,
   answerFor,
   launchSearchList,
@@ -354,5 +354,19 @@ describe('registerSearchList', () => {
     expect((library.prompt.prompts['search-list'] as SearchListClass).prototype).toBeInstanceOf(SearchList);
     expect(library.prompt.prompts.list).toBe(list);
     expect(library.prompt.prompts.checkbox).toBe(checkbox);
+  });
+
+  it('says there are more options exactly once, under a page of seven rows, for eight choices', async () => {
+    registerSearchList();
+    const choices = Array.from({ length: 8 }, (_, index) => ({ name: `Row ${index}`, value: `r${index}` }));
+
+    const { answer, first } = await throughRegistry((ux) =>
+      ux.inquire<string>({ type: 'search-list', name: 'value', message: 'Pick one', choices }),
+    );
+
+    expect(first.split(MORE_CHOICES_HINT)).toHaveLength(2);
+    expect(first).toContain(`\u001b[2m${MORE_CHOICES_HINT}\u001b[22m`);
+    expect(first).not.toContain('Row 7');
+    expect(answer).toBe('r0');
   });
 });

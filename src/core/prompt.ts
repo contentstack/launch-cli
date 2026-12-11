@@ -1,6 +1,9 @@
+import { WriteStream } from 'node:tty';
+
 import type { ApiSurface } from '../resources';
 import { CancelledError, MissingInputError } from './errors';
 import type { ServiceContext } from './service-context';
+import { styled } from './style';
 
 export interface UxLike {
   print(message: string): void;
@@ -78,8 +81,31 @@ export async function askOptionalText(
 
 export const PROMPT_PAGE_SIZE = 7;
 
-function scrolling(choices: Choice[]): { loop: false; pageSize: number } {
-  return { loop: false, pageSize: Math.min(choices.length, PROMPT_PAGE_SIZE) };
+export const MORE_CHOICES_HINT = '(Use ↑/↓ to see more options)';
+
+function colourWanted(): boolean {
+  return Boolean(process.stdout.isTTY) && WriteStream.prototype.hasColors(process.env);
+}
+
+interface Scrolling {
+  choices: Choice[];
+  loop: false;
+  pageSize: number;
+  theme?: { style: { description(text: string): string } };
+}
+
+function scrolling(choices: Choice[]): Scrolling {
+  const page = { loop: false as const, pageSize: Math.min(choices.length, PROMPT_PAGE_SIZE) };
+
+  if (choices.length <= PROMPT_PAGE_SIZE) {
+    return { choices, ...page };
+  }
+
+  return {
+    choices: choices.map((choice) => ({ ...choice, description: MORE_CHOICES_HINT })),
+    ...page,
+    theme: { style: { description: (text) => styled(text, 'dim', colourWanted()) } },
+  };
 }
 
 export async function askOption(ux: UxLike, message: string, choices: Choice[], initial?: string): Promise<string> {
@@ -88,7 +114,6 @@ export async function askOption(ux: UxLike, message: string, choices: Choice[], 
       type: 'list',
       name: 'value',
       message,
-      choices,
       default: initial,
       ...scrolling(choices),
     }),
@@ -109,7 +134,6 @@ export async function askChoices(
     type: 'checkbox',
     name: 'value',
     message,
-    choices,
     ...scrolling(choices),
     validate,
   });
