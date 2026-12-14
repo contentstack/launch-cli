@@ -4,7 +4,8 @@ import type { ErrorMessages } from '../transport/errors';
 const CLI_BUG_MESSAGE = 'The update could not be sent correctly. Update the CLI, or contact support if this continues.';
 
 export const ENVIRONMENT_ERROR_MESSAGES: ErrorMessages = {
-  ...GIT_PROVIDER_ERROR_MESSAGES,
+  'launch.GIT_PROVIDER.NOT_FOUND': GIT_PROVIDER_ERROR_MESSAGES['launch.GIT_PROVIDER.NOT_FOUND'],
+  'launch.GIT_PROVIDER.*': GIT_PROVIDER_ERROR_MESSAGES['launch.GIT_PROVIDER.*'],
   'launch.ENVIRONMENT.NOT_FOUND': 'No environment found with that name or UID.',
   'launch.ENVIRONMENT.DUPLICATE_NAME': 'An environment with that name already exists in this project.',
   'launch.ENVIRONMENT.LIMIT_REACHED': 'This project has reached its environment limit.',

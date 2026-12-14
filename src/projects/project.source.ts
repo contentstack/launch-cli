@@ -22,7 +22,7 @@ import type { LocalGitHubRepository } from '../git/local-repository';
 import { detectGitHubRepository } from '../git/local-repository';
 import type { GitNamespacesPage, GitRepository } from '../git/types';
 import { GIT_PROVIDER_GITHUB } from '../git/types';
-import { LaunchApiError } from '../transport/errors';
+import { LaunchApiError, isAccessRefusal } from '../transport/errors';
 import { FolderUploader } from '../uploads/upload.folder';
 import type { EnvironmentSource } from '../environments/types';
 import type { CreateRequest } from './types';
@@ -170,7 +170,7 @@ export class ProjectSource {
         throw this.noGitConnection();
       }
 
-      if (isGitProviderRejection(error)) {
+      if (isGitProviderRejection(error) || (error instanceof LaunchApiError && isAccessRefusal(error))) {
         throw new UsageError(error.message);
       }
 

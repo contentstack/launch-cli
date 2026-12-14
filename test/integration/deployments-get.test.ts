@@ -221,6 +221,21 @@ describe('integration: launch:deployments:get on the wire', () => {
     expect(error?.message).toBe('No deployment found with that UID.');
   });
 
+  it('prints the service text, not the permission sentence, for a 403 from a Git provider, exit 1', async () => {
+    ownedProject();
+    hub()
+      .get(`${DEPLOYMENTS}/${DEPLOYMENT_UID}`)
+      .reply(403, {
+        errors: [{ code: 'launch.GIT_PROVIDER.FORBIDDEN', message: 'Access to git provider is forbidden.' }],
+        status: 403,
+      });
+
+    const { error } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID), config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe('Access to git provider is forbidden.');
+  });
+
   it('words the server invalid-uid refusal readably when it reaches the CLI', async () => {
     ownedProject();
     hub()

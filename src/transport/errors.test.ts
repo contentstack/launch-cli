@@ -110,16 +110,6 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('launch.RESOURCE.UNLISTED');
   });
 
-  it.each([['launch.resource.duplicate_name'], ['launch.RESOURCE'], ['launch.RESOURCE.DUPLICATE_NAME was refused'], ['Not found']])(
-    'does not read the message %j as a code',
-    (message) => {
-      const error = parseErrorEnvelope(404, { errors: [{ message }] }, MESSAGES);
-
-      expect(error.code).toBe('launch.UNKNOWN');
-      expect(error.message).toBe(message);
-    },
-  );
-
   it('says a field is not valid when its message is only a code, rather than printing the code', () => {
     const error = parseErrorEnvelope(400, {
       errors: [
@@ -153,7 +143,16 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('Mapped wording.');
   });
 
-  it.each([['launch.RESOURCE'], ['launch'], ['launch..X'], ['launch.resource.NOT_FOUND'], ['launch.A.b']])(
+  it.each([
+    ['launch.resource.duplicate_name'],
+    ['launch.RESOURCE'],
+    ['launch.RESOURCE.DUPLICATE_NAME was refused'],
+    ['Not found'],
+    ['launch'],
+    ['launch..X'],
+    ['launch.resource.NOT_FOUND'],
+    ['launch.A.b'],
+  ])(
     'does not read the message %j as a code',
     (message) => {
       const error = parseErrorEnvelope(404, { errors: [{ message }] }, MESSAGES);
@@ -332,12 +331,12 @@ describe('parseErrorEnvelope', () => {
   });
 
   it.each([
-    ['a code', { errors: [{ code: 'launch.GIT_PROVIDER.FORBIDDEN', message: 'Access to git provider is forbidden.' }] }],
-    ['a code-shaped message alone', { errors: [{ message: 'launch.GIT_PROVIDER.FORBIDDEN' }] }],
-  ])('keeps the service text of a 403 naming a Git provider by %s when the map has no wording for it', (_label, body) => {
-    const error = parseErrorEnvelope(403, body, MESSAGES);
+    ['a code', { code: 'launch.GIT_PROVIDER.FORBIDDEN', message: 'Access to git provider is forbidden.' }, 'Access to git provider is forbidden.'],
+    ['a code-shaped message alone', { message: 'launch.GIT_PROVIDER.FORBIDDEN' }, 'launch.GIT_PROVIDER.FORBIDDEN'],
+  ])('keeps the service text of a 403 naming a Git provider by %s when the map has no wording for it', (_label, entry, text) => {
+    const body = { errors: [entry] };
 
-    const text = (body.errors[0] as { message: string }).message;
+    const error = parseErrorEnvelope(403, body, MESSAGES);
 
     expect(error.message).toBe(text);
     expect(error.status).toBe(403);

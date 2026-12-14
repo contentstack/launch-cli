@@ -33,7 +33,13 @@ const GENERIC_REJECTION = 'bad request';
 
 const HTTP_FORBIDDEN = 403;
 
-const PERMISSION_DENIED_MESSAGE = 'Permission denied. Ask an organization admin for access.';
+export const PERMISSION_DENIED_MESSAGE = 'Permission denied. Ask an organization admin for access.';
+
+export const SESSION_TIMED_OUT_MESSAGE = new SessionExpiredError().message;
+
+export function isAccessRefusal(error: LaunchApiError): boolean {
+  return error.message === PERMISSION_DENIED_MESSAGE || error.message === SESSION_TIMED_OUT_MESSAGE;
+}
 
 const FIELDS_NAMED = 3;
 
@@ -175,7 +181,7 @@ export function refusalError(status: number, body: unknown, messages: ErrorMessa
   const error = parseErrorEnvelope(status, body, messages);
 
   if (status === HTTP_FORBIDDEN && isExpiredTokenBody(body)) {
-    error.message = new SessionExpiredError().message;
+    error.message = SESSION_TIMED_OUT_MESSAGE;
   }
 
   return error;

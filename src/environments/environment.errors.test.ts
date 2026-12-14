@@ -26,10 +26,7 @@ describe('environment errors', () => {
   it.each([
     ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
     ['launch.GIT_PROVIDER.FORBIDDEN', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
-    [
-      'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS',
-      'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
-    ],
+    ['launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
   ])('rewords the Git provider code %s without echoing the API text', (code, message) => {
     const error = new LaunchApiError(404, [{ code, message: 'External git provider not found.' }], ENVIRONMENT_ERROR_MESSAGES);
 
