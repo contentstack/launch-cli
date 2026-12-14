@@ -40,6 +40,7 @@ const CL_9513_FILES = [
   'projects/project.errors.ts',
   'projects/project.inputs.ts',
   'projects/project.presenter.ts',
+  'projects/project.source.ts',
   'transport/errors.ts',
   'transport/event-stream.ts',
   'transport/rest-client.ts',
