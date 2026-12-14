@@ -232,6 +232,8 @@ describe('integration: launch:env:update on the wire', () => {
   it.each([
     ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
     ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.TOKEN.EXPIRED', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.OAUTH2_FAILED', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
   ])('prints one sentence for the message-only %s when a branch change is refused', async (code, sentence) => {
     const sent: unknown[] = [];
     reads();
@@ -245,6 +247,19 @@ describe('integration: launch:env:update on the wire', () => {
     expect(error?.message).toBe(sentence);
     expect(stderr).toBe(`error: ${sentence}\n`);
   });
+
+  it.each([['launch.ENVIRONMENT.SOMETHING_ELSE'], ['launch.ENVIRONMENT.V2.UNLISTED']])(
+    'keeps the message-only %s that nothing maps exactly as the service sent it',
+    async (code) => {
+      reads();
+      update([], 404, { errors: [{ message: code }], status: 404 });
+
+      const { error, stderr } = await runCommand(updateArgs('--name', 'renamed'), config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(stderr).toBe(`error: ${code}\n`);
+    },
+  );
 
   it('warns that --branch does not apply to a FileUpload project and sends the other fields without it', async () => {
     const sent: unknown[] = [];

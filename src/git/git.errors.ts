@@ -2,6 +2,12 @@ import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError } from '../core/errors';
 import { LaunchApiError, type ErrorMessages } from '../transport/errors';
 
+const GIT_PROVIDER_CODE_PREFIX = 'launch.GIT_PROVIDER.';
+
+export function isGitProviderRejection(error: unknown): error is LaunchApiError {
+  return error instanceof LaunchApiError && error.code.startsWith(GIT_PROVIDER_CODE_PREFIX);
+}
+
 export const GIT_PROVIDER_ERROR_MESSAGES: ErrorMessages = {
   'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS':
     'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
@@ -11,12 +17,12 @@ export const GIT_PROVIDER_ERROR_MESSAGES: ErrorMessages = {
 };
 
 /**
- * Every code here is one management-service really sends: the git ones are the `CommonErrorCodes`
- * of `src/provider/errors/common-error-codes.ts`. A code that matches nothing simply never fires,
- * except under the `launch.GIT_PROVIDER.*` fallback, which matches every code in that namespace;
- * otherwise the API's own terser English stays on screen, so `git.api.test.ts` drives each one through the
- * error envelope instead of listing this map back at itself - that way a code which has drifted
- * from the service is caught rather than asserted to be correct.
+ * The map holds the codes management-service really sends - the git ones are the `CommonErrorCodes` of
+ * `src/provider/errors/common-error-codes.ts` - plus one `launch.GIT_PROVIDER.*` prefix fallback that
+ * absorbs any drift in that namespace. Any other code that matches nothing simply never fires, leaving the
+ * API's own terser English on screen, so `git.api.test.ts` drives each one through the error envelope
+ * instead of listing this map back at itself - that way a code which has drifted from the service is
+ * caught rather than asserted to be correct.
  */
 export const GIT_ERROR_MESSAGES: ErrorMessages = {
   ...GIT_PROVIDER_ERROR_MESSAGES,

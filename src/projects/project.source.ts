@@ -7,6 +7,7 @@ import { needInput } from '../core/prompt';
 import {
   GitConnectionMissingError,
   GitNamespaceNotConnectedError,
+  isGitProviderRejection,
   isMissingGitConnection,
 } from '../git/git.errors';
 import {
@@ -167,6 +168,10 @@ export class ProjectSource {
     } catch (error) {
       if (isMissingGitConnection(error)) {
         throw this.noGitConnection();
+      }
+
+      if (isGitProviderRejection(error)) {
+        throw error;
       }
 
       if (error instanceof LaunchApiError) {

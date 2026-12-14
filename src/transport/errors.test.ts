@@ -119,6 +119,49 @@ describe('parseErrorEnvelope', () => {
     },
   );
 
+  it('says a field is not valid when its message is only a code, rather than printing the code', () => {
+    const error = parseErrorEnvelope(400, {
+      errors: [
+        { a: { code: 'x', message: 'Bad request' } },
+        { b: { message: 'launch.GIT_PROVIDER.NOT_FOUND' } },
+      ],
+    });
+
+    expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid.');
+  });
+
+  it.each([['!'], ['?!'], ['...'], [' . ']])(
+    'says a field is not valid when its message %j is nothing but closing marks',
+    (message) => {
+      const error = parseErrorEnvelope(400, {
+        errors: [{ a: { code: 'x', message: 'Bad request' } }, { b: { code: 'y', message } }],
+      });
+
+      expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid.');
+    },
+  );
+
+  it.each([
+    ['a nested code', 'launch.GIT_PROVIDER.TOKEN.EXPIRED'],
+    ['a code with a digit', 'launch.GIT_PROVIDER.OAUTH2_FAILED'],
+    ['a nested code with a digit', 'launch.PROVIDER.V2.NOT_FOUND'],
+  ])('reads %s sent as the message alone as the code', (_case, message) => {
+    const error = parseErrorEnvelope(404, { errors: [{ message }] }, { [message]: 'Mapped wording.' });
+
+    expect(error.code).toBe(message);
+    expect(error.message).toBe('Mapped wording.');
+  });
+
+  it.each([['launch.RESOURCE'], ['launch'], ['launch..X'], ['launch.resource.NOT_FOUND'], ['launch.A.b']])(
+    'does not read the message %j as a code',
+    (message) => {
+      const error = parseErrorEnvelope(404, { errors: [{ message }] }, MESSAGES);
+
+      expect(error.code).toBe('launch.UNKNOWN');
+      expect(error.message).toBe(message);
+    },
+  );
+
   it('drops the closing full stop of a service detail so the joined list never reads "long.; c"', () => {
     const error = parseErrorEnvelope(400, {
       errors: [

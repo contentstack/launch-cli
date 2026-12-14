@@ -667,6 +667,19 @@ describe('project archive', () => {
     );
   });
 
+  it('names the folder as it was given when the folder itself could not be listed', () => {
+    file('index.html');
+    const readDirectory = denyAccessTo('readdirSync', root);
+
+    const failure = thrownBy(() => archiveDirectory(root));
+
+    expect(readDirectory).toHaveBeenCalledWith(root);
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe(
+      `"${root}" cannot be read. Fix its permissions or pass a different folder with --data-dir.`,
+    );
+  });
+
   it('names every path the story requires it to exclude', () => {
     expect(UPLOAD_EXCLUDED_NAMES).toEqual([
       'node_modules',

@@ -140,7 +140,7 @@ function collectLink(scan: Scan, relative: string, ancestors: ReadonlySet<string
 
 function collect(scan: Scan, prefix: string, realDirectory: string, ancestors: ReadonlySet<string>): void {
   const { root, found } = scan;
-  const listing = readable(prefix === '' ? '.' : prefix, () => readdirSync(join(root, prefix)));
+  const listing = readable(prefix === '' ? root : prefix, () => readdirSync(join(root, prefix)));
 
   for (const entry of listing) {
     if (isExcludedName(entry, prefix === '')) {
