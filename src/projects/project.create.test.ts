@@ -11,7 +11,7 @@ import type { ServiceContext } from '../core/service-context';
 import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
 import type { WatchTiming } from '../deployments/deployment.watcher';
 import type { ApiErrorEntry } from '../transport/errors';
-import { LaunchApiError, refusalError } from '../transport/errors';
+import { LaunchApiError, parseErrorEnvelope, refusalError } from '../transport/errors';
 import { GIT_ERROR_MESSAGES, GitConnectionMissingError, GitNamespaceNotConnectedError } from '../git/git.errors';
 import type { ApiSurface } from '../resources';
 import type { CreateRequest } from './types';
@@ -588,6 +588,24 @@ describe('ProjectCreator on the GitHub path', () => {
     expect((failure as Error).message).toBe(sentence);
     expect((failure as Error).message).not.toContain('Connect it in the Launch app');
     expect((failure as Error).message).not.toContain('is not connected to this organization');
+  });
+
+  it.each([
+    ['the session-timeout sentence', refusalError(403, { error_message: 'access token is invalid or expired' }), 'The session has timed out. Run csdx auth:login to continue.'],
+    [
+      'the permission sentence',
+      parseErrorEnvelope(403, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }),
+      'Permission denied. Ask an organization admin for access.',
+    ],
+  ])('throws %s on its own, without the not-connected wrapper, exit 2', async (_label, refusal, sentence) => {
+    const { creator } = harness({ repositoriesFails: refusal });
+
+    const failure = await creator.create(gitRequest()).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(sentence);
+    expect((failure as Error).message).not.toContain('Connect it in the Launch app');
   });
 
   it('words a Git provider rejection that arrives as a code-shaped message alone as the same sentence, exit 2', async () => {

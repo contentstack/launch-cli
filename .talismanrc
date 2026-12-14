@@ -329,13 +329,13 @@ fileignoreconfig:
 - filename: src/commands/launch/env/delete.test.ts
   checksum: 9127922adfaf6bb168f7af14d9ee0e183d43d2320b1cc1a2da0976975176a8f7
 - filename: src/environments/environment.errors.ts
-  checksum: 352abd3a2ecba4ec378870be3653fa749f9b78826946c3c73c6ba5a249500201
+  checksum: 00e60badd2edbb66c3c9057c8722770cd08396f8795bc1d456712fc4f7256ed8
 - filename: src/core/prompt.ts
   checksum: 8d971fb8c2866ce84cfc4d313e5e9788386559a7c6fb4c540d5978cbda874f46
 - filename: src/core/prompt.test.ts
   checksum: dbf34ad03075935f5516f7eab85ac748d7827beffb99f8500af64cd63afdb52d
 - filename: test/integration/environments-update.test.ts
-  checksum: 5ed873e6f82f0570a2f4b8c7a036536570446fafae35c77869e7257c263acf37
+  checksum: d44e7da13f3f7eb1538cee460e8ad81b86a6bff8af7ddd08cbd1bf77dcdc95b1
 - filename: src/commands/launch/env/update.ts
   checksum: 8cd00947ef3d877348cfca43878e2f8aa5c05b243efcc971105fba816aeeb56c
 - filename: src/commands/launch/env/update.test.ts
@@ -357,7 +357,7 @@ fileignoreconfig:
 - filename: src/commands/launch/variables/unset.ts
   checksum: 430d8589aa544a206cede3d0207699a3544d7606fe8a8a3b2e9359cd67e21e66
 - filename: src/environments/environment.errors.test.ts
-  checksum: bbdbe82525720c85edee21d48e1c8e70b476741fb48ceaf13a045ec65aa062a3
+  checksum: 79bb3c738e6169354f95fbcd72711fe7f35d8e05723d439c04dbe335800fcea2
 - filename: src/stacks/stacks.api.test.ts
   checksum: 8366a24de9871db79249ff8163ce8d07437053f2eb7d3a2744e6fac09429999a
 - filename: src/stacks/stacks.api.ts

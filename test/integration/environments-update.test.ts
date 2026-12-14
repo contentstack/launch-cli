@@ -261,6 +261,22 @@ describe('integration: launch:env:update on the wire', () => {
     },
   );
 
+  it('prints the provider-neutral sentence, not the GitHub one, for a 401 UNAUTHORIZED_ACCESS from a Git provider on a branch change', async () => {
+    const sent: unknown[] = [];
+    reads();
+    const put = update(sent, 401, {
+      errors: [{ code: 'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS', message: 'Unauthorized access to git provider.' }],
+      status: 401,
+    });
+
+    const { error, stderr } = await runCommand(updateArgs('--branch', 'release'), config);
+
+    expect(put.isDone()).toBe(true);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stderr).toBe('error: Git provider connection could not be used. Check it in the Launch UI, then try again.\n');
+    expect(stderr).not.toContain('GitHub');
+  });
+
   it('warns that --branch does not apply to a FileUpload project and sends the other fields without it', async () => {
     const sent: unknown[] = [];
     reads(uploadProjectFixture);
