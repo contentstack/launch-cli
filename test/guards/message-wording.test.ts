@@ -51,13 +51,72 @@ const CL_9513_FILES = [
   'variables/variable.unset.ts',
 ];
 
-const CL_9513_RULES: [string, RegExp][] = [
-  ['ends a sentence with "!"', /[A-Za-z0-9.)]!(?=['"`]|\\n|\$\{|\s+['"`]|\s+[A-Z])/],
-  ['says "Please"', /\bPlease\b/],
-  [
-    'puts a path in single quotes',
-    /\\'(?:\$\{[^}]*\}|[./~])[^'\s]*\\'|[`"](?:(?:[^`"$]|\$\{[^}]*\})*\s)?'(?:\$\{[^}]*\}|[./~])[^'\s]*'/,
-  ],
+const QUOTES = ["'", '"', '`'];
+
+const INTERPOLATION = 'X';
+
+function literalBodies(line: string): { quote: string; body: string }[] {
+  const found: { quote: string; body: string }[] = [];
+  let index = 0;
+
+  while (index < line.length) {
+    const quote = line[index];
+
+    if (!QUOTES.includes(quote)) {
+      index += 1;
+      continue;
+    }
+
+    let body = '';
+    let cursor = index + 1;
+    let closed = false;
+
+    while (cursor < line.length && !closed) {
+      const char = line[cursor];
+
+      if (char === '\\') {
+        body += line.slice(cursor, cursor + 2);
+        cursor += 2;
+      } else if (quote === '`' && char === '$' && line[cursor + 1] === '{') {
+        let depth = 0;
+
+        cursor += 1;
+
+        do {
+          depth += line[cursor] === '{' ? 1 : line[cursor] === '}' ? -1 : 0;
+          cursor += 1;
+        } while (depth > 0 && cursor < line.length);
+
+        body += INTERPOLATION;
+      } else if (char === quote) {
+        closed = true;
+        cursor += 1;
+      } else {
+        body += char;
+        cursor += 1;
+      }
+    }
+
+    if (closed) {
+      found.push({ quote, body });
+    }
+
+    index = closed ? cursor : index + 1;
+  }
+
+  return found;
+}
+
+function putsPathInSingleQuotes(line: string): boolean {
+  return literalBodies(line).some(({ quote, body }) =>
+    quote === "'" ? /\\'[^'\s%\\]+\\'/.test(body) : /(?:^|\s)'[^'\s%]+'/.test(body),
+  );
+}
+
+const CL_9513_RULES: [string, (line: string) => boolean][] = [
+  ['ends a sentence with "!"', (line) => /[A-Za-z0-9.)}"']!(?=['"`]|\\n|\$\{|\s+['"`]|\s+[A-Z])/.test(line)],
+  ['says "Please"', (line) => /\bplease\b/i.test(line)],
+  ['puts a path in single quotes', putsPathInSingleQuotes],
 ];
 
 describe('guard: user-facing wording follows one style', () => {
@@ -76,11 +135,16 @@ describe('guard: user-facing wording follows one style', () => {
     expect(CL_9513_FILES.filter((path) => !known.includes(path))).toEqual([]);
   });
 
-  it.each(CL_9513_RULES)('has no message in a file CL-9513 touched that %s', (_rule, pattern) => {
+  it.each(CL_9513_RULES)('has no message in a file CL-9513 touched that %s', (_rule, breaks) => {
     const offenders = productionSources()
       .filter((source) => CL_9513_FILES.includes(source.path))
-      .flatMap((source) => occurrences(source, pattern))
-      .filter((hit) => !COMMENT_LINE.test(hit.text))
+      .flatMap((source) =>
+        source.text.split('\n').flatMap((text, index) => {
+          const line = text.trim();
+
+          return COMMENT_LINE.test(line) || !breaks(line) ? [] : [{ path: source.path, line: index + 1, text: line }];
+        }),
+      )
       .map(describeOccurrence);
 
     expect(offenders).toEqual([]);
