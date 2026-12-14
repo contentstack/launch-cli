@@ -21,9 +21,7 @@ export function gitConnectionLines(provider: string, connectUrl: string | undefi
 }
 
 function quotedList(names: readonly string[]): string {
-  const quoted = names.map((name) => `"${name}"`);
-
-  return quoted.length < 2 ? quoted.join('') : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
+  return names.map((name) => `"${name}"`).join(', ');
 }
 
 /**

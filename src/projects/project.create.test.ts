@@ -657,7 +657,7 @@ describe('ProjectCreator on the GitHub path', () => {
     await creator.create(gitRequest()).catch(() => undefined);
 
     expect(printed).toContain(
-      'error: The connected GitHub accounts "harshi-xyz" and "acme-org" do not own this repository.',
+      'error: The connected GitHub accounts "harshi-xyz", "acme-org" do not own this repository.',
     );
   });
 

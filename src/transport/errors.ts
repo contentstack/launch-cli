@@ -11,8 +11,22 @@ export interface ApiErrorEntry {
 
 export type ErrorMessages = Record<string, string>;
 
+const WILDCARD = '*';
+
 export function messageForCode(messages: ErrorMessages, code?: string): string | undefined {
-  return code === undefined ? undefined : messages[code];
+  if (code === undefined) {
+    return undefined;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(messages, code)) {
+    return messages[code];
+  }
+
+  const wildcard = Object.keys(messages).find(
+    (pattern) => pattern.endsWith(WILDCARD) && code.startsWith(pattern.slice(0, -WILDCARD.length)),
+  );
+
+  return wildcard === undefined ? undefined : messages[wildcard];
 }
 
 const GENERIC_REJECTION = 'bad request';

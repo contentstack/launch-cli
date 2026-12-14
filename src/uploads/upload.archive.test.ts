@@ -422,11 +422,11 @@ describe('project archive', () => {
 
     expect(viaFileLink).toBeInstanceOf(NoUploadDirectoryError);
     expect((viaFileLink as Error).message).toBe(
-      `No files to upload were found in "${fileLink}". Pass your project folder with --data-dir.`,
+      `No files to upload were found in "${fileLink}". Pass the project folder with --data-dir.`,
     );
     expect(viaGoneLink).toBeInstanceOf(NoUploadDirectoryError);
     expect((viaGoneLink as Error).message).toBe(
-      `No files to upload were found in "${goneLink}". Pass your project folder with --data-dir.`,
+      `No files to upload were found in "${goneLink}". Pass the project folder with --data-dir.`,
     );
   });
 
@@ -646,8 +646,9 @@ describe('project archive', () => {
     expect(readFile).toHaveBeenCalledWith(secret);
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as UsageError).exitCode).toBe(2);
-    expect((failure as UsageError).message).toContain('secret.txt');
-    expect((failure as UsageError).message).toContain('cannot be read');
+    expect((failure as UsageError).message).toBe(
+      '"secret.txt" cannot be read. Fix its permissions or pass a different folder with --data-dir.',
+    );
   });
 
   it('refuses with a usage error naming a directory it could not list', () => {
@@ -661,8 +662,9 @@ describe('project archive', () => {
     expect(readDirectory).toHaveBeenCalledWith(locked);
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as UsageError).exitCode).toBe(2);
-    expect((failure as UsageError).message).toContain('locked');
-    expect((failure as UsageError).message).toContain('cannot be read');
+    expect((failure as UsageError).message).toBe(
+      '"locked" cannot be read. Fix its permissions or pass a different folder with --data-dir.',
+    );
   });
 
   it('names every path the story requires it to exclude', () => {
