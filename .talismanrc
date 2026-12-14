@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: src/uploads/upload.archive.test.ts
-  checksum: 8b6b18fde484c13465c228684c220ef3ff5c04af06e9e95e9be4d675f9eff00f
+  checksum: 3fa70c1ce23e7058a023ee0106eb5fcc495d410871d90d2b42caa0e1588806b0
 - filename: .husky/pre-commit
   checksum: 3218c6bfcee49d16217ea6d6348845cf242c9a69f90e3404570e17c9b0bd6940
 - filename: .husky/pre-push
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 25bd01470e6140a08afcf35da5d69e51d0836d88ef6dcaf330edae4bdc28f2a4
+  checksum: ea9a4cb1e927b82d28a03a8bc26a736665ac0401e770b1baa4a73818fa37f4ce
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -307,7 +307,7 @@ fileignoreconfig:
 - filename: src/functions/function.errors.test.ts
   checksum: ac0a55e5bee974fefa9fb95541adba63e9a2c2c6e6c47b87c8ca1022542e75f0
 - filename: src/transport/errors.test.ts
-  checksum: d5cde5d42e18d414db67879a1432c035441725192c0ea9f8de8b41be11728e7b
+  checksum: 9b85da6da8615fb7513eb617f3e76e2b030ec9d69f98a388283a4527b1c0ad37
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
@@ -501,7 +501,7 @@ fileignoreconfig:
 - filename: src/environments/environment.rules.test.ts
   checksum: 581df3caddcef5b2a85e3cec70607b4d419d3e799dc5a7d9b0392afad98f2516
 - filename: src/git/git.api.test.ts
-  checksum: 6a8a7d6174ce6167c8a1f5bfa01d59aa302ddf7cf80304e62d1d0eae6c3cdf80
+  checksum: 935257c1be546016147c34662b832d4815b07016b7b3b5baa2225182b67f7dc1
 - filename: src/git/git.prompt.ts
   checksum: 1a798eff484ceef3b8ba652ca346931474e2138282725d8d8145698d17939ac9
 - filename: src/git/git.provider.ts
