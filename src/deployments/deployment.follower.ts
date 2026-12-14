@@ -71,7 +71,9 @@ export class DeploymentFollower {
   async announceLive(deployment: Deployment, domains: readonly SiteDomain[] = []): Promise<void> {
     const url = siteUrlOf(deployment, domains);
 
-    this.services.ux.print(deploymentLiveLine(this.services.outputIsTTY === true));
+    if (normalizeStatus(deployment.status) === LIVE_STATUS) {
+      this.services.ux.print(deploymentLiveLine(this.services.outputIsTTY === true));
+    }
 
     if (url === undefined) {
       return;

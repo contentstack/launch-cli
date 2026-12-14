@@ -132,7 +132,7 @@ describe('DeploymentFollower.announceLive', () => {
   it('prints the deployment url, then opens it once the site has had time to come up', async () => {
     const { follower, timeline } = harness();
 
-    await follower.announceLive({ uid: 'd1', deploymentUrl: 'site.example.test' });
+    await follower.announceLive({ uid: 'd1', status: 'LIVE', deploymentUrl: 'site.example.test' });
 
     expect(timeline).toEqual([
       'print ✔ Deployment is live.',
@@ -145,7 +145,7 @@ describe('DeploymentFollower.announceLive', () => {
   it('prints the open-this-url warning after the attempt when the browser could not be opened', async () => {
     const { follower, timeline } = harness({ openFails: true });
 
-    await follower.announceLive({ uid: 'd1', deploymentUrl: 'site.example.test' });
+    await follower.announceLive({ uid: 'd1', status: 'LIVE', deploymentUrl: 'site.example.test' });
 
     expect(timeline).toEqual([
       'print ✔ Deployment is live.',
@@ -159,7 +159,7 @@ describe('DeploymentFollower.announceLive', () => {
   it('falls back to the first domain with a url when the deployment carries none', async () => {
     const { follower, timeline } = harness({ withoutOpenUrl: true });
 
-    await follower.announceLive({ uid: 'd1' }, [{}, { url: 'custom.example.test' }, { url: 'other.example.test' }]);
+    await follower.announceLive({ uid: 'd1', status: 'LIVE' }, [{}, { url: 'custom.example.test' }, { url: 'other.example.test' }]);
 
     expect(timeline).toEqual(['print ✔ Deployment is live.', 'print Deployment URL: https://custom.example.test']);
   });
@@ -167,7 +167,7 @@ describe('DeploymentFollower.announceLive', () => {
   it('never announces the preview url, a screenshot image, and uses the domain when the deployment url is empty', async () => {
     const { follower, timeline } = harness();
 
-    await follower.announceLive({ uid: 'd1', deploymentUrl: '', previewUrl: 'images.example.test/preview.png' }, [
+    await follower.announceLive({ uid: 'd1', status: 'LIVE', deploymentUrl: '', previewUrl: 'images.example.test/preview.png' }, [
       { url: 'https://www.example.com' },
     ]);
 
@@ -182,7 +182,7 @@ describe('DeploymentFollower.announceLive', () => {
   it('still confirms the deployment is live, and opens nothing, when there is no url to show', async () => {
     const { follower, timeline } = harness();
 
-    await follower.announceLive({ uid: 'd1' }, [{}]);
+    await follower.announceLive({ uid: 'd1', status: 'LIVE' }, [{}]);
 
     expect(timeline).toEqual(['print ✔ Deployment is live.']);
   });
@@ -190,8 +190,37 @@ describe('DeploymentFollower.announceLive', () => {
   it('neither waits nor opens anything when there is no browser to open', async () => {
     const { follower, timeline } = harness({ withoutOpenUrl: true });
 
-    await follower.announceLive({ uid: 'd1', deploymentUrl: 'https://site.example.test' });
+    await follower.announceLive({ uid: 'd1', status: 'LIVE', deploymentUrl: 'https://site.example.test' });
 
     expect(timeline).toEqual(['print ✔ Deployment is live.', 'print Deployment URL: https://site.example.test']);
   });
+
+  it.each([['live'], [' LIVE ']])('confirms a deployment whose status %j normalises to LIVE', async (status) => {
+    const { follower, timeline } = harness({ withoutOpenUrl: true });
+
+    await follower.announceLive({ uid: 'd1', status });
+
+    expect(timeline).toEqual(['print ✔ Deployment is live.']);
+  });
+
+  it('prints the url but not the live line for a deployment whose status is DEPLOYED, and still opens it', async () => {
+    const { follower, timeline } = harness();
+
+    await follower.announceLive({ uid: 'd1', status: 'DEPLOYED', deploymentUrl: 'site.example.test' });
+
+    expect(timeline).toEqual([
+      'print Deployment URL: https://site.example.test',
+      `sleep ${SITE_OPEN_DELAY_MS}`,
+      'open https://site.example.test',
+    ]);
+  });
+
+  it.each([['DEPLOYED'], [undefined]])('prints nothing for a %s deployment with no url to show', async (status) => {
+    const { follower, timeline } = harness();
+
+    await follower.announceLive({ uid: 'd1', status }, [{}]);
+
+    expect(timeline).toEqual([]);
+  });
 });
+
