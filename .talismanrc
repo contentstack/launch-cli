@@ -20,7 +20,7 @@ fileignoreconfig:
 - filename: src/transport/rest-client.ts
   checksum: 7aa96efd3e71d34f6296965ded7b94d55290b1233cdfd52d6868a9282a87e613
 - filename: src/transport/rest-client.test.ts
-  checksum: 28df133127d94ca8f2fe8ace0f00f9ff867b44ffb2de157b3775949dfd486347
+  checksum: 7a6fd682fa804a78ce3ebb7b7e93fc30061b94e1bcfd13932af9c04bf83e94e2
 - filename: src/transport/cma-client.ts
   checksum: de2f12a970a6e020b2776ab09ed6e75e3fc879a36b8453434ad3a045609d2f3f
 - filename: src/transport/auth-strategy.test.ts
@@ -88,7 +88,7 @@ fileignoreconfig:
     - "b2c3d4e5f60718293a4b5c6d"
     - "c3d4e5f60718293a4b5c6d7e"
 - filename: src/projects/projects.api.test.ts
-  checksum: a2a3727d99e5926d6d4aab00a5e7a5d81dab03563ecf77c86ca4e68019873ebd
+  checksum: 87416ee6ca0562a44873eba873baf60de9fa24369dfd389085956841e26c17dd
   allowed_patterns:
     - "the caller passes neither"
     - "the caller must pass a uid instead"
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 8662c6f8bafed31f052cd368058dc12416d9a76efff37075e3b80ef3c1d8b08f
+  checksum: 50d4da7ff1ba36ce2eee8ccb31b5d4d4ba3ec601942e2bf4d663ffe253bf5add
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -271,7 +271,7 @@ fileignoreconfig:
 - filename: src/commands/launch/projects/delete.test.ts
   checksum: 1328e5de0e004ed57bc61832ebe23442e6948051e2e020c62d0be02b89778791
 - filename: test/integration/projects-delete.test.ts
-  checksum: d01561a338515813a92a990177d536510614de0bf5518cf4d4b1988aa1eb42e9
+  checksum: 23268c3c3c93a4f551918bf496264fa32162763e9c7908f84d4f4d2dca8c823c
 - filename: src/core/launch-command.ts
   checksum: 14ca3c1df9d5e5bd9d853ef210f5a4e6636fffb22b4ac8f347b77c8cdd449ffb
 - filename: src/core/launch-command.test.ts
