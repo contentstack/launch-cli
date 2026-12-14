@@ -223,7 +223,7 @@ describe('LiveLogFollower', () => {
 
     await run.follow();
 
-    expect(run.lines[0]).toBe('\u001b[2mLive session ends at 14:05:09; press Ctrl-C to stop.\u001b[22m');
+    expect(run.lines[0]).toBe('\u001b[2mLive session ends at 14:05:09. Press Ctrl-C to stop.\u001b[22m');
   });
 
   it('T86: prints no session line on a pipe', async () => {
@@ -272,7 +272,7 @@ describe('LiveLogFollower', () => {
 
     await run.follow();
 
-    expect(run.lines[0]).toContain('Live session ends at 14:05:09;');
+    expect(run.lines[0]).toContain('Live session ends at 14:05:09.');
   });
 
   it('T88: prints the server-limit line, opens once, never sleeps and resolves', async () => {

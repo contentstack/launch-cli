@@ -61,7 +61,7 @@ file and line that broke its rule, and each was proven red by reintroducing its 
 | `test/integration/deployments-request-bodies.test.ts` | A deployments mutation puts on the wire only the fields the management service DTO declares - `{commitHash?, uploadUid?}` for a create, `{deployment, reason?}` for a rollback - and never `environment`, which is the URL path. The service validates with `whitelist` and `forbidNonWhitelisted`, so any other key is a bare 400. | Live harness: `deployments:create` and `:rollback` sent `{environment, ...}` and failed with `Bad request` |
 | `test/integration/retired-commands.test.ts` (named commands) | Every `launch:…` command named anywhere in `src` - a retirement message, a failure hint, an example - is either a registered command or on `PLANNED_COMMANDS` with the ticket that builds it, and a command drops off that list once it ships. | Review: retirement messages and hints pointed at commands the beta does not have |
 | `test/guards/whole-number-flags.test.ts` | No source declares `Flags.integer`. A number flag is built with `wholeNumberFlag` in `src/core/catalog.ts`, whose parse throws a `FlagValueError` naming the flag and its range, so a bad value prints one sentence and exits 2 instead of oclif's `Parsing --limit` / `Expected an integer…` text. | Section 10.6: `--limit abc`, `--limit 0` and `--skip -1` printed raw oclif text |
-| `test/guards/message-wording.test.ts` | No message in `src` names the API behind Launch (it says "Launch") or prints an HTTP status. A response the CLI cannot read is worded once, by `malformed` in `src/transport/envelope.ts`. Three further rules cover only the non-test `src` files CL-9513 touched, listed in `CL_9513_FILES` in the test: a message does not end a sentence with `!` (after any non-space character, before a quote, a `\n`, a `${...}` or a capital letter; a regex `(?!` is skipped), does not say "please" in any case, and does not wrap a path or any other token in single quotes (a message literal is tokenised so a quote inside a `${...}` does not count, a quote right after a letter or digit is an apostrophe, and a `%` token such as the `printf '%s'` shell example is skipped). A later ticket adds its own scoped list. | CL-9055: several messages exposed backend detail; CL-9513: message style |
+| `test/guards/message-wording.test.ts` | No message in `src` names the API behind Launch (it says "Launch") or prints an HTTP status. A response the CLI cannot read is worded once, by `malformed` in `src/transport/envelope.ts`. Three further rules cover only the non-test `src` files CL-9513 touched, listed in `CL_9513_FILES` in the test: a message does not end a sentence with `!` (after any non-space character, before a quote, a `\n`, a `${...}` or a capital letter; a regex `(?!` is skipped), does not say "please" in any case, and does not wrap a path or any other token in single quotes (a message literal is tokenised so a quote inside a `${...}` does not count, a quote right after a letter or digit is an apostrophe, and a `%` token such as the `printf '%s'` shell example is skipped). A later ticket adds its own scoped list. `OUTSIDE_APPROVED_TEXT` exempts four existing lines in listed files whose wording this ticket does not own, matched by exact fragment: the `res.redirect` error with "Please" and its single-quoted example paths and the generated `require` line in `src/functions/cloud-functions.ts`, and the `shellQuoted` helper in `src/logs/logs.presenter.ts`; the ticket that owns that wording removes the exemptions. | CL-9055: several messages exposed backend detail; CL-9513: message style |
 | `test/guards/narrow-terminal.test.ts` | The real list and detail tables (`env:list`, `env:get`, `deployments:list`, `deployments:get`, `projects:list`, `projects:get`), drawn at 30 to 100 columns, print no line wider than the terminal, no ellipsis, and every UID whole on one line; a detail table also prints every field label whole and never as a `FIELD`/`VALUE` record. `renderTable` shrinks the widest column first, never below `minWidth` (`UID_WIDTH` for UID and detail-value columns) or ten characters, never shrinks a `label` column, and wraps cell text instead of cutting it. When the columns cannot fit, a detail table prints `<field>  <value>` lines and any other table prints each record as a stacked `LABEL  value` list; a value that would not fit beside its label goes on its own line indented two spaces. A UID is never wrapped, so 26 columns (two spaces and a UID) is the narrowest terminal the guarantee holds for. | Section 10.9: only the first column shrank, so `env:list` stayed 135 wide and `deployments:list` cut the deployment UID; PR #302 review: detail labels broke mid-word near 45 columns |
 | `test/guards/prompt-funnel.test.ts` | Every prompt goes through `LaunchCommand`'s `ux`, built once as `cancelOnInterrupt(terminalUx)`, so Ctrl-C at any prompt exits 3. `terminalUx` (`src/core/terminal-ux.ts`) asks cli-utilities' own inquirer instance (`promptLibrary()`) directly, because `cliux.inquire` catches inquirer 12's `ExitPromptError` and calls `process.exit(130)` itself. In raw mode Ctrl-C reaches inquirer as typed input, not as a process `SIGINT`: an `@inquirer/core` prompt (input, list, checkbox, confirm) rejects with `ExitPromptError`, which the wrapper turns into `CancelledError`; the legacy `search-list` rejects with `AbortPromptError` and then raises a real `SIGINT`, so the wrapper cancels on the rejection at once and stays attached only to absorb that signal. The wrapper stays attached to `SIGINT` until the signal has reached every listener (it detaches in a microtask): inquirer's `cli-cursor` loads `signal-exit`, which re-raises `SIGINT` - exit 130 - when it finds itself the only listener, so a `once` listener made every list and checkbox prompt exit 130 (`src/core/interruptible-ux.test.ts` pins it). No source calls `cliux.inquire` / `prompt` / `confirm` under any name, hands `cliux` on as a value, imports a prompt library, uses `promptLibrary` outside `search-list.ts` and `terminal-ux.ts`, or uses `terminalUx` anywhere but that one funnel line; `search-list.ts` may register a type but never prompt. `test/integration/prompt-ctrl-c-on-a-terminal.test.ts` types a real Ctrl-C at each kind of prompt on a pseudo-terminal, because a simulated `SIGINT` is what let CL-8790 through. `test/support/pty/press-ctrl-c.py <marker> <command...>` (Python's stdlib `pty`, so `npm test` needs `python3`) runs the command on a pty, types Ctrl-C once `<marker>` is on screen and prints the exit code: negative for a signal death (-2 is SIGINT), 124 if `<marker>` never appeared, 125 if the command was still running 30 s later (it is killed). `ctrl-c-prompt.fixture.ts` calls `process.exit` with the error's exit code, as oclif's `Errors.handle` does for the CLI. | D2: Ctrl-C exited 130; CL-8790: it did again after cli-utilities 2 |
 
@@ -499,7 +499,7 @@ promoting these to `src/core/catalog.ts` now.
 | 0 | none - oclif exits 0 implicitly | the command did what it was asked to do |
 | 1 | `EXIT_RUNTIME` | a runtime failure - `LaunchApiError`, `LaunchNetworkError`, `UnauthenticatedError`, anything oclif handles |
 | 2 | `EXIT_USAGE` | a usage error - `UsageError`, `MissingInputError`, a failing cross-flag rule |
-| 3 | `EXIT_CANCELLED` | the user declined a confirmation, chose nothing at a picker (`CancelledError`) or pressed Ctrl-C while the CLI was following a deployment's logs, walking server-log pages or following a live log stream (`logs:get`) |
+| 3 | `EXIT_CANCELLED` | the user declined a confirmation, chose nothing at a picker (`CancelledError`) or pressed Ctrl-C while the CLI was following a deployment's logs, walking server-log pages or following a live log stream (`logs:get`), or waiting for a rollback (`deployments:rollback`) or a cancel (`deployments:cancel`) to take effect |
 
 `launch:functions:serve` is deliberately a plain oclif `Command` rather than a
 `LaunchCommand`, because it talks to no API and needs no auth gate, and it is **outside**
@@ -591,6 +591,11 @@ The approved differences from V1 are these, and only these:
   deprecation warning for the lowercase `res.sendfile` names serve's file, not the function's. Azure
   and GCP (V1) still deliver such a late answer as written, and answer a handler that never ends its
   response with 504 CF005 after the timeout.
+- **The cloud-function lines use the CLI's own wording** (CL-9513): `No cloud functions found.`,
+  `Cloud functions found:` and `Serving cloud functions at <url>` replace V1's `No Serverless functions
+  detected.`, `Detected Serverless Functions:` and `Serving Cloud Functions at <url>`, and the invalid-port
+  and missing `--data-dir` lines read `Invalid port number. Use a port between 0 and 65535.` and
+  `--data-dir "<path>" does not exist.`; the paths in the function errors are in double quotes.
 - **A function that reaches a file outside `functions/` is warned about, not refused**, naming
   the function file that crosses the boundary.
 - **Errors name the user's file.** A function that fails to bundle or load is logged as
@@ -671,7 +676,9 @@ still retries on the usual budget. Only `CacheApi.purge` sets it, with
 `launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED`: that quota is a fixed UTC day already spent, so a retry
 only delays the error and can never succeed. `test/integration/transport-retry.test.ts` proves on the wire that the
 quota 429 is sent once and an ordinary 429 is sent `maxRetries + 1` times. `launch:cache:purge` rewords a 403 from
-the purge whatever its code (`asPurgeFailure`), and a 404 from its environment read as the usage error `No
+the purge whatever its code (`asPurgeFailure`), and any other failure as `The cache purge could not be started: <reason>`
+when Launch's 4xx answer (not a 429) names a reason (its first usable message, minus closing marks), or `The cache purge could not be
+started. Try again.` when it names none, and a 404 from its environment read as the usage error `No
 environment with UID "<uid>" found in this project.` (exit 2), so a foreign environment is refused before any POST.
 
 `launch:cache:purge` takes `--path`, `--tags` or `--hosts`. A trailing `/*` on `--path` is the only prefix form - it is
@@ -815,7 +822,7 @@ Backoff reuses `RetryPolicy.delayFor` - do not introduce a second retry concept.
 at `DEPLOYMENT_MAX_BACKOFF_STEPS` so a long deployment settles at a fixed poll interval.
 
 While the deployment is in flight the loop prints **only the build logs** - no per-status line and
-no heartbeat and no terminal status line: success is shown by create's `Deployment URL` line and
+no heartbeat and no terminal status line: success is shown by `✔ Deployment is live.` (`announceLive`), create's `Deployment URL` line and
 summary, failure by `deploymentFailureMessage`, which already names the last status. Between
 log batches it shows V1's `Loading deployment logs...` spinner through `cliux.loaderV2`
 (`terminalLoader` in `src/core/loader.ts`, which keeps at most one spinner and whose stop is safe to
@@ -869,6 +876,11 @@ already aborted when the loop would sleep ends it at once rather than sleeping t
 `sleep` takes the signal as its second argument and clears its timer on abort, so no timer outlives an interrupt.
 `onInterrupt(listener)` in `src/core/interruptible-ux.ts` is the one way to hear Ctrl-C around such a wait; like
 `cancelOnInterrupt` it detaches in a microtask after the signal, so it is still attached while `signal-exit` looks.
+
+`logs:get` ends on the deployment's final status: a live deployment prints `Deployment #N is live.` and exits 0,
+while FAILED, CANCELLED and SKIPPED are thrown as `error: Deployment #N failed.`, `was canceled.` or `was skipped.`
+and exit 1 (`deploymentStatusLine`, `deploymentEndedUnsuccessfully`); any other final status (an archived one) is
+printed in plain words and exits 0.
 
 **The live stream is not the watcher.** `logs:get --type live` reads server-sent events, so it sits beside the
 polling loop: `EventStreamClient` (`src/transport/event-stream.ts`) is a `node:http`/`node:https` GET (nock can
@@ -992,8 +1004,9 @@ The URL is **per region**, never a constant: `resolveLaunchAppUrl` takes the reg
 cli-utilities sets it from the region's `endpoints.application` - and falls back to V1's rule of reading
 the cma host as an app host (`api` -> `app`, a trailing `.io` -> `.com`) only for a region that predates
 that field. With no region to derive one from, the problem is still reported and simply no URL is named.
-Opening a browser never fails a command - `openInBrowser` swallows both a rejection and a throw, because a
-headless box still has to read the message.
+Opening a browser never fails a command - `openInBrowser` catches both a rejection and a throw and answers `false`, because a
+headless box still has to read the message. `site:open` and the deploy follower (`announceLive`) then print
+`warn: Could not open a browser. Open this URL: <url>`; success prints nothing more. `open` resolves as soon as the launcher spawns, so on Linux with no `DISPLAY`, no `WAYLAND_DISPLAY` and no `BROWSER` (an empty value counts as unset) `openInBrowser` answers `false` without calling it. A WSL kernel counts as WSL, and so as able to reach a browser, only outside a container (`/.dockerenv`, `/run/.containerenv`) and outside an SSH session (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`), the same test `open` makes. The host is injected (`BrowserHost`) so tests drive it. `site:open` prints only the warning, not the opening line, when the open fails.
 
 An error that has already drawn itself this way sets `reported` on `LaunchError`, and `LaunchCommand.catch`
 exits on its code instead of calling `this.error`, so oclif does not print a fourth line restating what the

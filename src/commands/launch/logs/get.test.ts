@@ -333,7 +333,7 @@ describe('LogsGet', () => {
     await command.run();
 
     expect(lines).toEqual([
-      'Server logs are kept for 24 hours; showing from 2026-10-27T12:00:00.000Z.',
+      'Server logs are kept for 24 hours. Showing logs from 2026-10-27T12:00:00.000Z.',
       '2026-10-27 11:00:00.000:  old',
     ]);
     expect(walkCalls).toEqual([expect.objectContaining({ startTime: NOW - 172_800_000, endTime: NOW })]);
@@ -458,20 +458,45 @@ describe('LogsGet', () => {
 
     expect(seen.scope).toEqual({ org: 'org1', project: 'proj1', environment: 'env1', deployment: 'dLatest' });
     expect(seen.stop?.aborted).toBe(false);
-    expect(lines).toEqual(['a build line', 'Deployment #4 is LIVE.']);
+    expect(lines).toEqual(['a build line', 'Deployment #4 is live.']);
     expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('prints the empty notice before the status line when the follower printed nothing', async () => {
-    jest.spyOn(DeploymentFollower.prototype, 'watch').mockResolvedValue(outcome('failure', 'FAILED', {}));
+    jest.spyOn(DeploymentFollower.prototype, 'watch').mockResolvedValue(outcome('success', 'LIVE', {}));
     const { command, lines } = commandUnderTest({ resolved: { deployment: 'd1' }, outputIsTTY: true });
 
     await command.run();
 
     expect(lines).toEqual([
       '\u001b[33mNo deployment logs found for deployment d1.\u001b[39m',
-      'Deployment is FAILED.',
+      'Deployment is live.',
     ]);
+  });
+
+  it.each([
+    ['FAILED', 'Deployment #4 failed.'],
+    ['CANCELLED', 'Deployment #4 was canceled.'],
+    ['SKIPPED', 'Deployment #4 was skipped.'],
+  ])('exits 1 with the %s status as the error, after the logs and the empty notice, when the deployment ended that way', async (status, message) => {
+    jest.spyOn(DeploymentFollower.prototype, 'watch').mockResolvedValue(outcome('failure', status, { deploymentNumber: 4 }));
+    const { command, lines } = commandUnderTest({ resolved: { deployment: 'd1' } });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as DeploymentUnsuccessfulError;
+
+    expect(error).toBeInstanceOf(DeploymentUnsuccessfulError);
+    expect(error.exitCode).toBe(1);
+    expect(error.message).toBe(message);
+    expect(lines).toEqual(['No deployment logs found for deployment d1.']);
+  });
+
+  it('exits 0 and says an archived deployment is archived', async () => {
+    jest.spyOn(DeploymentFollower.prototype, 'watch').mockResolvedValue(outcome('failure', 'ARCHIVED', { deploymentNumber: 4 }));
+    const { command, lines } = commandUnderTest({ resolved: { deployment: 'd1' } });
+
+    await command.run();
+
+    expect(lines).toEqual(['No deployment logs found for deployment d1.', 'Deployment #4 is archived.']);
   });
 
   it('counts the unavailable notice as output so it never claims there were no logs', async () => {
@@ -483,7 +508,7 @@ describe('LogsGet', () => {
 
     await command.run();
 
-    expect(lines).toEqual(['  ! Could not read the deployment logs (x).', 'Deployment #1 is LIVE.']);
+    expect(lines).toEqual(['  ! Could not read the deployment logs (x).', 'Deployment #1 is live.']);
   });
 
   it('exits 1 with the timed-out message and prints no status line when the wait ran out', async () => {

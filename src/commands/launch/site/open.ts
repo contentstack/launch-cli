@@ -4,7 +4,7 @@ import { writeToStderr } from '../../../core/failure';
 import { flagsFor, inputs } from '../../../core/inputs';
 import { LaunchCommand } from '../../../core/launch-command';
 import { domainChoices, askForDomain } from '../../../site/site.prompt';
-import { siteOpeningLine, siteUrlNotFoundLine } from '../../../site/site.presenter';
+import { browserOpenFailedLine, siteOpeningLine, siteUrlNotFoundLine } from '../../../site/site.presenter';
 import type { SiteDomain } from '../../../site/site.url';
 import { siteUrlOf } from '../../../site/site.url';
 import { LaunchApiError } from '../../../transport/errors';
@@ -59,8 +59,9 @@ export default class SiteOpen extends LaunchCommand<typeof openInputs> {
       return;
     }
 
-    this.ux.print(siteOpeningLine(url, outputIsTTY));
-    this.services.openUrl?.(url);
+    const opened = this.services.openUrl === undefined || (await this.services.openUrl(url));
+
+    this.ux.print(opened ? siteOpeningLine(url, outputIsTTY) : browserOpenFailedLine(url, outputIsTTY));
   }
 
   private async chosenUrl(

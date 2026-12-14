@@ -5,7 +5,7 @@ import type { WatchTiming } from './deployment.watcher';
 
 const SCOPE = { org: 'org1', project: 'p1', environment: 'e1', deployment: 'd1' };
 
-function harness(options: { withoutOpenUrl?: boolean; statuses?: string[] } = {}) {
+function harness(options: { withoutOpenUrl?: boolean; openFails?: boolean; statuses?: string[] } = {}) {
   const timeline: string[] = [];
   const polled: unknown[] = [];
   const logged: unknown[] = [];
@@ -31,7 +31,13 @@ function harness(options: { withoutOpenUrl?: boolean; statuses?: string[] } = {}
     ux: { print: (message: string) => timeline.push(`print ${message}`), inquire: async () => undefined as never },
     isTTY: false,
     outputIsTTY: false,
-    openUrl: options.withoutOpenUrl ? undefined : (url: string) => timeline.push(`open ${url}`),
+    openUrl: options.withoutOpenUrl
+      ? undefined
+      : async (url: string) => {
+        timeline.push(`open ${url}`);
+
+        return options.openFails !== true;
+      },
   };
 
   const timing: WatchTiming = {
@@ -133,6 +139,20 @@ describe('DeploymentFollower.announceLive', () => {
       'print Deployment URL: https://site.example.test',
       `sleep ${SITE_OPEN_DELAY_MS}`,
       'open https://site.example.test',
+    ]);
+  });
+
+  it('prints the open-this-url warning after the attempt when the browser could not be opened', async () => {
+    const { follower, timeline } = harness({ openFails: true });
+
+    await follower.announceLive({ uid: 'd1', deploymentUrl: 'site.example.test' });
+
+    expect(timeline).toEqual([
+      'print ✔ Deployment is live.',
+      'print Deployment URL: https://site.example.test',
+      `sleep ${SITE_OPEN_DELAY_MS}`,
+      'open https://site.example.test',
+      'print warn: Could not open a browser. Open this URL: https://site.example.test',
     ]);
   });
 

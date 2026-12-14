@@ -72,7 +72,17 @@ describe('CacheApi', () => {
     expect((error as Error).message).toBe('Purging the CDN cache needs permission to update the environment.');
   });
 
-  it.each([500, 409, 429])('rewords a %i from the purge as a failure to start the revalidation', async (status) => {
+  it('rewords a 409 from the purge as a failure to start the revalidation naming the reason Launch gave', async () => {
+    const { client } = fakeRestClient(new LaunchApiError(409, [{ code: 'launch.OTHER', message: 'api text' }]));
+
+    const error = await purgeTags(client).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error).toMatchObject({ status: 409, exitCode: 1 });
+    expect((error as Error).message).toBe('The cache purge could not be started: api text.');
+  });
+
+  it.each([500, 429])('rewords a %i from the purge as a failure to start without showing the server text', async (status) => {
     const { client } = fakeRestClient(new LaunchApiError(status, [{ code: 'launch.OTHER', message: 'api text' }]));
 
     const error = await purgeTags(client).catch((caught: unknown) => caught);

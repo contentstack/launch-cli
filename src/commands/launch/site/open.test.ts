@@ -15,6 +15,7 @@ interface Harness {
   answer?: unknown;
   answerFails?: Error;
   withoutOpener?: boolean;
+  openFails?: boolean;
   environment?: unknown;
   environmentFails?: Error;
   latest?: unknown;
@@ -51,7 +52,13 @@ function commandUnderTest(harness: Harness = {}) {
       ux,
       isTTY: harness.isTTY ?? true,
       outputIsTTY: harness.outputIsTTY ?? true,
-      openUrl: harness.withoutOpener ? undefined : (url: string) => opened.push(url),
+      openUrl: harness.withoutOpener
+        ? undefined
+        : async (url: string) => {
+          opened.push(url);
+
+          return harness.openFails !== true;
+        },
       api: {
         environments: {
           get: async (params: unknown) => {
@@ -105,6 +112,15 @@ describe('launch:site:open', () => {
     expect(got).toEqual([SCOPE, SCOPE]);
     expect(stdout).toEqual([`\u001b[32m✔ Opening ${LIVE_URL} in your browser...\u001b[39m`]);
     expect(opened).toEqual([LIVE_URL]);
+  });
+
+  it('prints only the warning that hands over the url, and no opening line, when the browser could not be opened', async () => {
+    const { command, stdout, opened } = commandUnderTest({ openFails: true });
+
+    await command.run();
+
+    expect(opened).toEqual([LIVE_URL]);
+    expect(stdout).toEqual([`\u001b[33mwarn: Could not open a browser. Open this URL: ${LIVE_URL}\u001b[39m`]);
   });
 
   it("falls back to the environment's domains when the latest deployment has no url", async () => {

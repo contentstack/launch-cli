@@ -306,6 +306,8 @@ function harness(scenario: Scenario = {}) {
       : (url) => {
         opened.push(url);
         timeline.push(`open ${url}`);
+
+        return true;
       },
   };
 

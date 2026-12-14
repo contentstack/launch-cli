@@ -13,6 +13,7 @@ import { fetchDeployment } from '../../../deployments/deployment.resolver';
 import { defaultWatchTiming } from '../../../deployments/deployment.watcher';
 import { LOG_TYPE_FLAG, onlyWithServer } from '../../../logs/logs.inputs';
 import {
+  deploymentEndedUnsuccessfully,
   deploymentStatusLine,
   logsWaitTimedOutMessage,
   noDeploymentLogsLine,
@@ -257,6 +258,12 @@ export default class LogsGet extends LaunchCommand<typeof getInputs> {
       this.ux.print(noDeploymentLogsLine(scope.deployment, outputIsTTY));
     }
 
-    this.ux.print(deploymentStatusLine(outcome.deployment, outcome.status));
+    const line = deploymentStatusLine(outcome.deployment, outcome.status);
+
+    if (deploymentEndedUnsuccessfully(outcome.status)) {
+      throw new DeploymentUnsuccessfulError(line);
+    }
+
+    this.ux.print(line);
   }
 }

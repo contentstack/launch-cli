@@ -1,6 +1,6 @@
 import { MAX_PAGES } from '../core/constants';
 import { DEPLOYMENT_WAIT_TIMEOUT_MS } from '../deployments/deployment.watcher';
-import { clockOf, deploymentLogLine, statusWord } from '../deployments/deployment.presenter';
+import { UNSUCCESSFUL_ENDINGS, clockOf, deploymentLogLine, statusWord } from '../deployments/deployment.presenter';
 import type { Deployment } from '../deployments/types';
 import { styled } from '../core/style';
 import { isRecord } from '../core/values';
@@ -97,7 +97,7 @@ export function serverLogsExpiredLine(outputIsTTY: boolean, search?: string): st
 }
 
 export function serverLogsRetentionLine(clampedFrom: number, outputIsTTY: boolean): string {
-  const line = `Server logs are kept for ${RETENTION_HOURS} hours; showing from ${isoOf(clampedFrom)}.`;
+  const line = `Server logs are kept for ${RETENTION_HOURS} hours. Showing logs from ${isoOf(clampedFrom)}.`;
 
   return styled(line, 'yellow', outputIsTTY);
 }
@@ -107,7 +107,7 @@ export function stoppedFollowingLine(outputIsTTY: boolean): string {
 }
 
 export function liveSessionLine(endsAt: number, outputIsTTY: boolean): string {
-  return styled(`Live session ends at ${clockOf(endsAt)}; press Ctrl-C to stop.`, 'dim', outputIsTTY);
+  return styled(`Live session ends at ${clockOf(endsAt)}. Press Ctrl-C to stop.`, 'dim', outputIsTTY);
 }
 
 export function liveSessionEndedLine(): string {
@@ -125,10 +125,14 @@ export function liveStreamLostMessage(attempts: number): string {
   );
 }
 
+export function deploymentEndedUnsuccessfully(status: string): boolean {
+  return Object.prototype.hasOwnProperty.call(UNSUCCESSFUL_ENDINGS, status);
+}
+
 export function deploymentStatusLine(deployment: Deployment, status: string): string {
   const number = typeof deployment.deploymentNumber === 'number' ? ` #${deployment.deploymentNumber}` : '';
 
-  return `Deployment${number} is ${status}.`;
+  return `Deployment${number} ${UNSUCCESSFUL_ENDINGS[status] ?? `is ${statusWord(status)}`}.`;
 }
 
 export function logsWaitTimedOutMessage(status: string, scope: DeploymentScopeLabels, deployment: string): string {

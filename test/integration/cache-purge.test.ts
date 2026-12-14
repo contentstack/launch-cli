@@ -516,7 +516,7 @@ describe('integration: launch:cache:purge on the wire', () => {
     expect(stderr).toBe(`error: ${QUOTA_MESSAGE}\n`);
   });
 
-  it('exits 1 with the generic failure wording on a 409 and no success line', async () => {
+  it('exits 1 naming the reason Launch gave on a 409 and no success line', async () => {
     projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
     nock(LAUNCH_HUB_URL).matchHeader('x-project-uid', PROJECT_UID).get(ENV_PATH).reply(200, getFixture);
     let posts = 0;
@@ -531,10 +531,23 @@ describe('integration: launch:cache:purge on the wire', () => {
     const { error, stdout, stderr } = await runCommand(purgeArgs('--env', ENV_UID, '--path', '/blog'), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe(FAILED_MESSAGE);
-    expect(stderr).not.toContain('api conflict text');
+    expect(error?.message).toBe('The cache purge could not be started: api conflict text.');
+    expect(stderr).toContain('api conflict text');
     expect(stdout).not.toContain('✔');
     expect(posts).toBe(1);
+    expect(onWire).toEqual([]);
+  });
+
+  it('exits 1 with the try-again wording when Launch names no reason for a failed purge', async () => {
+    projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+    nock(LAUNCH_HUB_URL).matchHeader('x-project-uid', PROJECT_UID).get(ENV_PATH).reply(200, getFixture);
+    nock(LAUNCH_HUB_URL).post(PURGE_PATH).reply(409, { errors: [{ code: 'launch.CONFLICT', message: 'Bad request' }] });
+
+    const { error, stdout } = await runCommand(purgeArgs('--env', ENV_UID, '--path', '/blog'), config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(FAILED_MESSAGE);
+    expect(stdout).not.toContain('✔');
     expect(onWire).toEqual([]);
   });
 

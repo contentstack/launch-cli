@@ -24,7 +24,7 @@ export interface ServiceContext {
   isTTY: boolean;
   outputIsTTY?: boolean;
   launchAppUrl?: string;
-  openUrl?: (url: string) => void;
+  openUrl?: (url: string) => Promise<boolean> | boolean;
 }
 
 export function buildServiceContext(options: ServiceContextOptions): ServiceContext {

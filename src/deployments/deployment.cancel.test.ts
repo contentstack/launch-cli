@@ -222,6 +222,31 @@ describe('DeploymentCancel interrupted with Ctrl-C while waiting', () => {
     expect(signals.registered).toEqual([]);
   });
 
+  it('removes the listener after a wait that failed', async () => {
+    const { cancel, signals } = harness({
+      wait: async () => {
+        throw new LaunchApiError(503, []);
+      },
+    });
+
+    await failureOf(cancel.cancel(REQUEST));
+
+    expect(signals.registered).toEqual(['SIGINT']);
+    expect(signals.listeners).toEqual([]);
+  });
+
+  it('stops listening once Ctrl-C has been heard, so a second one is not swallowed', async () => {
+    const holder: { stop?: AbortSignal } = {};
+    const { cancel, signals } = harness({ wait: waitingForever(holder) });
+
+    const running = failureOf(cancel.cancel(REQUEST));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    signals.interrupt();
+    await running;
+
+    expect(signals.listeners).toEqual([]);
+  });
+
   it('removes the listener after a wait that ended on its own', async () => {
     const { cancel, signals } = harness();
 

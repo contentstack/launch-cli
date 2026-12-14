@@ -170,7 +170,7 @@ describe('integration: launch:logs:get on the wire', () => {
     expect(outputLines(stdout)).toEqual([
       '2026-10-28 10:00:00.000:  Installing dependencies...',
       '2026-10-28 10:00:05.000:  Build complete',
-      'Deployment #4 is LIVE.',
+      'Deployment #4 is live.',
     ]);
     expect(stdout).not.toContain(ESCAPE);
     expect([verify, poll, first, drain].every((scope) => scope.isDone())).toBe(true);
@@ -197,7 +197,7 @@ describe('integration: launch:logs:get on the wire', () => {
       expect(error).toBeUndefined();
       expect(latest.isDone()).toBe(true);
       expect(other.isDone()).toBe(false);
-      expect(outputLines(stdout)).toEqual(['2026-10-28 10:00:00.000:  Installing dependencies...', 'Deployment #4 is LIVE.']);
+      expect(outputLines(stdout)).toEqual(['2026-10-28 10:00:00.000:  Installing dependencies...', 'Deployment #4 is live.']);
       expect(answered.messages).toEqual([]);
       expect(terminalUx.inquire).not.toHaveBeenCalled();
       expect(onWire).toEqual([]);
@@ -223,7 +223,11 @@ describe('integration: launch:logs:get on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
-  it.each(['FAILED', 'CANCELLED'])('T42: prints the lines and the status line of a %s deployment, exit 0, no failure hint', async (status) => {
+  it.each([
+    ['FAILED', 'failed'],
+    ['CANCELLED', 'was canceled'],
+    ['SKIPPED', 'was skipped'],
+  ])('T42: prints the lines of a %s deployment, then exits 1 with the error "Deployment #4 %s", no failure hint', async (status, wording) => {
     ownedProject();
     deploymentGet(status);
     deploymentGet(status);
@@ -232,11 +236,25 @@ describe('integration: launch:logs:get on the wire', () => {
 
     const { error, stdout, stderr } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID), config);
 
-    expect(error).toBeUndefined();
-    expect(outputLines(stdout)).toEqual(['2026-10-28 10:00:00.000:  Installing dependencies...', `Deployment #4 is ${status}.`]);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(outputLines(stdout)).toEqual(['2026-10-28 10:00:00.000:  Installing dependencies...']);
+    expect(stderr).toBe(`error: Deployment #4 ${wording}.\n`);
     expect(stdout).not.toContain('did not succeed');
     expect(stdout).not.toContain('csdx launch:');
-    expect(stderr).toBe('');
+    expect(onWire).toEqual([]);
+  });
+
+  it('T42: exits 0 and says an archived deployment is archived', async () => {
+    ownedProject();
+    deploymentGet('ARCHIVED');
+    deploymentGet('ARCHIVED');
+    buildLogs([LINE_ONE]);
+    buildLogs([]);
+
+    const { error, stdout } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID), config);
+
+    expect(error).toBeUndefined();
+    expect(outputLines(stdout)).toEqual(['2026-10-28 10:00:00.000:  Installing dependencies...', 'Deployment #4 is archived.']);
     expect(onWire).toEqual([]);
   });
 
@@ -258,7 +276,7 @@ describe('integration: launch:logs:get on the wire', () => {
       '2026-10-28 10:00:00.000:  Installing dependencies...',
       '2026-10-28 10:00:05.000:  Build complete',
       '2026-10-28 10:00:09.000:  Deploying',
-      'Deployment #4 is LIVE.',
+      'Deployment #4 is live.',
     ]);
     expect(stdout).not.toContain(ESCAPE);
     expect(nock.pendingMocks()).toEqual([]);
@@ -279,7 +297,7 @@ describe('integration: launch:logs:get on the wire', () => {
       expect(error).toBeUndefined();
       expect(outputLines(stdout)).toEqual([
         `${ESCAPE}[33mNo deployment logs found for deployment ${DEPLOYMENT_UID}.${ESCAPE}[39m`,
-        'Deployment #4 is LIVE.',
+        'Deployment #4 is live.',
       ]);
     } finally {
       restoreStdout();
@@ -297,15 +315,15 @@ describe('integration: launch:logs:get on the wire', () => {
     expect(error).toBeUndefined();
     expect(outputLines(stdout)).toEqual([
       `No deployment logs found for deployment ${DEPLOYMENT_UID}.`,
-      'Deployment #4 is LIVE.',
+      'Deployment #4 is live.',
     ]);
   });
 
   it.each([
-    [{ deploymentNumber: 7 }, 'Deployment #7 is LIVE.'],
-    [{ deploymentNumber: 0 }, 'Deployment #0 is LIVE.'],
-    [{ deploymentNumber: null }, 'Deployment is LIVE.'],
-    [{ deploymentNumber: undefined }, 'Deployment is LIVE.'],
+    [{ deploymentNumber: 7 }, 'Deployment #7 is live.'],
+    [{ deploymentNumber: 0 }, 'Deployment #0 is live.'],
+    [{ deploymentNumber: null }, 'Deployment is live.'],
+    [{ deploymentNumber: undefined }, 'Deployment is live.'],
   ])('T45: words the status line for %j', async (extra, line) => {
     ownedProject();
     deploymentGet('LIVE', extra);
@@ -425,7 +443,7 @@ describe('integration: launch:logs:get on the wire', () => {
     expect(error).toBeUndefined();
     expect(stdout).not.toContain('Could not read the deployment logs');
     expect(stdout).not.toContain('logs are down');
-    expect(outputLines(stdout)).toEqual([`No deployment logs found for deployment ${DEPLOYMENT_UID}.`, 'Deployment #4 is LIVE.']);
+    expect(outputLines(stdout)).toEqual([`No deployment logs found for deployment ${DEPLOYMENT_UID}.`, 'Deployment #4 is live.']);
     expect(onWire).toEqual([]);
   });
 
@@ -674,7 +692,7 @@ describe('integration: launch:logs:get on the wire', () => {
 
     expect(error).toBeUndefined();
     expect(outputLines(stdout)).toEqual([
-      'Server logs are kept for 24 hours; showing from 2026-10-27T12:00:00.000Z.',
+      'Server logs are kept for 24 hours. Showing logs from 2026-10-27T12:00:00.000Z.',
       '2026-10-27 13:00:00.000:  old',
     ]);
   });
@@ -939,7 +957,7 @@ describe('integration: launch:logs:get on the wire', () => {
       });
 
       expect(error).toBeUndefined();
-      expect(stdout).toContain(`${ESCAPE}[2mLive session ends at 12:05:00; press Ctrl-C to stop.${ESCAPE}[22m`);
+      expect(stdout).toContain(`${ESCAPE}[2mLive session ends at 12:05:00. Press Ctrl-C to stop.${ESCAPE}[22m`);
       expect(stdout).toContain(`${ESCAPE}[2m12:00:01${ESCAPE}[22m  hello`);
     } finally {
       restoreStdout();
@@ -1270,7 +1288,7 @@ describe('integration: launch:logs:get on the wire', () => {
       expect(other.isDone()).toBe(false);
       expect(serverRead.isDone()).toBe(false);
       expect(liveRead.isDone()).toBe(false);
-      expect(outputLines(stdout)).toEqual(['10:00:00  Installing dependencies...', 'Deployment #4 is LIVE.']);
+      expect(outputLines(stdout)).toEqual(['10:00:00  Installing dependencies...', 'Deployment #4 is live.']);
       expect(onWire).toEqual([]);
     });
 

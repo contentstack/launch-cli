@@ -1,4 +1,4 @@
-import { LaunchApiError } from '../transport/errors';
+import { LaunchApiError, isGeneric } from '../transport/errors';
 import type { ErrorMessages } from '../transport/errors';
 
 export const PURGE_QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
@@ -20,6 +20,32 @@ export const CACHE_ERROR_MESSAGES: ErrorMessages = {
     CLI_BUG_MESSAGE,
 };
 
+const CLOSING_MARKS = /[.!?]+$/;
+
+const HTTP_BAD_REQUEST = 400;
+
+const HTTP_SERVER_ERROR = 500;
+
+const HTTP_TOO_MANY_REQUESTS = 429;
+
+function namesReasons(status: number): boolean {
+  return status >= HTTP_BAD_REQUEST && status < HTTP_SERVER_ERROR && status !== HTTP_TOO_MANY_REQUESTS;
+}
+
+function reasonOf(error: LaunchApiError): string | undefined {
+  if (!namesReasons(error.status)) {
+    return undefined;
+  }
+
+  const details = error.errors
+    .flatMap(({ message }) =>
+      typeof message === 'string' && !isGeneric(message) ? [message.trim().replace(CLOSING_MARKS, '').trim()] : [],
+    )
+    .filter((detail) => detail !== '');
+
+  return details.length === 0 ? undefined : `${details[0]}.`;
+}
+
 export function asPurgeFailure(error: unknown): unknown {
   if (!(error instanceof LaunchApiError)) {
     return error;
@@ -33,5 +59,14 @@ export function asPurgeFailure(error: unknown): unknown {
     return error;
   }
 
-  return new LaunchApiError(error.status, [{ code: PURGE_FAILED_CODE }], CACHE_ERROR_MESSAGES);
+  const reason = reasonOf(error);
+
+  if (reason === undefined) {
+    return new LaunchApiError(error.status, [{ code: PURGE_FAILED_CODE }], CACHE_ERROR_MESSAGES);
+  }
+
+  return new LaunchApiError(error.status, [{ code: PURGE_FAILED_CODE }], {
+    ...CACHE_ERROR_MESSAGES,
+    [PURGE_FAILED_CODE]: `The cache purge could not be started: ${reason}`,
+  });
 }

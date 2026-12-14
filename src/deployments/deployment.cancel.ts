@@ -1,4 +1,5 @@
 import type { InterruptSource } from '../core/interruptible-ux';
+import { onInterrupt } from '../core/interruptible-ux';
 import type { ServiceContext } from '../core/service-context';
 import { asSentence, messageOf } from '../core/values';
 import { DeploymentUnsuccessfulError, DeploymentWaitInterruptedError } from './deployment.errors';
@@ -65,10 +66,10 @@ export class DeploymentCancel {
 
   private async waitFor(followed: FollowedDeployment): Promise<DeploymentOutcome> {
     const stop = new AbortController();
-    const interrupt = (): void =>
-      stop.abort(new DeploymentWaitInterruptedError(cancelInterruptedMessage(followed)));
-
-    this.signals.on('SIGINT', interrupt);
+    const release = onInterrupt(
+      () => stop.abort(new DeploymentWaitInterruptedError(cancelInterruptedMessage(followed))),
+      this.signals,
+    );
 
     try {
       return await this.follower.waitUntilEnded(followed, stop.signal);
@@ -81,7 +82,7 @@ export class DeploymentCancel {
         cancelUnconfirmedMessage(followed, { status: 'NONE', reason: asSentence(messageOf(error)) }),
       );
     } finally {
-      this.signals.removeListener('SIGINT', interrupt);
+      release();
     }
   }
 }
