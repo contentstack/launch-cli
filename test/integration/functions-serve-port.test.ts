@@ -86,6 +86,44 @@ describe('integration: launch:functions:serve port handling', () => {
     await expect(errorLog()).resolves.toBe(INVALID_PORT_RECORD);
   });
 
+  it.each(['edge', 'Cloud', 'CLOUD'])('rejects --type %s as a usage error, serves nothing and creates no logs folder', async (value) => {
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--type', value, '--data-dir', projectDir],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      `error: Expected --type=${value} to be one of: cloud.\nRun the command with --help to see its flags.\n`,
+    );
+    expect(existsSync(join(projectDir, 'logs'))).toBe(false);
+  });
+
+  it('rejects --type given without a value as a usage error and serves nothing', async () => {
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--data-dir', projectDir, '--type'],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stdout).toBe('');
+    expect(stderr).toBe('error: Flag --type expects one of these values: cloud\n');
+    expect(existsSync(join(projectDir, 'logs'))).toBe(false);
+  });
+
+  it('accepts --type cloud and still logs the invalid port to error.log, prints it once to stderr and exits 1', async () => {
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--type', 'cloud', '--port', '70000', '--data-dir', projectDir],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(`error: ${INVALID_PORT_MESSAGE}\n`);
+    await expect(errorLog()).resolves.toBe(INVALID_PORT_RECORD);
+  });
+
   it('rejects V1 -p as a nonexistent flag, so the port is only ever set with --port', async () => {
     const { error } = await runCommand(['launch:functions:serve', '-p', '4000', '--data-dir', projectDir], config);
 

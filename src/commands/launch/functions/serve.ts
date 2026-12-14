@@ -14,6 +14,7 @@ export default class Functions extends Command {
 
   static examples = [
     '$ csdx launch:functions:serve',
+    '$ csdx launch:functions:serve --type cloud',
     '$ csdx launch:functions:serve --port <port-number>',
     '$ csdx launch:functions:serve --data-dir <project-folder>',
     '$ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>',

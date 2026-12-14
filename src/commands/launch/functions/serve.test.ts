@@ -101,6 +101,7 @@ describe('launch:functions:serve flag definitions', () => {
     expect(Functions.description).toBe('Serve cloud functions locally');
     expect(Functions.examples).toEqual([
       '$ csdx launch:functions:serve',
+      '$ csdx launch:functions:serve --type cloud',
       '$ csdx launch:functions:serve --port <port-number>',
       '$ csdx launch:functions:serve --data-dir <project-folder>',
       '$ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>',
@@ -112,6 +113,17 @@ describe('launch:functions:serve flag definitions', () => {
     expect(Functions.flags.port.char).toBeUndefined();
     expect(Functions.flags['data-dir']).toMatchObject({ char: 'd', description: 'Path to the project folder' });
     expect(Functions.flags['data-dir'].default).toBeUndefined();
+  });
+
+  it('declares a type flag with the single option cloud, no default, no short flag and no env', () => {
+    const type = Functions.flags.type;
+
+    expect(type).toMatchObject({ options: ['cloud'], description: 'Type of functions to serve' });
+    expect(type.default).toBeUndefined();
+    expect(type.char).toBeUndefined();
+    expect(type.env).toBeUndefined();
+    expect(Functions.flags.port).toMatchObject({ default: '3000', env: 'PORT', description: 'Port number' });
+    expect(Functions.flags['data-dir']).toMatchObject({ char: 'd', description: 'Path to the project folder' });
   });
 });
 
@@ -267,6 +279,32 @@ describe('launch:functions:serve run', () => {
     await expect(command.run()).rejects.toThrow('no functions directory');
     expect(constructedWith).toEqual(['/data']);
     expect(servedPorts).toEqual([4000]);
+  });
+});
+
+describe('launch:functions:serve with --type cloud', () => {
+  it('serves cloud functions from the data directory on the given port without creating a logs folder', async () => {
+    const dataDir = temporaryDirectory();
+    const command = commandWithFlags({ type: 'cloud', 'data-dir': dataDir, port: '4558' });
+
+    await command.init();
+    await command.run();
+
+    expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4558 });
+    expect(constructedWith).toEqual([dataDir]);
+    expect(servedPorts).toEqual([4558]);
+    expect(existsSync(join(dataDir, 'logs'))).toBe(false);
+    expect(stdout).toEqual([]);
+  });
+});
+
+describe('launch:functions:serve type flag parsing', () => {
+  it('leaves type undefined when --type is not given and parses --type cloud as cloud', async () => {
+    const absent = await Parser.parse([], { flags: Functions.flags });
+    const given = await Parser.parse(['--type', 'cloud'], { flags: Functions.flags });
+
+    expect(absent.flags.type).toBeUndefined();
+    expect(given.flags.type).toBe('cloud');
   });
 });
 
