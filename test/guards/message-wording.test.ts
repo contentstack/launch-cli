@@ -109,12 +109,12 @@ function literalBodies(line: string): { quote: string; body: string }[] {
 
 function putsPathInSingleQuotes(line: string): boolean {
   return literalBodies(line).some(({ quote, body }) =>
-    quote === "'" ? /\\'[^'\s%\\]+\\'/.test(body) : /(?:^|\s)'[^'\s%]+'/.test(body),
+    quote === "'" ? /\\'[^'\s%\\]+\\'/.test(body) : /(?:^|[^A-Za-z0-9])'[^'\s%]+'/.test(body),
   );
 }
 
 const CL_9513_RULES: [string, (line: string) => boolean][] = [
-  ['ends a sentence with "!"', (line) => /[A-Za-z0-9.)}"']!(?=['"`]|\\n|\$\{|\s+['"`]|\s+[A-Z])/.test(line)],
+  ['ends a sentence with "!"', (line) => /(?<!\(\?)(?<=[^\s])!(?=['"`]|\\n|\$\{|\s+['"`]|\s+[A-Z])/.test(line)],
   ['says "Please"', (line) => /\bplease\b/i.test(line)],
   ['puts a path in single quotes', putsPathInSingleQuotes],
 ];
