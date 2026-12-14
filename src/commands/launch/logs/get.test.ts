@@ -494,7 +494,7 @@ describe('LogsGet', () => {
 
     await expect(running).rejects.toThrow(DeploymentUnsuccessfulError);
     await expect(running).rejects.toThrow(
-      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+      'Timed out after 20 minutes; the deployment is still deploying.\n' +
         'To keep following it, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env1 --deployment d1',
     );
     expect(lines).toEqual([]);

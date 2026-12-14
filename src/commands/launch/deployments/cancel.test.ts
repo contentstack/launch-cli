@@ -1,6 +1,6 @@
 import { UsageError } from '../../../core/errors';
 import type { UxLike } from '../../../core/prompt';
-import { cancelNotAllowedMessage } from '../../../deployments/deployment.errors';
+import { DeploymentUnsuccessfulError, cancelNotAllowedMessage } from '../../../deployments/deployment.errors';
 import { LaunchApiError } from '../../../transport/errors';
 import DeploymentsCancel from './cancel';
 
@@ -16,6 +16,7 @@ interface Harness {
   getFails?: Error;
   found?: Record<string, unknown>;
   cancelFails?: Error;
+  afterCancel?: string;
 }
 
 function commandUnderTest(harness: Harness) {
@@ -52,6 +53,10 @@ function commandUnderTest(harness: Harness) {
               throw harness.getFails;
             }
 
+            if (calls.filter((call) => call === 'get').length > 1) {
+              return { uid: UID, status: harness.afterCancel ?? 'CANCELLED' };
+            }
+
             return harness.found ?? { uid: UID, status: 'DEPLOYING' };
           },
           cancel: async (params: unknown) => {
@@ -77,10 +82,13 @@ describe('launch:deployments:cancel', () => {
     await command.run();
 
     expect(inquired).toEqual([{ type: 'confirm', name: 'confirm', message: QUESTION, default: false }]);
-    expect(calls).toEqual(['get', 'cancel']);
-    expect(got).toEqual([SCOPE]);
+    expect(calls).toEqual(['get', 'cancel', 'get']);
+    expect(got).toEqual([SCOPE, SCOPE]);
     expect(cancelled).toEqual([SCOPE]);
-    expect(lines).toEqual([`✔ Deployment "${UID}" canceled successfully.`]);
+    expect(lines).toEqual([
+      `Cancel requested for deployment "${UID}". Waiting for it to stop...`,
+      `✔ Deployment "${UID}" canceled successfully.`,
+    ]);
   });
 
   it('skips the prompt when --yes was passed and colours the success line when stdout is a terminal', async () => {
@@ -89,8 +97,11 @@ describe('launch:deployments:cancel', () => {
     await command.run();
 
     expect(inquired).toEqual([]);
-    expect(calls).toEqual(['get', 'cancel']);
-    expect(lines).toEqual([`\u001b[32m✔ Deployment "${UID}" canceled successfully.\u001b[39m`]);
+    expect(calls).toEqual(['get', 'cancel', 'get']);
+    expect(lines).toEqual([
+      `Cancel requested for deployment "${UID}". Waiting for it to stop...`,
+      `\u001b[32m✔ Deployment "${UID}" canceled successfully.\u001b[39m`,
+    ]);
   });
 
   it('says it was not canceled and exits 3 without sending the cancel when the user declines', async () => {
@@ -174,8 +185,22 @@ describe('launch:deployments:cancel', () => {
     await command.run();
 
     expect(inquired).toHaveLength(1);
-    expect(calls).toEqual(['get', 'cancel']);
+    expect(calls).toEqual(['get', 'cancel', 'get']);
     expect(cancelled).toEqual([SCOPE]);
+  });
+
+  it.each([
+    ['LIVE', 'live'],
+    ['FAILED', 'failed'],
+  ])('exits 1 without a success line when the deployment ended as %s before the cancel took effect', async (afterCancel, word) => {
+    const { command, lines } = commandUnderTest({ yes: true, afterCancel });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as DeploymentUnsuccessfulError;
+
+    expect(error).toBeInstanceOf(DeploymentUnsuccessfulError);
+    expect(error.exitCode).toBe(1);
+    expect(error.message).toBe(`Deployment "${UID}" was not canceled: it finished first with status ${word}.`);
+    expect(lines).toEqual([`Cancel requested for deployment "${UID}". Waiting for it to stop...`]);
   });
 
   it('propagates a failure from the cancel rather than reporting a success', async () => {

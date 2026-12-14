@@ -62,7 +62,7 @@ describe('CloudFunctionsValidator', () => {
     const error = new CloudFunctionsValidator(resourcesFor('/api/[id]', '/api/[slug]')).validate();
 
     expect(error?.name).toBe('ExistingDynamicRouteAtSameLevelError');
-    expect(error?.message).toBe('The path \'/api/[slug]\' conflicts with \'/api/[id]\' on the same hierarchical level.');
+    expect(error?.message).toBe('The path "/api/[slug]" conflicts with "/api/[id]" on the same hierarchical level.');
   });
 
   it('accepts dynamic routes that sit at different levels', () => {

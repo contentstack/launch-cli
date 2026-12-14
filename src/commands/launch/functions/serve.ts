@@ -26,7 +26,7 @@ export default class Functions extends Command {
     const currentWorkingDirectory = process.cwd();
     const projectBasePath = flags['data-dir'] || currentWorkingDirectory;
     if (!existsSync(projectBasePath)) {
-      this.error('Provided base path is not valid', { exit: EXIT_RUNTIME });
+      this.error(`--data-dir "${projectBasePath}" does not exist.`, { exit: EXIT_RUNTIME });
     }
 
     if (!statSync(projectBasePath).isDirectory()) {
@@ -38,7 +38,7 @@ export default class Functions extends Command {
 
     const port = flags.port;
     if (!isValidPort(port)) {
-      const message = 'Invalid port number. Please provide a valid port number between 0 and 65535.';
+      const message = 'Invalid port number. Use a port between 0 and 65535.';
       this.log(message, 'error');
       await logger.flush();
       this.error(message, { exit: EXIT_RUNTIME });

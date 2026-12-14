@@ -92,7 +92,7 @@ describe('integration: retired V1 command names', () => {
     const { error } = await runCommand(['launch:functions:serve', '--port', '70000', '--data-dir', projectDir], config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Invalid port number. Please provide a valid port number between 0 and 65535.');
+    expect(error?.message).toBe('Invalid port number. Use a port between 0 and 65535.');
     expect(error?.message).not.toBe(V1_COMMAND_MESSAGE);
     const logs = join(projectDir, 'logs');
     const deadline = Date.now() + 5000;

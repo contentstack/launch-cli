@@ -469,7 +469,7 @@ describe('EnvironmentCreator', () => {
 
     await expect(creator.create(request())).rejects.toThrow(
       new DeploymentUnsuccessfulError(
-        'Deployment "dep1" is still DEPLOYING after 20 minutes. Environment "staging" was created.\n' +
+        'Deployment "dep1" is still deploying after 20 minutes. Environment "staging" was created.\n' +
           'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
       ),
     );

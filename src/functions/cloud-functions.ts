@@ -572,7 +572,7 @@ export class CloudFunctions {
 
     const hasCloudFunctionResources = cloudFunctionResources.length;
     if (!hasCloudFunctionResources) {
-      console.log('No Serverless functions detected.');
+      console.log('No cloud functions found.');
       return;
     }
 
@@ -607,13 +607,13 @@ export class CloudFunctions {
     servingPort: number,
     cloudFunctionResources: CloudFunctionResource[]
   ): void {
-    console.log('Detected Serverless Functions:');
+    console.log('Cloud functions found:');
     cloudFunctionResources.forEach(({ apiResourceURI }) => {
       console.log(`  λ ${apiResourceURI}`);
     });
     console.log('');
     const url = styled(`http://localhost:${servingPort}`, 'cyan', process.stdout.isTTY === true);
-    console.log(`Serving Cloud Functions at ${url}`);
+    console.log(`Serving cloud functions at ${url}`);
   }
 
   private startServer(

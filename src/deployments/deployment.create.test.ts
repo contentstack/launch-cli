@@ -385,17 +385,20 @@ describe('DeploymentCreator waiting for the outcome', () => {
     expect(announcedDomains).toEqual([undefined]);
   });
 
-  it.each([['ARCHIVED'], ['SKIPPED'], ['CANCELLED'], ['FAILED']])(
-    'raises DeploymentUnsuccessfulError naming %s and the log command with the full scope, announcing nothing',
-    async (status) => {
+  it.each([
+    ['ARCHIVED', 'ended with status archived'],
+    ['SKIPPED', 'was skipped'],
+    ['CANCELLED', 'was canceled'],
+    ['FAILED', 'failed'],
+  ])(
+    'raises DeploymentUnsuccessfulError wording %s as "%s" and the log command with the full scope, announcing nothing',
+    async (status, outcome) => {
       const { creator, announced } = harness({ outcome: { kind: 'failure', status, deployment } });
 
       const failure = await failureOf(creator.create(BASE));
 
       expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
       expect((failure as LaunchError).exitCode).toBe(1);
-      const outcome = status === 'FAILED' ? 'failed' : `ended with status ${status}`;
-
       expect(failure.message).toBe(`Deployment "${DEPLOYMENT}" ${outcome}.\nTo see the cause, run:\n  ${logsHint}`);
       expect(announced).toEqual([]);
     },
@@ -409,7 +412,7 @@ describe('DeploymentCreator waiting for the outcome', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as LaunchError).exitCode).toBe(1);
     expect(failure.message).toBe(
-      `Deployment "${DEPLOYMENT}" is still DEPLOYING after 20 minutes.\nTo check its status, run:\n  ${getHint}`,
+      `Deployment "${DEPLOYMENT}" is still deploying after 20 minutes.\nTo check its status, run:\n  ${getHint}`,
     );
     expect(failure.message).not.toContain('deployments:create');
     expect(announced).toEqual([]);

@@ -8,8 +8,10 @@ import {
   deploymentNotCancelledLine,
 } from '../../../deployments/deployment.presenter';
 import { IN_FLIGHT_DEPLOYMENTS, isCancellable } from '../../../deployments/deployment.prompt';
+import { DeploymentCancel } from '../../../deployments/deployment.cancel';
 import { cancelNotAllowedError } from '../../../deployments/deployment.errors';
 import { fetchDeployment } from '../../../deployments/deployment.resolver';
+import { defaultWatchTiming } from '../../../deployments/deployment.watcher';
 
 const cancelInputs = inputs({
   org: { required: true },
@@ -49,7 +51,7 @@ export default class DeploymentsCancel extends LaunchCommand<typeof cancelInputs
       this.exit(EXIT_CANCELLED);
     }
 
-    await this.services.api.deployments.cancel(scope);
+    await new DeploymentCancel(this.services, defaultWatchTiming()).cancel(scope);
 
     this.ux.print(deploymentCancelledLine(deployment, outputIsTTY));
   }

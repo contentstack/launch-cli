@@ -149,7 +149,7 @@ describe('DeploymentRollback', () => {
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
     expect((failure as LaunchError).exitCode).toBe(1);
     expect(failure.message).toBe(
-      `Deployment "${TARGET}" is still ARCHIVED after 20 minutes.\n` +
+      `Deployment "${TARGET}" is still archived after 20 minutes.\n` +
         `To check whether the rollback completed, run:\n  ${CHECK}`,
     );
   });
@@ -181,7 +181,7 @@ describe('DeploymentRollback', () => {
     const failure = await failureOf(rollback.rollback(REQUEST));
 
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
-    expect(failure.message).toContain('FAILED');
+    expect(failure.message).toContain('is still failed');
   });
 });
 

@@ -165,6 +165,27 @@ describe('firstDeploymentFailureMessage', () => {
     );
   });
 
+  it.each([
+    ['CANCELLED', 'was canceled'],
+    ['SKIPPED', 'was skipped'],
+    ['ARCHIVED', 'ended with status archived'],
+    ['LIVE', 'ended with status live'],
+  ])('words the final status %s inside the sentence as "%s"', (status, outcome) => {
+    expect(firstDeploymentFailureMessage({ ...SCOPE, deploymentUid: 'dep1', status })).toBe(
+      `Deployment "dep1" ${outcome}.\n` +
+        'To see the cause, run:\n  csdx launch:logs:get --org org1 --project proj1 --env env9 --deployment dep1',
+    );
+  });
+
+  it('writes the status of a wait that ran out in plain lowercase words', () => {
+    expect(
+      firstDeploymentFailureMessage({ ...SCOPE, deploymentUid: 'dep1', status: 'QUEUED', timedOut: true }),
+    ).toBe(
+      'Deployment "dep1" is still queued after 20 minutes.\n' +
+        'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
+    );
+  });
+
   it('adds what survived a failure, in the singular', () => {
     expect(firstDeploymentFailureMessage({ ...ENVIRONMENT, ...SCOPE, deploymentUid: 'dep1', status: 'FAILED' })).toBe(
       'Deployment "dep1" failed. The environment "staging" (env9) was created.\n' +
@@ -248,7 +269,7 @@ describe('firstDeploymentFailureMessage', () => {
     expect(
       firstDeploymentFailureMessage({ ...ENVIRONMENT, plural, ...SCOPE, deploymentUid: 'dep1', status: 'DEPLOYING', timedOut: true }),
     ).toBe(
-      'Deployment "dep1" is still DEPLOYING after 20 minutes. ' +
+      'Deployment "dep1" is still deploying after 20 minutes. ' +
         `${created}\n` +
         'To check its status, run:\n  csdx launch:deployments:get --org org1 --project proj1 --env env9 --deployment dep1',
     );

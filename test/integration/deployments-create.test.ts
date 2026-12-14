@@ -107,7 +107,11 @@ function captureCreate(
   return { scope, body: () => sent, contentType: () => contentType };
 }
 
-function followUp(statuses: string[], logs: { message: string; timestamp: string }[][] = []): nock.Scope[] {
+function followUp(
+  statuses: string[],
+  logs: { message: string; timestamp: string }[][] = [],
+  deploymentUrl = 'my-site.example.test',
+): nock.Scope[] {
   const scopes: nock.Scope[] = [];
 
   statuses.forEach((status, index) => {
@@ -115,7 +119,7 @@ function followUp(statuses: string[], logs: { message: string; timestamp: string
       hub()
         .get(`${DEPLOYMENTS}/${DEPLOYMENT_UID}`)
         .query({})
-        .reply(200, { deployment: { uid: DEPLOYMENT_UID, status, deploymentUrl: 'my-site.example.test' } }),
+        .reply(200, { deployment: { uid: DEPLOYMENT_UID, status, deploymentUrl } }),
     );
     scopes.push(
       hub()
@@ -542,8 +546,25 @@ describe('integration: launch:deployments:create on the wire', () => {
 
     expect(error).toBeUndefined();
     expect(stdout.split('Installing dependencies').length - 1).toBe(1);
-    expect(stdout).toContain('Deployment URL: https://my-site.example.test');
+    expect(stdout).toContain('\u2714 Deployment is live.\nDeployment URL: https://my-site.example.test');
     expect(nock.pendingMocks()).toEqual([]);
+    expect(onWire).toEqual([]);
+  });
+
+  it('confirms the deployment is live, and prints no url line, when no site url is known', async () => {
+    gitProject();
+    captureCreate();
+    followUp(['LIVE'], [], '');
+    const environment = hub()
+      .get(`/manage/projects/${PROJECT_UID}/environments/${ENV_UID}`)
+      .reply(200, { environment: { uid: ENV_UID, name: 'production', domains: [] } });
+
+    const { error, stdout } = await runCommand(createArgs('--data-dir', dataDir), config);
+
+    expect(error).toBeUndefined();
+    expect(environment.isDone()).toBe(true);
+    expect(stdout).toContain('\u2714 Deployment is live.');
+    expect(stdout).not.toContain('Deployment URL');
     expect(onWire).toEqual([]);
   });
 
@@ -611,7 +632,7 @@ describe('integration: launch:deployments:create on the wire', () => {
     const { error } = await runCommand(createArgs('--data-dir', dataDir), config);
 
     expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toContain('still DEPLOYING');
+    expect(error?.message).toContain('still deploying');
     expect(error?.message).toContain(GET_HINT);
     expect(error?.message).not.toContain('deployments:create');
   });

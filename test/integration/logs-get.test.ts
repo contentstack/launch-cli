@@ -337,7 +337,7 @@ describe('integration: launch:logs:get on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+      'Timed out after 20 minutes; the deployment is still deploying.\n' +
         `To keep following it, run:\n  csdx launch:logs:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
         `--deployment ${DEPLOYMENT_UID}`,
     );

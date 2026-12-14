@@ -40,7 +40,7 @@ describe('cloud function errors', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('ExistingDynamicRouteAtSameLevelError');
-    expect(error.message).toBe('The path \'/api/[slug]\' conflicts with \'/api/[id]\' on the same hierarchical level.');
+    expect(error.message).toBe('The path "/api/[slug]" conflicts with "/api/[id]" on the same hierarchical level.');
   });
 
   it('names and describes a missing functions directory', () => {
@@ -48,13 +48,13 @@ describe('cloud function errors', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('FunctionsDirectoryNotFound');
-    expect(error.message).toBe('No functions directory found at \'/tmp/project\'.');
+    expect(error.message).toBe('No functions directory found at "/tmp/project".');
   });
 
   it('keeps an empty filepath in the rendered message', () => {
     expect(new TopLevelDynamicRouteError('').message).toBe(
       'A [param] is not supported at the top level: . Move it into a sub-folder, for example /api.',
     );
-    expect(new FunctionsDirectoryNotFoundError('').message).toBe('No functions directory found at \'\'.');
+    expect(new FunctionsDirectoryNotFoundError('').message).toBe('No functions directory found at "".');
   });
 });

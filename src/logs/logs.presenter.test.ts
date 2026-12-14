@@ -133,7 +133,7 @@ describe('logs presenter', () => {
     expect(
       logsWaitTimedOutMessage('DEPLOYING', { org: 'o1', project: 'p1', environment: 'e1' }, 'd1'),
     ).toBe(
-      'Timed out after 20 minutes; the deployment is still DEPLOYING.\n' +
+      'Timed out after 20 minutes; the deployment is still deploying.\n' +
         'To keep following it, run:\n  csdx launch:logs:get --org o1 --project p1 --env e1 --deployment d1',
     );
   });

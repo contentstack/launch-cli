@@ -3,8 +3,9 @@ import { silentLoader, terminalLoader } from '../core/loader';
 import type { ServiceContext } from '../core/service-context';
 import type { SiteDomain } from '../site/site.url';
 import { siteUrlOf } from '../site/site.url';
-import { deploymentUrlLine } from './deployment.presenter';
-import { normalizeStatus } from './deployment.status';
+import { deploymentLiveLine, deploymentUrlLine } from './deployment.presenter';
+import type { StatusKind } from './deployment.status';
+import { classifyStatus, normalizeStatus } from './deployment.status';
 import type { DeploymentOutcome, WatchTiming } from './deployment.watcher';
 import { watchDeployment } from './deployment.watcher';
 import type { Deployment } from './types';
@@ -12,6 +13,8 @@ import type { Deployment } from './types';
 export const SITE_OPEN_DELAY_MS = 6000;
 
 const LIVE_STATUS = 'LIVE';
+
+const ENDED_KINDS: readonly StatusKind[] = ['success', 'failure'];
 
 export interface DeploymentScope {
   org: string;
@@ -39,6 +42,18 @@ export class DeploymentFollower {
   }
 
   waitUntilLive(scope: DeploymentScope, stop?: AbortSignal): Promise<DeploymentOutcome> {
+    return this.waitUntil(scope, (deployment) => normalizeStatus(deployment.status) === LIVE_STATUS, stop);
+  }
+
+  waitUntilEnded(scope: DeploymentScope, stop?: AbortSignal): Promise<DeploymentOutcome> {
+    return this.waitUntil(scope, (deployment) => ENDED_KINDS.includes(classifyStatus(deployment.status)), stop);
+  }
+
+  private waitUntil(
+    scope: DeploymentScope,
+    until: (deployment: Deployment) => boolean,
+    stop?: AbortSignal,
+  ): Promise<DeploymentOutcome> {
     return watchDeployment({
       ...this.timing,
       ux: this.services.ux,
@@ -48,12 +63,14 @@ export class DeploymentFollower {
       logSettleMs: 0,
       logs: async () => [],
       poll: () => this.services.api.deployments.get(scope),
-      until: (deployment) => normalizeStatus(deployment.status) === LIVE_STATUS,
+      until,
     });
   }
 
   async announceLive(deployment: Deployment, domains: readonly SiteDomain[] = []): Promise<void> {
     const url = siteUrlOf(deployment, domains);
+
+    this.services.ux.print(deploymentLiveLine(this.services.outputIsTTY === true));
 
     if (url === undefined) {
       return;

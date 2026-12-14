@@ -43,13 +43,13 @@ export class IndistinctDynamicRouteNamesInPathError extends Error {
 
 export class ExistingDynamicRouteAtSameLevelError extends Error {
   constructor(filepath: string, conflictingFilepath: string) {
-    super(`The path '${filepath}' conflicts with '${conflictingFilepath}' on the same hierarchical level.`);
+    super(`The path "${filepath}" conflicts with "${conflictingFilepath}" on the same hierarchical level.`);
     this.name = CloudFunctionErrorTypes.EXISTING_DYNAMIC_ROUTE_AT_SAME_LEVEL_ERROR;
   }
 }
 export class FunctionsDirectoryNotFoundError extends Error {
   constructor(sourceDirectoryPath: string) {
-    super(`No ${CLOUD_FUNCTIONS_DIRECTORY} directory found at '${sourceDirectoryPath}'.`);
+    super(`No ${CLOUD_FUNCTIONS_DIRECTORY} directory found at "${sourceDirectoryPath}".`);
     this.name = CloudFunctionErrorTypes.FUNCTIONS_DIRECTORY_NOT_FOUND;
   }
 }
