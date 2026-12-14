@@ -1,15 +1,24 @@
 import { cliux } from '@contentstack/cli-utilities';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import winston from 'winston';
 
+import { itWithoutRoot as itReadOnly, makeReadOnly, restoreWritable } from '../../test/support/read-only';
 import { Logger } from './function.logger';
 
 const created: Logger[] = [];
 let projectBasePath: string;
 let stdout: string[];
+let stderr: string[];
+let originalStreams: { _stdout: unknown; _stderr: unknown };
+const consoleStreams = console as unknown as { _stdout: unknown; _stderr: unknown };
+const originalLambdaName = process.env.AWS_LAMBDA_FUNCTION_NAME;
+const originalLambdaRoot = process.env.LAMBDA_TASK_ROOT;
+const INVALID_PORT_MESSAGE = 'Invalid port number.';
+const RED_ERROR_LINE = `\u001b[31merror: ${INVALID_PORT_MESSAGE}\u001b[39m\n`;
+const INFO_LINES = ['\u001b[32minfo: first\u001b[39m\n', '\u001b[33mwarn: second\u001b[39m\n'];
 
 function loggerAt(path: string): Logger {
   const logger = new Logger({ projectBasePath: path });
@@ -40,6 +49,18 @@ async function eventually(check: () => boolean): Promise<void> {
   }
 }
 
+function failLogsFolderCreation(code: string): jest.SpyInstance {
+  const logs = join(projectBasePath, 'logs');
+  const original = fs.mkdirSync;
+  return jest.spyOn(fs, 'mkdirSync').mockImplementation(((path: fs.PathLike, options?: fs.MakeDirectoryOptions) => {
+    if (path === logs) {
+      throw Object.assign(new Error(`${code}: simulated failure`), { code });
+    }
+
+    return original(path, options);
+  }) as never);
+}
+
 function read(name: string): string {
   const path = join(projectBasePath, 'logs', name);
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
@@ -48,10 +69,10 @@ function read(name: string): string {
 beforeEach(() => {
   projectBasePath = mkdtempSync(join(tmpdir(), 'launch-serve-log-'));
   stdout = [];
-  jest.spyOn((console as unknown as { _stdout: NodeJS.WriteStream })._stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
-    stdout.push(String(chunk));
-    return true;
-  });
+  stderr = [];
+  originalStreams = { _stdout: consoleStreams._stdout, _stderr: consoleStreams._stderr };
+  consoleStreams._stdout = { write: (chunk: string | Uint8Array) => stdout.push(String(chunk)) > 0 };
+  consoleStreams._stderr = { write: (chunk: string | Uint8Array) => stderr.push(String(chunk)) > 0 };
 });
 
 afterEach(async () => {
@@ -62,7 +83,20 @@ afterEach(async () => {
   }
 
   await new Promise((resolve) => setTimeout(resolve, 20));
+  consoleStreams._stdout = originalStreams._stdout;
+  consoleStreams._stderr = originalStreams._stderr;
+  restoreWritable(projectBasePath);
   rmSync(projectBasePath, { recursive: true, force: true });
+  for (const [name, original] of [
+    ['AWS_LAMBDA_FUNCTION_NAME', originalLambdaName],
+    ['LAMBDA_TASK_ROOT', originalLambdaRoot],
+  ] as const) {
+    if (original === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = original;
+    }
+  }
 });
 
 describe('function logger', () => {
@@ -236,5 +270,114 @@ describe('function logger', () => {
 
     await eventually(() => read('error.log') !== '');
     expect(read('error.log')).toBe('{"level":"error","message":"failed  {\\"authtoken\\":\\"blt....\\"}"}\n');
+  });
+
+  itReadOnly('logs info and warn to the console only, writing nothing, when the project folder is read-only', () => {
+    makeReadOnly(projectBasePath);
+    const logger = loggerAt(projectBasePath);
+
+    expect(() => {
+      logger.log('first', 'info');
+      logger.log('second', 'warn');
+    }).not.toThrow();
+
+    expect(stdout).toEqual(INFO_LINES);
+    expect(stderr).toEqual([]);
+    expect(readdirSync(projectBasePath)).toEqual([]);
+  });
+
+  itReadOnly('logs an error to the console on stderr, writing nothing, when the project folder is read-only', () => {
+    makeReadOnly(projectBasePath);
+    const logger = loggerAt(projectBasePath);
+
+    expect(() => logger.log(INVALID_PORT_MESSAGE, 'error')).not.toThrow();
+
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(stdout).toEqual([]);
+    expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
+  });
+
+  itReadOnly('falls back to the console when logs already exists and is read-only, with no unhandled error', async () => {
+    mkdirSync(join(projectBasePath, 'logs'));
+    makeReadOnly(join(projectBasePath, 'logs'));
+    makeReadOnly(projectBasePath);
+    const logger = loggerAt(projectBasePath);
+
+    expect(() => {
+      logger.log('first', 'info');
+      logger.log('second', 'warn');
+      logger.log(INVALID_PORT_MESSAGE, 'error');
+    }).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(stdout).toEqual(INFO_LINES);
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(readdirSync(join(projectBasePath, 'logs'))).toEqual([]);
+  });
+
+  itReadOnly('resolves flush without creating anything when the project folder is read-only', async () => {
+    makeReadOnly(projectBasePath);
+    const logger = loggerAt(projectBasePath);
+
+    logger.log(INVALID_PORT_MESSAGE, 'error');
+    await logger.flush();
+
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(readdirSync(projectBasePath)).toEqual([]);
+  });
+
+  itReadOnly('resolves flush when logs already exists and is read-only', async () => {
+    mkdirSync(join(projectBasePath, 'logs'));
+    makeReadOnly(join(projectBasePath, 'logs'));
+    makeReadOnly(projectBasePath);
+    const logger = loggerAt(projectBasePath);
+
+    logger.log(INVALID_PORT_MESSAGE, 'error');
+    await logger.flush();
+
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(readdirSync(join(projectBasePath, 'logs'))).toEqual([]);
+  });
+
+  it.each(['EROFS', 'EACCES', 'EPERM'])('falls back to the console when creating the logs folder fails with %s', (code) => {
+    const mkdir = failLogsFolderCreation(code);
+    const logger = loggerAt(projectBasePath);
+
+    expect(() => {
+      logger.log('first', 'info');
+      logger.log('second', 'warn');
+      logger.log(INVALID_PORT_MESSAGE, 'error');
+    }).not.toThrow();
+
+    expect(mkdir.mock.calls.map(([path]) => path)).toContain(join(projectBasePath, 'logs'));
+    expect(stdout).toEqual(INFO_LINES);
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
+  });
+
+  it('rethrows a failure to create the logs folder that is not a permission or read-only error', () => {
+    const mkdir = failLogsFolderCreation('ENOSPC');
+    const logger = new Logger({ projectBasePath });
+
+    expect(() => logger.log('first', 'info')).toThrow('ENOSPC: simulated failure');
+    expect(() => logger.log(INVALID_PORT_MESSAGE, 'error')).toThrow('ENOSPC: simulated failure');
+
+    expect(mkdir.mock.calls.map(([path]) => path)).toContain(join(projectBasePath, 'logs'));
+    expect(stdout).toEqual([]);
+    expect(stderr).toEqual([]);
+  });
+
+  it('does not look at the Lambda environment: with those variables set it still writes both log files', async () => {
+    process.env.AWS_LAMBDA_FUNCTION_NAME = 'fn';
+    process.env.LAMBDA_TASK_ROOT = '/var/task';
+    const logger = loggerAt(projectBasePath);
+
+    logger.log('first', 'info');
+    logger.log(INVALID_PORT_MESSAGE, 'error');
+
+    await eventually(() => read('info.log') !== '' && read('error.log') !== '');
+    expect(read('info.log')).toBe('{"level":"info","message":"first"}\n');
+    expect(read('error.log')).toBe(`{"level":"error","message":"${INVALID_PORT_MESSAGE}"}\n`);
+    expect(stderr).toEqual([]);
   });
 });

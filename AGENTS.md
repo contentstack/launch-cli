@@ -522,8 +522,11 @@ The approved differences from V1 are these, and only these:
   awaits `logger.flush()` so the record is on disk before the process exits. It then calls
   `this.error(message, { exit: EXIT_RUNTIME })`, so `Invalid port number. Use a port between 0
   and 65535.` prints **once** on stderr through the shared failure
-  path, coloured only on a TTY. The project error logger (`src/functions/function.logger.ts`)
-  writes only to the file and has no `Console` transport. A `--data-dir` that does not exist
+  path, coloured only on a TTY. On a writable folder the project error logger
+  (`src/functions/function.logger.ts`) writes only to the file and has no `Console` transport.
+  When the folder cannot be written (EROFS, EACCES, EPERM) both loggers fall back to the console
+  and write no files, and the error logger also writes to stderr, so the invalid-port message can
+  print twice. A `--data-dir` that does not exist
   (`--data-dir "<path>" does not exist.`), or that is a file, fails the same way before the logger is built.
 - **A port is decimal digits only**, 0-65535. A `--port` that is hex, exponent, signed,
   space-padded, empty or whitespace, and a whitespace `PORT`, are rejected through that same
@@ -622,6 +625,8 @@ The approved differences from V1 are these, and only these:
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
   unhandled `error` event), and **filepath validation is linear-time** (V1's regex took 41
   seconds on a plausible 40-character filename).
+- **`--type` is new.** Its one option is `cloud` and it has no default, so `--type cloud` serves
+  exactly what no `--type` serves. Any other value is oclif's parse error and exits 2.
 
 `src/commands/launch/functions/serve.test.ts` pins the port precedence through oclif's own parser
 (flag over `PORT`, `PORT` without the flag, an empty `PORT` falling through to 3000), and

@@ -12,6 +12,7 @@ const originalPort = process.env.PORT;
 
 let config: Interfaces.Config;
 let projectDir: string;
+let expectsLogsFolder: boolean;
 
 async function errorLog(): Promise<string> {
   const path = join(projectDir, 'logs', 'error.log');
@@ -32,11 +33,12 @@ describe('integration: launch:functions:serve port handling', () => {
     process.exitCode = 0;
     projectDir = mkdtempSync(join(tmpdir(), 'launch-serve-port-'));
     delete process.env.PORT;
+    expectsLogsFolder = true;
   });
 
   afterEach(async () => {
     const logs = join(projectDir, 'logs');
-    const deadline = Date.now() + 4000;
+    const deadline = Date.now() + (expectsLogsFolder ? 4000 : 0);
     while ((!existsSync(logs) || readdirSync(logs).length < 1) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
@@ -87,6 +89,7 @@ describe('integration: launch:functions:serve port handling', () => {
   });
 
   it.each(['edge', 'Cloud', 'CLOUD'])('rejects --type %s as a usage error, serves nothing and creates no logs folder', async (value) => {
+    expectsLogsFolder = false;
     const { error, stdout, stderr } = await runCommand(
       ['launch:functions:serve', '--type', value, '--data-dir', projectDir],
       config,
@@ -101,6 +104,7 @@ describe('integration: launch:functions:serve port handling', () => {
   });
 
   it('rejects --type given without a value as a usage error and serves nothing', async () => {
+    expectsLogsFolder = false;
     const { error, stdout, stderr } = await runCommand(
       ['launch:functions:serve', '--data-dir', projectDir, '--type'],
       config,

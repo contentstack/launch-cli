@@ -1,9 +1,10 @@
 import { cliux } from '@contentstack/cli-utilities';
 import { Errors, Parser } from '@oclif/core';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { itWithoutRoot as itReadOnly, makeReadOnly, restoreWritable } from '../../../../test/support/read-only';
 import { EXIT_RUNTIME, EXIT_USAGE } from '../../../core/constants';
 import Contentfly from '../../../functions/index';
 import { PortInUseError } from '../../../functions/function.errors';
@@ -79,6 +80,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const dir of temporaryDirectories.splice(0)) {
+    restoreWritable(dir);
     if (existsSync(join(dir, 'logs'))) {
       await eventually(() => readLog(dir, 'error.log') !== '');
     }
@@ -125,6 +127,14 @@ describe('launch:functions:serve flag definitions', () => {
     expect(Functions.flags.port).toMatchObject({ default: '3000', env: 'PORT', description: 'Port number' });
     expect(Functions.flags['data-dir']).toMatchObject({ char: 'd', description: 'Path to the project folder' });
   });
+
+  it('leaves type undefined when --type is not given and parses --type cloud as cloud', async () => {
+    const absent = await Parser.parse([], { flags: Functions.flags });
+    const given = await Parser.parse(['--type', 'cloud'], { flags: Functions.flags });
+
+    expect(absent.flags.type).toBeUndefined();
+    expect(given.flags.type).toBe('cloud');
+  });
 });
 
 describe('launch:functions:serve init', () => {
@@ -165,7 +175,7 @@ describe('launch:functions:serve init', () => {
     expect(stdout).toEqual([]);
   });
 
-  it.each(['-1', '65536', '3000.5', 'abc', 'NaN', '1e400', '', '   ', '0x10', '1e3', '+3000', ' 3000'])(
+  it.each(['-1', '65536', '3000.5', 'abc', 'NaN', '1e400', '', '   ', '0x10', '1e3', '+3000', ' 3000', '70000'])(
     'rejects the invalid port %p, with it on disk in error.log before failing with it to stderr, exiting 1',
     async (port) => {
       const dataDir = temporaryDirectory();
@@ -233,6 +243,36 @@ describe('launch:functions:serve init', () => {
     expect(loggedMessages).toEqual([]);
     expect(stdout).toEqual([]);
   });
+
+  itReadOnly('serves the project folder on the given port without writing anything or printing', async () => {
+    const dataDir = temporaryDirectory();
+    mkdirSync(join(dataDir, 'functions'));
+    makeReadOnly(dataDir);
+    const command = commandWithFlags({ type: 'cloud', 'data-dir': dataDir, port: '4000' });
+
+    await expect(command.init()).resolves.toBeUndefined();
+    await command.run();
+
+    expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4000 });
+    expect(constructedWith).toEqual([dataDir]);
+    expect(servedPorts).toEqual([4000]);
+    expect(stdout).toEqual([]);
+    expect(readdirSync(dataDir)).toEqual(['functions']);
+  });
+
+  itReadOnly('rejects an invalid port with the usual error, without hanging and without creating a logs folder', async () => {
+    const dataDir = temporaryDirectory();
+    makeReadOnly(dataDir);
+    const command = commandWithFlags({ type: 'cloud', 'data-dir': dataDir, port: '70000' });
+
+    const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
+
+    expect(failure).toBeInstanceOf(Errors.CLIError);
+    expect(failure).toMatchObject({ message: INVALID_PORT_MESSAGE, oclif: { exit: EXIT_RUNTIME } });
+    expect(command['sharedConfig']).toBeUndefined();
+    expect(servedPorts).toEqual([]);
+    expect(readdirSync(dataDir)).toEqual([]);
+  });
 });
 
 describe('launch:functions:serve run', () => {
@@ -279,32 +319,6 @@ describe('launch:functions:serve run', () => {
     await expect(command.run()).rejects.toThrow('no functions directory');
     expect(constructedWith).toEqual(['/data']);
     expect(servedPorts).toEqual([4000]);
-  });
-});
-
-describe('launch:functions:serve with --type cloud', () => {
-  it('serves cloud functions from the data directory on the given port without creating a logs folder', async () => {
-    const dataDir = temporaryDirectory();
-    const command = commandWithFlags({ type: 'cloud', 'data-dir': dataDir, port: '4558' });
-
-    await command.init();
-    await command.run();
-
-    expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4558 });
-    expect(constructedWith).toEqual([dataDir]);
-    expect(servedPorts).toEqual([4558]);
-    expect(existsSync(join(dataDir, 'logs'))).toBe(false);
-    expect(stdout).toEqual([]);
-  });
-});
-
-describe('launch:functions:serve type flag parsing', () => {
-  it('leaves type undefined when --type is not given and parses --type cloud as cloud', async () => {
-    const absent = await Parser.parse([], { flags: Functions.flags });
-    const given = await Parser.parse(['--type', 'cloud'], { flags: Functions.flags });
-
-    expect(absent.flags.type).toBeUndefined();
-    expect(given.flags.type).toBe('cloud');
   });
 });
 
