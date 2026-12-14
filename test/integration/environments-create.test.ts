@@ -355,6 +355,47 @@ describe('integration: launch:env:create on the wire', () => {
     expect(sent).toEqual([]);
   });
 
+  it.each([
+    ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+  ])('prints one sentence for the message-only %s when the branch list is refused', async (code, sentence) => {
+    const sent: unknown[] = [];
+    stubCreate(sent);
+    const branches = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get('/manage/git-branches')
+      .query(true)
+      .reply(404, { errors: [{ message: code }], status: 404 });
+
+    const { error, stderr } = await onTerminal(() => runCommand(WITHOUT_BRANCH, config));
+
+    expect(branches.isDone()).toBe(true);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stderr).toBe(`error: ${sentence}\n`);
+    expect(stderr).not.toContain('launch.GIT_PROVIDER');
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+  ])('prints one sentence for the message-only %s when the create itself is refused', async (code, sentence) => {
+    projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+    hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);
+    nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get('/manage/projects/framework')
+      .query(true)
+      .reply(200, { framework: 'OTHER', buildCommand: 'npx @11ty/eleventy', outputDirectory: './_site' });
+    const create = hub().post(ENV_PATH).reply(404, { errors: [{ message: code }] });
+
+    const { error, stderr } = await runCommand(GITHUB_ARGS, config);
+
+    expect(create.isDone()).toBe(true);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stderr).toBe(`error: ${sentence}\n`);
+  });
+
   it('prints the not-found sentence when the create itself is refused for the Git provider', async () => {
     projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
     hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);

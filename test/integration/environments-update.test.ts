@@ -229,6 +229,23 @@ describe('integration: launch:env:update on the wire', () => {
     expect(stderr).not.toContain('launch.GIT_PROVIDER');
   });
 
+  it.each([
+    ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+  ])('prints one sentence for the message-only %s when a branch change is refused', async (code, sentence) => {
+    const sent: unknown[] = [];
+    reads();
+    const put = update(sent, 404, { errors: [{ message: code }], status: 404 });
+
+    const { error, stderr } = await runCommand(updateArgs('--branch', 'release'), config);
+
+    expect(put.isDone()).toBe(true);
+    expect(sent).toEqual([{ gitBranch: 'release' }]);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(sentence);
+    expect(stderr).toBe(`error: ${sentence}\n`);
+  });
+
   it('warns that --branch does not apply to a FileUpload project and sends the other fields without it', async () => {
     const sent: unknown[] = [];
     reads(uploadProjectFixture);
