@@ -1560,6 +1560,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
     await creator.create(gitRequest());
 
     expect(printed).toContain('Deployment URL: https://my-site.example.test');
+    expect(printed).not.toContain(DEPLOYMENT_LIVE);
   });
 
   it('exits 1 on a failed deployment, saying what survived and how to retry and inspect it', async () => {

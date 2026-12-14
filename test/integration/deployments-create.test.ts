@@ -568,6 +568,19 @@ describe('integration: launch:deployments:create on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
+  it('prints the Deployment URL but not the live confirmation when the deployment ends as DEPLOYED', async () => {
+    gitProject();
+    captureCreate();
+    followUp(['DEPLOYED']);
+
+    const { error, stdout } = await runCommand(createArgs('--data-dir', dataDir), config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain('Deployment URL: https://my-site.example.test');
+    expect(stdout).not.toContain('Deployment is live');
+    expect(onWire).toEqual([]);
+  });
+
   it('keeps reading the logs after LIVE and prints the lines that became readable late, each once', async () => {
     jest.spyOn(watcher, 'defaultWatchTiming').mockImplementation(() => ({ ...realWatchTiming(), sleep: async () => undefined }));
     const edge = { message: 'Deploying edge functions.', timestamp: '2026-09-25T10:00:20.000Z' };

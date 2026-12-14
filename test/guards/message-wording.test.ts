@@ -66,8 +66,6 @@ const CL_9513_FILES = [
 const OUTSIDE_APPROVED_TEXT: [string, string][] = [
   ['functions/cloud-functions.ts', 'Invalid redirect arguments. Please use a single argument URL'],
   ['functions/cloud-functions.ts', "or use a status code and URL, e.g. res.redirect(307, '/destination')."],
-  ['functions/cloud-functions.ts', "const require = (await import('node:module')).createRequire(__filename);"],
-  ['logs/logs.presenter.ts', "return `'${value.replace(/'/g,"],
 ];
 
 const QUOTES = ["'", '"', '`'];
@@ -126,10 +124,20 @@ function literalBodies(line: string): { quote: string; body: string }[] {
   return found;
 }
 
+const PATH_TOKEN = `(?:${INTERPOLATION}|[^'\\s%\\\\]*[/.~][^'\\s%\\\\]*)`;
+
+const ESCAPED_QUOTED_PATH = new RegExp(`\\\\'${PATH_TOKEN}\\\\'`);
+
+const QUOTED_PATH = new RegExp(`(?:^|[^A-Za-z0-9])'${PATH_TOKEN}'`);
+
 function putsPathInSingleQuotes(line: string): boolean {
-  return literalBodies(line).some(({ quote, body }) =>
-    quote === "'" ? /\\'[^'\s%\\]+\\'/.test(body) : /(?:^|[^A-Za-z0-9])'[^'\s%]+'/.test(body),
-  );
+  return literalBodies(line).some(({ quote, body }) => {
+    if (quote === "'") {
+      return ESCAPED_QUOTED_PATH.test(body);
+    }
+
+    return body !== `'${INTERPOLATION}'` && QUOTED_PATH.test(body);
+  });
 }
 
 const CL_9513_RULES: [string, (line: string) => boolean][] = [

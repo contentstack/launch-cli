@@ -176,6 +176,18 @@ describe('integration: launch:env:create on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
+  it('prints the Deployment URL but not the live confirmation when the deployment ends as DEPLOYED', async () => {
+    stubCreate([]);
+    stubFollowUp('DEPLOYED');
+
+    const { error, stdout } = await runCommand(GITHUB_ARGS, config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain('Deployment URL: https://production.example.test');
+    expect(stdout).not.toContain('Deployment is live');
+    expect(onWire).toEqual([]);
+  });
+
   it('confirms the deployment is live, and prints no url line, when no site url is known', async () => {
     stubCreate([]);
     stubFollowUp('LIVE', '');
