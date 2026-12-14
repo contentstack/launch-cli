@@ -47,3 +47,19 @@ describe('skippedLinkLines', () => {
     ]);
   });
 });
+
+describe('skippedLinkLines message layout agreed on CL-9511', () => {
+  it.failing('words one header line counting every skipped link, then one indented line per link naming its path and its reason', () => {
+    const lines = skippedLinkLines([
+      { path: 'shared', reason: 'outside' },
+      { path: 'self', reason: 'loop' },
+      { path: 'old.html', reason: 'broken' },
+    ]);
+
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toBe('Skipping 3 symbolic link(s):');
+    expect(lines[1]).toBe('  shared  points outside the project folder');
+    expect(lines[2]).toMatch(/^ {2}self {2}\S/);
+    expect(lines[3]).toBe('  old.html  target does not exist');
+  });
+});
