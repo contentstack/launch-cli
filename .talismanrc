@@ -18,9 +18,9 @@ fileignoreconfig:
 - filename: test/integration/manage-base-path.test.ts
   checksum: 79eb9ad420ea47d5bee8045d812c45b010bbeeafcaf5f85d11653140b0cd0db1
 - filename: src/transport/rest-client.ts
-  checksum: c503f68762078972b3977f92c62c3ffcbe19ec6f65688f62b8ab28b606a1b62d
+  checksum: 7aa96efd3e71d34f6296965ded7b94d55290b1233cdfd52d6868a9282a87e613
 - filename: src/transport/rest-client.test.ts
-  checksum: 867639fb4d6ddee725719e7c86ae62f54e79a3c1fcc1b7f612379afe4420ae4c
+  checksum: 28df133127d94ca8f2fe8ace0f00f9ff867b44ffb2de157b3775949dfd486347
 - filename: src/transport/cma-client.ts
   checksum: de2f12a970a6e020b2776ab09ed6e75e3fc879a36b8453434ad3a045609d2f3f
 - filename: src/transport/auth-strategy.test.ts
@@ -154,7 +154,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.ts
-  checksum: df8e5cd54e7913b79fe4ef2b5b1748b11f62dea9caa2d4de7ba63665e546a967
+  checksum: e489d8105e113e78c2f128249bc320b952b3e24143e60da771819f27ce9a27cd
   ignore_detectors:
     - filename
 - filename: src/environments/environment.update.prompt.test.ts
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: ea9a4cb1e927b82d28a03a8bc26a736665ac0401e770b1baa4a73818fa37f4ce
+  checksum: 019851714dea232f9a655d6fe66cc6fa2bb00d3cbb280c8f2e62837433c5cda4
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -307,7 +307,7 @@ fileignoreconfig:
 - filename: src/functions/function.errors.test.ts
   checksum: ac0a55e5bee974fefa9fb95541adba63e9a2c2c6e6c47b87c8ca1022542e75f0
 - filename: src/transport/errors.test.ts
-  checksum: 9b85da6da8615fb7513eb617f3e76e2b030ec9d69f98a388283a4527b1c0ad37
+  checksum: f033abe73c6180e9cd45a0409b63c2ef41da39f0afc91f6c3da72e4c7951a0b9
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
@@ -431,7 +431,7 @@ fileignoreconfig:
 - filename: test/fixtures/deployments-list.json
   checksum: 2f10f24dc0ceb8e85f5201b7c1530c0c540c044ef50b732cc29e07289112316e
 - filename: test/integration/deployments-get.test.ts
-  checksum: beb431ee58fbb3cf72da369514bbeede2c7358f95960979157362053f5b89789
+  checksum: bfa3a53ddfc4b4ebc08f15978d40cc98162891e76e9ada4561c6bfd2750467eb
 - filename: test/integration/deployments-list.test.ts
   checksum: c661f0bd3682ea5b0bfeed782a7c5d03ed75bd86aa1c283bb4b2bda1325bab00
 - filename: src/deployments/deployment.inputs.test.ts
@@ -501,7 +501,7 @@ fileignoreconfig:
 - filename: src/environments/environment.rules.test.ts
   checksum: 581df3caddcef5b2a85e3cec70607b4d419d3e799dc5a7d9b0392afad98f2516
 - filename: src/git/git.api.test.ts
-  checksum: 935257c1be546016147c34662b832d4815b07016b7b3b5baa2225182b67f7dc1
+  checksum: 7958167e6229911e612a6a517c714e4bb35fab93356f154ded8ff8e671634083
 - filename: src/git/git.prompt.ts
   checksum: 1a798eff484ceef3b8ba652ca346931474e2138282725d8d8145698d17939ac9
 - filename: src/git/git.provider.ts
