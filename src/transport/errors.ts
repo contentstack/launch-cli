@@ -37,8 +37,14 @@ const PERMISSION_DENIED_MESSAGE = 'Permission denied. Ask an organization admin 
 
 const FIELDS_NAMED = 3;
 
+const CLOSING_MARK = /[.!?]$/;
+
 function isGeneric(message: string | undefined): boolean {
   return message === undefined || message.trim() === '' || message.trim().toLowerCase() === GENERIC_REJECTION;
+}
+
+function withoutClosingMark(message: string | undefined): string | undefined {
+  return message?.trim().replace(CLOSING_MARK, '');
 }
 
 function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
@@ -51,7 +57,7 @@ function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
   const details = errors
     .filter((entry) => entry.field !== undefined && entry.code !== undefined)
     .slice(0, FIELDS_NAMED)
-    .map((entry) => (isGeneric(entry.message) ? `${entry.field} is not valid` : entry.message?.trim()));
+    .map((entry) => (isGeneric(entry.message) ? `${entry.field} is not valid` : withoutClosingMark(entry.message)));
 
   return details.length === 0 ? undefined : `The request was not accepted: ${asSentence(details.join('; '))}`;
 }
