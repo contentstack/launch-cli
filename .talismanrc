@@ -32,7 +32,7 @@ fileignoreconfig:
 - filename: src/core/service-context.test.ts
   checksum: b9d5a3f355966cefceed66885634100a6657967bb087f60ac23bd98681b188fa
 - filename: src/core/rules.test.ts
-  checksum: bc680161381079cdff2cd55b7b17716bfd33e89feb0b672e75509a72f8cd06b7
+  checksum: 4d45c6a78dd46a5fdac4e1294fb4a87fc506e89ebe7c61f351f28bb716dfe253
 - filename: src/core/inputs.test.ts
   checksum: c5b4be7a0aa2f0878153f062e1500b2bdbd53bdd2d84bb7c13c731db3c3699c4
 - filename: .husky/secrets-scan.sh
@@ -84,7 +84,6 @@ fileignoreconfig:
   checksum: 5d5e93f6e9ea06a47984b47e586ba30085740652b49dc304df5d9c0af6ff8253
   allowed_patterns:
     - "keyof ProjectUpdate"
-  checksum: f71d5aebf68654e2853a7cbcd6e7b15efd1c22f4db43b142021301bd36df3849
 - filename: src/projects/project.presenter.test.ts
   checksum: 14fd5e8a4be21c470c3e9b9fbb91d0864ea4ed844920c916573b13b6bb0c8715
   allowed_patterns:
@@ -96,7 +95,6 @@ fileignoreconfig:
   allowed_patterns:
     - "the caller passes neither"
     - "the caller must pass a uid instead"
-  checksum: caeeca001dd8e490a7a3c33c3fe853f74af02b8db9f6d0391d6c2a97985700aa
 - filename: src/uploads/uploads.api.test.ts
   allowed_patterns:
     - "formFieldKey"
@@ -157,7 +155,6 @@ fileignoreconfig:
   checksum: 56aad30b258ea31398e0ce0f1539c2913baa944921aa950376e1adc871e8c606
   ignore_detectors:
     - filename
-  checksum: 7278ad3ffae9d6807d43b3c1bb997b30f74b3a1017b74722f7b4ff5e0bb57b21
 - filename: src/environments/environment.rules.ts
   checksum: 9249178e6c5e0aba5e4ce33e67186acc3207bc0366a64ad9fd83b5f502eaf423
   ignore_detectors:
@@ -253,7 +250,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 6133de7b6f987db287fb9ca0eb5f677bf5612d5d277367eb2519e6fa09e474ec
+  checksum: edcc2e11ea34631bc7a552f33956fa435de54923b242a634787f92050d09cfb4
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -316,7 +313,7 @@ fileignoreconfig:
 - filename: src/functions/function.errors.test.ts
   checksum: ac0a55e5bee974fefa9fb95541adba63e9a2c2c6e6c47b87c8ca1022542e75f0
 - filename: src/transport/errors.test.ts
-  checksum: 9338a57eba2f4753ae47beee9c9188c163d901b940404b0d7e1e7bc0a692a8e4
+  checksum: 9340a137c006fa67fb1667c0e3b5d10ce4b247c797174f87783b434a5230ee75
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
