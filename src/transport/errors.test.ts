@@ -77,6 +77,31 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid; c is bad.');
   });
 
+  it('drops the closing full stop of a service detail so the joined list never reads "long.; c"', () => {
+    const error = parseErrorEnvelope(400, {
+      errors: [
+        { name: { code: 'x', message: 'Bad request' } },
+        { description: { code: 'y', message: 'Description is too long.' } },
+        { c: { code: 'z', message: 'Bad request' } },
+      ],
+    });
+
+    expect(error.message).toBe(
+      'The request was not accepted: name is not valid; Description is too long; c is not valid.',
+    );
+  });
+
+  it.each([
+    ['Name is wrong!', 'Name is wrong'],
+    ['Is name wrong?', 'Is name wrong'],
+  ])('ends the service detail %j with one full stop, reading %j', (message, shown) => {
+    const error = parseErrorEnvelope(400, {
+      errors: [{ a: { code: 'x', message: 'Bad request' } }, { name: { code: 'y', message } }],
+    });
+
+    expect(error.message).toBe(`The request was not accepted: a is not valid; ${shown}.`);
+  });
+
   it.each([['Bad request'], ['bad request'], [' Bad request '], ['']])(
     'treats %j as the generic message and says the field is not valid',
     (message) => {
@@ -235,23 +260,27 @@ describe('parseErrorEnvelope', () => {
     expect(messageForCode(MESSAGES, 'launch.NOT.LISTED')).toBeUndefined();
   });
 
-  it('uses the message of a trailing-star key for any code under its prefix', () => {
+  it.each([
+    ['a code directly under the prefix', 'launch.RESOURCE.ANYTHING', 'That resource could not be used.'],
+    ['a code nested under the prefix', 'launch.RESOURCE.NESTED.CODE', 'That resource could not be used.'],
+    ['a code outside the prefix', 'launch.OTHER.ANYTHING', undefined],
+    ['the prefix without its trailing dot', 'launch.RESOURCE', undefined],
+  ])('answers %s from a trailing-star entry', (_case, code, expected) => {
     const messages = { 'launch.RESOURCE.*': 'That resource could not be used.' };
 
-    expect(messageForCode(messages, 'launch.RESOURCE.ANYTHING')).toBe('That resource could not be used.');
-    expect(messageForCode(messages, 'launch.RESOURCE.NESTED.CODE')).toBe('That resource could not be used.');
-    expect(messageForCode(messages, 'launch.OTHER.ANYTHING')).toBeUndefined();
-    expect(messageForCode(messages, 'launch.RESOURCE')).toBeUndefined();
+    expect(messageForCode(messages, code)).toBe(expected);
   });
 
-  it('prefers the exact code over a trailing-star key that also covers it', () => {
+  it.each([
+    ['the exact code', 'launch.RESOURCE.GONE', 'That resource is gone.'],
+    ['another code under the same prefix', 'launch.RESOURCE.OTHER', 'That resource could not be used.'],
+  ])('prefers the exact code over a trailing-star entry for %s', (_case, code, expected) => {
     const messages = {
       'launch.RESOURCE.*': 'That resource could not be used.',
       'launch.RESOURCE.GONE': 'That resource is gone.',
     };
 
-    expect(messageForCode(messages, 'launch.RESOURCE.GONE')).toBe('That resource is gone.');
-    expect(messageForCode(messages, 'launch.RESOURCE.OTHER')).toBe('That resource could not be used.');
+    expect(messageForCode(messages, code)).toBe(expected);
   });
 
   it('uses a mapped message for a second listed code', () => {
