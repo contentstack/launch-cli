@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 0fce2ed039456b4e3383a346e740826b1ec53a31d755413d9f9135a0583ab74a
+  checksum: 8662c6f8bafed31f052cd368058dc12416d9a76efff37075e3b80ef3c1d8b08f
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -445,7 +445,7 @@ fileignoreconfig:
 - filename: src/deployments/deployment.presenter.test.ts
   checksum: e58d6ee3dd2ac560e94bf513a8561160c170cc7b973003c433f7a57538efdb13
 - filename: test/integration/deployments-create.test.ts
-  checksum: 49d26e57f8b29823ccf40a339bb6872ed9ac804a85c0095754a4767ff4a106b3
+  checksum: 282c1a34ec42284c7bdc90be84f73d22e533b9f3f1729dd3f7f869bfd5252100
 - filename: src/deployments/deployment.watcher.test.ts
   checksum: b04213c987716247cfb4f1ccac37ba96f0c9a73b4564bd45b4da8ee5def0b9ca
 - filename: src/deployments/deployment.create.ts
