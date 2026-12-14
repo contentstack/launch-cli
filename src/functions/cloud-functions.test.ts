@@ -176,7 +176,7 @@ describe('CloudFunctions serve directory handling', () => {
 
     await expect(cloudFunctions.serve(await freePort())).rejects.toMatchObject({
       name: 'FunctionsDirectoryNotFound',
-      message: `No functions directory found at '${workspace}'.`,
+      message: `No functions directory found at "${workspace}".`,
     });
     expect(startedServers).toHaveLength(0);
   });
@@ -187,10 +187,10 @@ describe('CloudFunctions serve directory handling', () => {
 
     await cloudFunctions.serve(await freePort());
 
-    expect(loggedLines).toContain('No Serverless functions detected.');
+    expect(loggedLines).toContain('No cloud functions found.');
     expect(exitCodes).toEqual([]);
     expect(startedServers).toHaveLength(0);
-    expect(loggedLines).not.toContain('Detected Serverless Functions:');
+    expect(loggedLines).not.toContain('Cloud functions found:');
   });
 
   it('ignores proxy edge files and unsupported extensions', async () => {
@@ -201,7 +201,7 @@ describe('CloudFunctions serve directory handling', () => {
 
     await cloudFunctions.serve(await freePort());
 
-    expect(loggedLines).toContain('No Serverless functions detected.');
+    expect(loggedLines).toContain('No cloud functions found.');
     expect(exitCodes).toEqual([]);
     expect(startedServers).toHaveLength(0);
   });
@@ -213,7 +213,7 @@ describe('CloudFunctions serve directory handling', () => {
 
     await cloudFunctions.serve(await freePort());
 
-    expect(loggedLines).toContain('No Serverless functions detected.');
+    expect(loggedLines).toContain('No cloud functions found.');
     expect(exitCodes).toEqual([]);
     expect(startedServers).toHaveLength(0);
   });
@@ -222,7 +222,7 @@ describe('CloudFunctions serve directory handling', () => {
     const cloudFunctions = new CloudFunctions('../../absent-project');
 
     await expect(cloudFunctions.serve(await freePort())).rejects.toMatchObject({
-      message: 'No functions directory found at \'../../absent-project\'.',
+      message: 'No functions directory found at "../../absent-project".',
     });
   });
 });
@@ -238,10 +238,10 @@ describe('CloudFunctions serve routing', () => {
     expect(response.status).toBe(200);
     expect(JSON.parse(response.body)).toEqual({ ok: true });
     expect(loggedLines).toEqual([
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /hello',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -252,7 +252,7 @@ describe('CloudFunctions serve routing', () => {
     const { port } = server.address() as AddressInfo;
 
     expect(port).not.toBe(0);
-    expect(loggedLines).toContain(`Serving Cloud Functions at http://localhost:${port}`);
+    expect(loggedLines).toContain(`Serving cloud functions at http://localhost:${port}`);
   });
 
   it('colours the serving url cyan when stdout is a terminal', async () => {
@@ -271,7 +271,7 @@ describe('CloudFunctions serve routing', () => {
       }
     }
 
-    expect(loggedLines).toContain(`Serving Cloud Functions at \u001b[36mhttp://localhost:${port}\u001b[39m`);
+    expect(loggedLines).toContain(`Serving cloud functions at \u001b[36mhttp://localhost:${port}\u001b[39m`);
   });
 
   it('serves a commonjs default export', async () => {
@@ -692,11 +692,11 @@ describe('CloudFunctions serve routing', () => {
 
     expect(loggedLines).toEqual([
       'warn: functions/lib/db.js imports config.js, which is outside functions/ and will not be available when deployed.',
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /a',
       '  λ /b',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -711,10 +711,10 @@ describe('CloudFunctions serve routing', () => {
     expect(loggedLines).toEqual([
       'warn: functions/a.js imports other.js, which is outside functions/ and will not be available when deployed.',
       'warn: functions/a.js imports config.js, which is outside functions/ and will not be available when deployed.',
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /a',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -730,10 +730,10 @@ describe('CloudFunctions serve routing', () => {
 
     expect(loggedLines).toEqual([
       'warn: functions/dyn.js imports config.js, which is outside functions/ and will not be available when deployed.',
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /dyn',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -749,10 +749,10 @@ describe('CloudFunctions serve routing', () => {
 
     expect(loggedLines).toEqual([
       'warn: functions/cjs.js imports config.js, which is outside functions/ and will not be available when deployed.',
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /cjs',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -769,10 +769,10 @@ describe('CloudFunctions serve routing', () => {
 
     expect(response.body).toBe('inside');
     expect(loggedLines).toEqual([
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /dots',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 
@@ -790,10 +790,10 @@ describe('CloudFunctions serve routing', () => {
 
     expect(response.body).toBe('from package');
     expect(loggedLines).toEqual([
-      'Detected Serverless Functions:',
+      'Cloud functions found:',
       '  λ /pkg',
       '',
-      `Serving Cloud Functions at http://localhost:${port}`,
+      `Serving cloud functions at http://localhost:${port}`,
     ]);
   });
 

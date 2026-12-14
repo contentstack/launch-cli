@@ -520,11 +520,11 @@ The approved differences from V1 are these, and only these:
 
 - **Errors go to stderr.** An invalid port is recorded in `logs/error.log`, and the command
   awaits `logger.flush()` so the record is on disk before the process exits. It then calls
-  `this.error(message, { exit: EXIT_RUNTIME })`, so `Invalid port number. Please provide a
-  valid port number between 0 and 65535.` prints **once** on stderr through the shared failure
+  `this.error(message, { exit: EXIT_RUNTIME })`, so `Invalid port number. Use a port between 0
+  and 65535.` prints **once** on stderr through the shared failure
   path, coloured only on a TTY. The project error logger (`src/functions/function.logger.ts`)
-  writes only to the file and has no `Console` transport. A `--data-dir` that does not exist,
-  or that is a file, fails the same way before the logger is built.
+  writes only to the file and has no `Console` transport. A `--data-dir` that does not exist
+  (`--data-dir "<path>" does not exist.`), or that is a file, fails the same way before the logger is built.
 - **A port is decimal digits only**, 0-65535. A `--port` that is hex, exponent, signed,
   space-padded, empty or whitespace, and a whitespace `PORT`, are rejected through that same
   exit-1 path; an empty `PORT` counts as unset and falls through to 3000. V1 read `0x10` as 16 and
@@ -779,6 +779,14 @@ CLI-wide one; the scan-limit error each raises carries its own wording.
   service's own message; it never reads the code.
 - Every table cell is stripped of control characters and line breaks by `renderTable`, and the presenter shows
   only the first line of a commit message, truncated to 72 characters.
+- `deployments:cancel` waits for the cancel to take effect (`DeploymentCancel`, `src/deployments/deployment.cancel.ts`).
+  After the request it prints `Cancel requested for deployment "<uid>". Waiting for it to stop...` and polls through
+  `DeploymentFollower.waitUntilEnded`, with the same timing and 20-minute limit as a deploy, until the deployment is
+  `CANCELLED`, then prints the success line. A deployment that ends in any other final state (it finished first)
+  exits 1 saying so with that status; a wait that runs out exits 1 with `is still <status> after 20 minutes` and the
+  `deployments:get` command; Ctrl-C stops waiting, says the cancel continues on Launch and exits 3, as `rollback` does.
+- A status inside a sentence is a plain lowercase word (`is still deploying`, `was canceled`, `was skipped`); the
+  tables keep the API's upper-case STATUS.
 
 **The deployment wait/stream loop.** `src/deployments/deployment.watcher.ts` polls a deployment to a
 terminal state and is the single place any command waits on one. `POST /projects` creates the
@@ -825,7 +833,8 @@ any colour codes the build server put in the message stripped (`stripVTControlCh
 shade, and in green when stdout is a terminal (`styled` in `src/core/style.ts`, plain ANSI codes gated on `outputIsTTY`;
 redirected output stays free of escape codes). Once `POST /projects` succeeds, before the config file is
 written or anything is watched, create prints the green `✔ Project created successfully.`
-(`projectCreatedLine`); a failed create never prints it. On success create then prints V1's
+(`projectCreatedLine`); a failed create never prints it. On success create then prints `✔ Deployment is live.` (`DeploymentFollower.announceLive`, also
+for `deployments:create` and `env:create`, with or without a known url) and, when a url is known, V1's
 `Deployment URL: <url>` line - label bold, url blue on a terminal - before the project summary,
 waits `SITE_OPEN_DELAY_MS` (six seconds, V1's wait, because a site opened the moment it reports
 live can still answer "site not reachable") and opens that url in the browser, terminal or not, as V1

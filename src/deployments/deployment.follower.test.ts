@@ -83,6 +83,32 @@ describe('DeploymentFollower.waitUntilLive', () => {
   });
 });
 
+describe('DeploymentFollower.waitUntilEnded', () => {
+  it.each([['CANCELLED'], ['LIVE'], ['FAILED'], ['SKIPPED']])(
+    'polls through the in-flight statuses until the deployment ends as %s, and reads no build logs',
+    async (ending) => {
+      const { follower, polled, logged, timeline } = harness({ statuses: ['QUEUED', 'DEPLOYING', ending] });
+
+      const outcome = await follower.waitUntilEnded(SCOPE);
+
+      expect(outcome).toEqual(expect.objectContaining({ status: ending }));
+      expect(polled).toEqual([SCOPE, SCOPE, SCOPE]);
+      expect(logged).toEqual([]);
+      expect(timeline).toEqual(['sleep 1000', 'sleep 2000']);
+    },
+  );
+
+  it('hands the stop signal to the wait so an already stopped wait never polls', async () => {
+    const { follower, polled } = harness();
+    const reason = new Error('interrupted');
+    const controller = new AbortController();
+    controller.abort(reason);
+
+    await expect(follower.waitUntilEnded(SCOPE, controller.signal)).rejects.toBe(reason);
+    expect(polled).toEqual([]);
+  });
+});
+
 describe('DeploymentFollower.watch stopped from outside', () => {
   it('hands the stop signal to the wait loop so an already stopped wait never polls', async () => {
     const { follower, polled, logged } = harness();
@@ -103,6 +129,7 @@ describe('DeploymentFollower.announceLive', () => {
     await follower.announceLive({ uid: 'd1', deploymentUrl: 'site.example.test' });
 
     expect(timeline).toEqual([
+      'print ✔ Deployment is live.',
       'print Deployment URL: https://site.example.test',
       `sleep ${SITE_OPEN_DELAY_MS}`,
       'open https://site.example.test',
@@ -114,7 +141,7 @@ describe('DeploymentFollower.announceLive', () => {
 
     await follower.announceLive({ uid: 'd1' }, [{}, { url: 'custom.example.test' }, { url: 'other.example.test' }]);
 
-    expect(timeline).toEqual(['print Deployment URL: https://custom.example.test']);
+    expect(timeline).toEqual(['print ✔ Deployment is live.', 'print Deployment URL: https://custom.example.test']);
   });
 
   it('never announces the preview url, a screenshot image, and uses the domain when the deployment url is empty', async () => {
@@ -125,18 +152,19 @@ describe('DeploymentFollower.announceLive', () => {
     ]);
 
     expect(timeline).toEqual([
+      'print ✔ Deployment is live.',
       'print Deployment URL: https://www.example.com',
       `sleep ${SITE_OPEN_DELAY_MS}`,
       'open https://www.example.com',
     ]);
   });
 
-  it('prints nothing and opens nothing when there is no url to show', async () => {
+  it('still confirms the deployment is live, and opens nothing, when there is no url to show', async () => {
     const { follower, timeline } = harness();
 
     await follower.announceLive({ uid: 'd1' }, [{}]);
 
-    expect(timeline).toEqual([]);
+    expect(timeline).toEqual(['print ✔ Deployment is live.']);
   });
 
   it('neither waits nor opens anything when there is no browser to open', async () => {
@@ -144,6 +172,6 @@ describe('DeploymentFollower.announceLive', () => {
 
     await follower.announceLive({ uid: 'd1', deploymentUrl: 'https://site.example.test' });
 
-    expect(timeline).toEqual(['print Deployment URL: https://site.example.test']);
+    expect(timeline).toEqual(['print ✔ Deployment is live.', 'print Deployment URL: https://site.example.test']);
   });
 });

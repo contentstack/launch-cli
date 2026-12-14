@@ -286,7 +286,7 @@ describe('integration: launch:deployments:rollback on the wire', () => {
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe(
-      `Deployment "${DEPLOYMENT_UID}" is still ARCHIVED after 20 minutes.\n` +
+      `Deployment "${DEPLOYMENT_UID}" is still archived after 20 minutes.\n` +
         'To check whether the rollback completed, run:\n' +
         `  csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
         `--deployment ${DEPLOYMENT_UID}`,

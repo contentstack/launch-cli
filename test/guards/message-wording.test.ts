@@ -14,6 +14,7 @@ const CL_9513_FILES = [
   'commands/launch/deployments/rollback.ts',
   'commands/launch/env/delete.ts',
   'commands/launch/env/update.ts',
+  'commands/launch/functions/serve.ts',
   'commands/launch/projects/delete.ts',
   'commands/launch/site/open.ts',
   'commands/launch/variables/unset.ts',
@@ -22,8 +23,10 @@ const CL_9513_FILES = [
   'core/prompt.ts',
   'core/region.ts',
   'core/rules.ts',
+  'deployments/deployment.cancel.ts',
   'deployments/deployment.create.ts',
   'deployments/deployment.errors.ts',
+  'deployments/deployment.follower.ts',
   'deployments/deployment.presenter.ts',
   'deployments/deployment.prompt.ts',
   'environments/environment.builder.ts',
@@ -33,8 +36,12 @@ const CL_9513_FILES = [
   'environments/environment.update.prompt.ts',
   'environments/environment.update.ts',
   'environments/frameworks.ts',
+  'functions/cloud-functions.ts',
+  'functions/function.errors.ts',
+  'functions/function.logger.ts',
   'git/git.errors.ts',
   'git/git.presenter.ts',
+  'logs/logs.presenter.ts',
   'organizations/organization.prompt.ts',
   'projects/project.create.ts',
   'projects/project.errors.ts',
@@ -50,6 +57,13 @@ const CL_9513_FILES = [
   'variables/variable.chooser.ts',
   'variables/variable.summary.ts',
   'variables/variable.unset.ts',
+];
+
+const OUTSIDE_APPROVED_TEXT: [string, string][] = [
+  ['functions/cloud-functions.ts', 'Invalid redirect arguments. Please use a single argument URL'],
+  ['functions/cloud-functions.ts', "or use a status code and URL, e.g. res.redirect(307, '/destination')."],
+  ['functions/cloud-functions.ts', "const require = (await import('node:module')).createRequire(__filename);"],
+  ['logs/logs.presenter.ts', "return `'${value.replace(/'/g,"],
 ];
 
 const QUOTES = ["'", '"', '`'];
@@ -143,7 +157,11 @@ describe('guard: user-facing wording follows one style', () => {
         source.text.split('\n').flatMap((text, index) => {
           const line = text.trim();
 
-          return COMMENT_LINE.test(line) || !breaks(line) ? [] : [{ path: source.path, line: index + 1, text: line }];
+          const exempt = OUTSIDE_APPROVED_TEXT.some(([path, fragment]) => path === source.path && line.includes(fragment));
+
+          return COMMENT_LINE.test(line) || exempt || !breaks(line)
+            ? []
+            : [{ path: source.path, line: index + 1, text: line }];
         }),
       )
       .map(describeOccurrence);

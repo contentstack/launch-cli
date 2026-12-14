@@ -11,7 +11,7 @@ import Functions from './serve';
 
 jest.mock('../../../functions');
 
-const INVALID_PORT_MESSAGE = 'Invalid port number. Please provide a valid port number between 0 and 65535.';
+const INVALID_PORT_MESSAGE = 'Invalid port number. Use a port between 0 and 65535.';
 
 const loggedMessages: string[] = [];
 const constructedWith: string[] = [];
@@ -178,7 +178,10 @@ describe('launch:functions:serve init', () => {
     const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
 
     expect(failure).toBeInstanceOf(Errors.CLIError);
-    expect(failure).toMatchObject({ message: 'Provided base path is not valid', oclif: { exit: EXIT_RUNTIME } });
+    expect(failure).toMatchObject({
+      message: `--data-dir "${missing}" does not exist.`,
+      oclif: { exit: EXIT_RUNTIME },
+    });
     expect(exit).not.toHaveBeenCalled();
     expect(stdout).toEqual([]);
     expect(existsSync(missing)).toBe(false);

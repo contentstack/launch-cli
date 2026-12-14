@@ -54,7 +54,7 @@ export class Logger {
     if (!existsSync(config.projectBasePath)) {
       winston
         .createLogger({ transports: [new winston.transports.Console({ format: this.consoleFormat, level: 'error' })] })
-        .error('Provided base path is not valid');
+        .error(`--data-dir "${config.projectBasePath}" does not exist.`);
       process.exit(1);
     }
   }

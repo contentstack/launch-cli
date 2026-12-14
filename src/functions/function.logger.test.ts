@@ -154,7 +154,7 @@ describe('function logger', () => {
 
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(1);
-    expect(stdout).toEqual(['\u001b[31merror: Provided base path is not valid\u001b[39m\n']);
+    expect(stdout).toEqual([`\u001b[31merror: --data-dir "${missing}" does not exist.\u001b[39m\n`]);
     expect(existsSync(missing)).toBe(false);
   });
 

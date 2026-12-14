@@ -385,7 +385,8 @@ describe('integration: launch:projects:create on the wire', () => {
     const first = lines.indexOf('2026-09-25 10:00:00.123:  Installing dependencies...');
     expect(first).toBeGreaterThan(-1);
     expect(lines[first + 1]).toBe('2026-09-25 10:00:09.000:  Deployed successfully');
-    expect(lines[first + 2]).toBe('Deployment URL: https://my-site.example.test');
+    expect(lines[first + 2]).toBe('\u2714 Deployment is live.');
+    expect(lines[first + 3]).toBe('Deployment URL: https://my-site.example.test');
     expect(stdout).not.toContain('Could not read the deployment logs');
     expect(onWire).toEqual([]);
   });

@@ -5,11 +5,14 @@ import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import nock from 'nock';
 
+import * as watcher from '../../src/deployments/deployment.watcher';
 import getFixture from '../fixtures/deployment-get.json';
 import notFoundFixture from '../fixtures/deployment-not-found.json';
 import { answerPrompts, CTRL_C, onTerminal, pretendTerminal, stubPrompts } from '../support/terminal';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
 import { projectOwnership } from '../support/project-ownership';
+
+const realWatchTiming = watcher.defaultWatchTiming;
 
 const LAUNCH_HUB_URL = 'https://launch-api.integration.test';
 const ORG_UID = 'blt4d9e2a7c1f6b3085';
@@ -98,6 +101,20 @@ function listing(page: unknown = LISTED): nock.Scope {
   return hub().get(DEPLOYMENTS).query({ limit: 100, skip: 0 }).reply(200, page as nock.Body);
 }
 
+const REQUESTED = `Cancel requested for deployment "${DEPLOYMENT_UID}". Waiting for it to stop...\n`;
+const CANCELED = `✔ Deployment "${DEPLOYMENT_UID}" canceled successfully.\n`;
+const CHECK_HINT =
+  `  csdx launch:deployments:get --org ${ORG_UID} --project ${PROJECT_UID} --env ${ENV_UID} ` +
+  `--deployment ${DEPLOYMENT_UID}`;
+
+function afterCancel(...statuses: string[]): nock.Scope[] {
+  return statuses.map((status) =>
+    hub()
+      .get(`${DEPLOYMENTS}/${DEPLOYMENT_UID}`)
+      .reply(200, { deployment: { ...getFixture.deployment, status } }),
+  );
+}
+
 const IN_FLIGHT_FIXTURE = { deployment: { ...getFixture.deployment, status: 'DEPLOYING' } };
 
 function lookup(body: unknown = IN_FLIGHT_FIXTURE): nock.Scope {
@@ -118,6 +135,10 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     routeConsoleLogToStdout();
     jest.spyOn(configHandler, 'get').mockImplementation((key: string) => CONFIG[key]);
     jest.spyOn(authHandler, 'compareOAuthExpiry').mockResolvedValue(undefined);
+    jest.spyOn(watcher, 'defaultWatchTiming').mockImplementation(() => ({
+      ...realWatchTiming(),
+      sleep: async () => undefined,
+    }));
   });
 
   afterEach(() => {
@@ -147,6 +168,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
       order.push('cancel');
       headers.push(request.headers);
     });
+    const [stopped] = afterCancel('CANCELLED');
     const prompts = answerPrompts({});
 
     const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID, '--yes'), config);
@@ -157,7 +179,82 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(bodies).toEqual(['""']);
     expect(headers[0]['content-type']).toBeUndefined();
     expect(prompts.messages).toEqual([]);
-    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" canceled successfully.\n`);
+    expect(stopped.isDone()).toBe(true);
+    expect(stdout).toBe(`${REQUESTED}${CANCELED}`);
+    expect(onWire).toEqual([]);
+  });
+
+  it('keeps polling while the deployment is still running and reports the cancel only once it is CANCELLED', async () => {
+    lookup();
+    cancelScope().post(CANCEL_PATH).reply(200, getFixture);
+    const polls = afterCancel('DEPLOYING', 'DEPLOYING', 'CANCELLED');
+
+    const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID, '--yes'), config);
+
+    expect(error).toBeUndefined();
+    expect(polls.every((scope) => scope.isDone())).toBe(true);
+    expect(stdout).toBe(`${REQUESTED}${CANCELED}`);
+    expect(onWire).toEqual([]);
+  });
+
+  it('exits 1 pointing at deployments:get, and never claims success, when the deployment is still running as the wait ends', async () => {
+    jest.spyOn(watcher, 'defaultWatchTiming').mockImplementation(() => ({
+      ...realWatchTiming(),
+      sleep: async () => undefined,
+      timeoutMs: 1,
+    }));
+    lookup();
+    cancelScope().post(CANCEL_PATH).reply(200, getFixture);
+    afterCancel('DEPLOYING');
+
+    const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID, '--yes'), config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(
+      `Deployment "${DEPLOYMENT_UID}" is still deploying after 20 minutes.\nTo check its status, run:\n${CHECK_HINT}`,
+    );
+    expect(stdout).toBe(REQUESTED);
+    expect(onWire).toEqual([]);
+  });
+
+  it.each([
+    ['LIVE', 'live'],
+    ['FAILED', 'failed'],
+  ])('exits 1 saying the cancel did not take effect when the deployment finished first as %s', async (status, word) => {
+    lookup();
+    cancelScope().post(CANCEL_PATH).reply(200, getFixture);
+    afterCancel('DEPLOYING', status);
+
+    const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID, '--yes'), config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(`Deployment "${DEPLOYMENT_UID}" was not canceled: it finished first with status ${word}.`);
+    expect(stdout).toBe(REQUESTED);
+    expect(onWire).toEqual([]);
+  });
+
+  it('stops waiting on Ctrl-C, exits 3 saying the cancel continues on Launch, and never claims success', async () => {
+    jest.spyOn(watcher, 'defaultWatchTiming').mockImplementation(() => ({
+      ...realWatchTiming(),
+      sleep: async () => {
+        process.emit('SIGINT');
+      },
+    }));
+    lookup();
+    cancelScope().post(CANCEL_PATH).reply(200, getFixture);
+    const [first, second] = afterCancel('DEPLOYING', 'CANCELLED');
+
+    const { error, stdout } = await runCommand(args('--deployment', DEPLOYMENT_UID, '--yes'), config);
+
+    expect(error?.oclif?.exit).toBe(3);
+    expect(error?.message).toBe(
+      `Stopped waiting. The cancel request for deployment "${DEPLOYMENT_UID}" was sent and continues on Launch.\n` +
+        `To check its status, run:\n${CHECK_HINT}`,
+    );
+    expect(first.isDone()).toBe(true);
+    expect(second.isDone()).toBe(false);
+    expect(stdout).toBe(REQUESTED);
+    expect(process.listenerCount('SIGINT')).toBe(0);
     expect(onWire).toEqual([]);
   });
 
@@ -235,6 +332,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
   it('posts exactly once and exits 0 when the user says yes at the prompt', async () => {
     lookup();
     const cancel = cancelScope().post(CANCEL_PATH).once().reply(200, getFixture);
+    afterCancel('CANCELLED');
     const prompts = answerPrompts({ [QUESTION]: true });
 
     const { error, stdout } = await onTerminal(() => runCommand(args('--deployment', DEPLOYMENT_UID), config));
@@ -242,7 +340,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(error).toBeUndefined();
     expect(prompts.messages).toEqual([QUESTION]);
     expect(cancel.isDone()).toBe(true);
-    expect(stdout).toBe(`✔ Deployment "${DEPLOYMENT_UID}" canceled successfully.\n`);
+    expect(stdout).toBe(`${REQUESTED}${CANCELED}`);
     expect(onWire).toEqual([]);
   });
 
@@ -339,6 +437,9 @@ describe('integration: launch:deployments:cancel on the wire', () => {
       .get(`${DEPLOYMENTS}/${QUEUED_UID}`)
       .reply(200, { deployment: { uid: QUEUED_UID, status: 'QUEUED' } });
     const cancel = cancelScope().post(`${DEPLOYMENTS}/${QUEUED_UID}/cancel`).reply(200, {});
+    hub()
+      .get(`${DEPLOYMENTS}/${QUEUED_UID}`)
+      .reply(200, { deployment: { uid: QUEUED_UID, status: 'CANCELLED' } });
     const question = `Are you sure you want to cancel deployment "${QUEUED_UID}"?`;
     const prompts = answerPrompts({ 'Choose a deployment to cancel': QUEUED_UID, [question]: true });
 
@@ -356,7 +457,10 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     expect(listed.isDone()).toBe(true);
     expect(found.isDone()).toBe(true);
     expect(cancel.isDone()).toBe(true);
-    expect(stdout).toBe(`✔ Deployment "${QUEUED_UID}" canceled successfully.\n`);
+    expect(stdout).toBe(
+      `Cancel requested for deployment "${QUEUED_UID}". Waiting for it to stop...\n` +
+        `✔ Deployment "${QUEUED_UID}" canceled successfully.\n`,
+    );
     expect(onWire).toEqual([]);
   });
 
@@ -364,6 +468,7 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     lookup();
     const listed = hub().get(DEPLOYMENTS).query({ limit: 100, skip: 0 }).reply(200, LISTED);
     cancelScope().post(CANCEL_PATH).reply(200, {});
+    afterCancel('CANCELLED');
     const prompts = answerPrompts({ [QUESTION]: true });
 
     const { error } = await onTerminal(() => runCommand(args('--deployment', DEPLOYMENT_UID), config));
@@ -403,6 +508,9 @@ describe('integration: launch:deployments:cancel on the wire', () => {
     projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
     hub().get(`${DEPLOYMENTS}/${QUEUED_UID}`).reply(200, { deployment: { uid: QUEUED_UID, status: 'QUEUED' } });
     cancelScope().post(`${DEPLOYMENTS}/${QUEUED_UID}/cancel`).reply(200, {});
+    hub()
+      .get(`${DEPLOYMENTS}/${QUEUED_UID}`)
+      .reply(200, { deployment: { uid: QUEUED_UID, status: 'CANCELLED' } });
     const prompts = answerPrompts({
       'Choose a deployment to cancel': QUEUED_UID,
       [`Are you sure you want to cancel deployment "${QUEUED_UID}"?`]: true,

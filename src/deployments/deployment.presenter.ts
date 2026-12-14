@@ -27,6 +27,10 @@ export function deploymentUrlOf(deployment: Deployment): string | undefined {
   return webUrlOf(deployment.deploymentUrl);
 }
 
+export function deploymentLiveLine(outputIsTTY: boolean): string {
+  return styled('\u2714 Deployment is live.', 'green', outputIsTTY);
+}
+
 export function deploymentUrlLine(url: string, outputIsTTY: boolean): string {
   return `${styled('Deployment URL:', 'bold', outputIsTTY)} ${styled(url, 'cyan', outputIsTTY)}`;
 }
@@ -149,6 +153,16 @@ export interface FirstDeploymentFailure {
   timedOut?: boolean;
 }
 
+const OUTCOME_WORDS: Record<string, string> = {
+  FAILED: 'failed',
+  CANCELLED: 'was canceled',
+  SKIPPED: 'was skipped',
+};
+
+export function statusWord(status: string): string {
+  return status.toLowerCase();
+}
+
 function escapedForDoubleQuotes(value: string): string {
   return value.replace(/[\\"$`]/g, '\\$&');
 }
@@ -185,7 +199,7 @@ export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): 
 
   if (failure.timedOut === true) {
     return (
-      `${subject} is still ${failure.status} after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes.` +
+      `${subject} is still ${statusWord(failure.status)} after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes.` +
       `${createdSentence(failure, failure.createdBrief ?? failure.created)}\n` +
       `To check its status, run:\n  csdx launch:deployments:get ${scope}${environment}${deployment}`
     );
@@ -198,7 +212,7 @@ export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): 
     );
   }
 
-  const outcome = failure.status === 'FAILED' ? 'failed' : `ended with status ${failure.status}`;
+  const outcome = OUTCOME_WORDS[failure.status] ?? `ended with status ${statusWord(failure.status)}`;
 
   return (
     `${subject} ${outcome}.${createdSentence(failure, failure.createdBrief ?? failure.created)}\n` +
@@ -210,33 +224,33 @@ export function rollbackStartedLine(uid: string): string {
   return `Rollback to deployment "${uid}" started.`;
 }
 
-export interface RollbackFollowUp {
+export interface DeploymentFollowUp {
   org: string;
   project: string;
   environment: string;
   deployment: string;
 }
 
-function checkRollbackCommand(followUp: RollbackFollowUp): string {
+function checkDeploymentCommand(followUp: DeploymentFollowUp): string {
   return (
     `csdx launch:deployments:get --org ${followUp.org} --project ${followUp.project} ` +
     `--env ${followUp.environment} --deployment ${followUp.deployment}`
   );
 }
 
-export function rollbackInterruptedMessage(followUp: RollbackFollowUp): string {
+export function rollbackInterruptedMessage(followUp: DeploymentFollowUp): string {
   return (
     `Stopped waiting. The rollback to deployment "${followUp.deployment}" was not canceled ` +
     'and continues on Launch.\n' +
-    `To check its status, run:\n  ${checkRollbackCommand(followUp)}`
+    `To check its status, run:\n  ${checkDeploymentCommand(followUp)}`
   );
 }
 
 export function rollbackUnconfirmedMessage(
-  followUp: RollbackFollowUp,
+  followUp: DeploymentFollowUp,
   result: { status: string; reason?: string },
 ): string {
-  const check = `To check whether the rollback completed, run:\n  ${checkRollbackCommand(followUp)}`;
+  const check = `To check whether the rollback completed, run:\n  ${checkDeploymentCommand(followUp)}`;
 
   if (result.reason !== undefined) {
     return `The rollback to deployment "${followUp.deployment}" could not be confirmed: ${result.reason}\n${check}`;
@@ -244,7 +258,42 @@ export function rollbackUnconfirmedMessage(
 
   const minutes = DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE;
 
-  return `Deployment "${followUp.deployment}" is still ${result.status} after ${minutes} minutes.\n${check}`;
+  const still = `is still ${statusWord(result.status)} after ${minutes} minutes.`;
+
+  return `Deployment "${followUp.deployment}" ${still}\n${check}`;
+}
+
+export function cancelRequestedLine(uid: string): string {
+  return `Cancel requested for deployment "${uid}". Waiting for it to stop...`;
+}
+
+export function cancelInterruptedMessage(followUp: DeploymentFollowUp): string {
+  return (
+    `Stopped waiting. The cancel request for deployment "${followUp.deployment}" was sent ` +
+    'and continues on Launch.\n' +
+    `To check its status, run:\n  ${checkDeploymentCommand(followUp)}`
+  );
+}
+
+export function cancelUnconfirmedMessage(
+  followUp: DeploymentFollowUp,
+  result: { status: string; reason?: string },
+): string {
+  const check = `To check its status, run:\n  ${checkDeploymentCommand(followUp)}`;
+
+  if (result.reason !== undefined) {
+    return `The cancel of deployment "${followUp.deployment}" could not be confirmed: ${result.reason}\n${check}`;
+  }
+
+  const minutes = DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE;
+
+  const still = `is still ${statusWord(result.status)} after ${minutes} minutes.`;
+
+  return `Deployment "${followUp.deployment}" ${still}\n${check}`;
+}
+
+export function cancelNotEffectiveMessage(uid: string, status: string): string {
+  return `Deployment "${uid}" was not canceled: it finished first with status ${statusWord(status)}.`;
 }
 
 export function deploymentRollbackQuestion(uid: string): string {

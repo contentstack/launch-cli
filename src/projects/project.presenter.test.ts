@@ -113,7 +113,7 @@ describe('project create presentation', () => {
     });
 
     expect(message).toBe(
-      'Deployment "d1" is still DEPLOYING after 20 minutes. ' +
+      'Deployment "d1" is still deploying after 20 minutes. ' +
         'Project "My Site" and environment "Default" were created.\n' +
         'To check its status, run:\n  csdx launch:deployments:get --org org1 --project p1 --env e1 --deployment d1',
     );

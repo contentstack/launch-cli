@@ -347,7 +347,7 @@ fileignoreconfig:
     - "-p, --password"
     - "-u, --username"
 - filename: test/integration/environments-create.test.ts
-  checksum: 6706f0bda184b531fdbea8b31a9222be943caf4cddf9a1242224a35f3f99cefa
+  checksum: 4b271d22ab7c4f3b40b3aba0579e956cba2d847fac668e50bd6aa069b679f717
 - filename: src/commands/launch/variables/list.test.ts
   checksum: 87ccb762f4931326fc50bca1c01aeb4a16d552e4dfa141d00370fdfafa4363be
 - filename: src/commands/launch/variables/set.test.ts

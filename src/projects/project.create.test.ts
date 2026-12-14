@@ -122,6 +122,7 @@ const SKIP_VARIABLES = 'Skip adding environment variables';
 const CONNECT_URL = 'https://dev11-app.csnonprod.com/#!/launch/settings/connected-accounts';
 const CONNECTION_IDENTIFIED = 'info: GitHub connection identified.';
 const PROJECT_CREATED = '\u2714 Project created successfully.';
+const DEPLOYMENT_LIVE = '\u2714 Deployment is live.';
 
 let dataDir: string;
 
@@ -426,7 +427,7 @@ describe('ProjectCreator on the GitHub path', () => {
         gitProviderMetadata: { gitProvider: 'GitHub' },
       },
     });
-    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, 'Deployment URL: https://my-site.example.test']);
+    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, DEPLOYMENT_LIVE, 'Deployment URL: https://my-site.example.test']);
   });
 
   it('sends the project description and the two toggles only when they were supplied', async () => {
@@ -827,7 +828,7 @@ describe('ProjectCreator on the GitHub path', () => {
     await creator.create(gitRequest());
 
     expect(printed).not.toContain(CONNECTION_IDENTIFIED);
-    expect(printed).toEqual([repositoryFound(), PROJECT_CREATED, 'Deployment URL: https://my-site.example.test']);
+    expect(printed).toEqual([repositoryFound(), PROJECT_CREATED, DEPLOYMENT_LIVE, 'Deployment URL: https://my-site.example.test']);
     expect(gitCalls[0]).toEqual({ org: ORG, provider: 'GitHub', namespace: 'my-org', search: 'my-repo', limit: 100, skip: 0 });
     expect(created).toHaveLength(1);
   });
@@ -1533,7 +1534,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     await creator.create(gitRequest());
 
-    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, 'Deployment URL: https://my-site.example.test']);
+    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, DEPLOYMENT_LIVE, 'Deployment URL: https://my-site.example.test']);
   });
 
   it.each([
@@ -1578,7 +1579,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(DeploymentUnsuccessfulError);
-    expect((failure as Error).message).toContain('is still DEPLOYING after 20 minutes.');
+    expect((failure as Error).message).toContain('is still deploying after 20 minutes.');
     expect((failure as Error).message).not.toContain('deployments:create');
   });
 
@@ -1702,6 +1703,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     await creator.create(gitRequest());
 
+    expect(printed).toContain(DEPLOYMENT_LIVE);
     expect(printed.join('\n')).not.toContain('Deployment URL');
     expect(printed.join('\n')).not.toContain('undefined');
   });
@@ -1713,7 +1715,8 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     expect(SITE_OPEN_DELAY_MS).toBe(6000);
     expect(opened).toEqual(['https://my-site.example.test']);
-    expect(timeline.slice(-3)).toEqual([
+    expect(timeline.slice(-4)).toEqual([
+      `print ${DEPLOYMENT_LIVE}`,
       'print Deployment URL: https://my-site.example.test',
       'sleep 6000',
       'open https://my-site.example.test',
@@ -1760,7 +1763,7 @@ describe('ProjectCreator waiting on the first deployment', () => {
 
     await creator.create(gitRequest());
 
-    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, 'Deployment URL: https://my-site.example.test']);
+    expect(printed).toEqual([CONNECTION_IDENTIFIED, repositoryFound(), PROJECT_CREATED, DEPLOYMENT_LIVE, 'Deployment URL: https://my-site.example.test']);
     expect(timeline).not.toContain(`sleep ${SITE_OPEN_DELAY_MS}`);
   });
 

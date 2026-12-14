@@ -88,14 +88,14 @@ function stubCreate(sent: unknown[]): void {
     .reply(201, { environment: { uid: ENV_UID, name: 'production' } });
 }
 
-function stubFollowUp(status: string): void {
+function stubFollowUp(status: string, deploymentUrl = 'production.example.test'): void {
   hub()
     .get(`${ENV_PATH}/${ENV_UID}/deployments`)
     .query({ limit: 1, skip: 0 })
     .reply(200, { pagination: { count: 1, limit: 1, skip: null }, deployments: [{ uid: DEPLOYMENT_UID, status: 'QUEUED' }] });
   hub()
     .get(`${ENV_PATH}/${ENV_UID}/deployments/${DEPLOYMENT_UID}`)
-    .reply(200, { deployment: { uid: DEPLOYMENT_UID, status, deploymentUrl: 'production.example.test' } });
+    .reply(200, { deployment: { uid: DEPLOYMENT_UID, status, deploymentUrl } });
   hub()
     .get(`/logs/projects/${PROJECT_UID}/environments/${ENV_UID}/deployments/${DEPLOYMENT_UID}/logs/deployment-logs`)
     .query(true)
@@ -155,8 +155,20 @@ describe('integration: launch:env:create on the wire', () => {
       },
     ]);
     expect(stdout).toContain('✔ Environment created successfully.');
-    expect(stdout).toContain('production.example.test');
+    expect(stdout).toContain('✔ Deployment is live.\nDeployment URL: https://production.example.test');
     expect(stdout).not.toContain('│');
+    expect(onWire).toEqual([]);
+  });
+
+  it('confirms the deployment is live, and prints no url line, when no site url is known', async () => {
+    stubCreate([]);
+    stubFollowUp('LIVE', '');
+
+    const { error, stdout } = await runCommand(GITHUB_ARGS, config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain('✔ Deployment is live.');
+    expect(stdout).not.toContain('Deployment URL');
     expect(onWire).toEqual([]);
   });
 

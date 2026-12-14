@@ -6,7 +6,7 @@ import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import { loadCliConfig } from '../support/oclif';
 
-const INVALID_PORT_MESSAGE = 'Invalid port number. Please provide a valid port number between 0 and 65535.';
+const INVALID_PORT_MESSAGE = 'Invalid port number. Use a port between 0 and 65535.';
 const INVALID_PORT_RECORD = `{"level":"error","message":"${INVALID_PORT_MESSAGE}"}\n`;
 const originalPort = process.env.PORT;
 

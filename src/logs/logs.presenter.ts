@@ -1,6 +1,6 @@
 import { MAX_PAGES } from '../core/constants';
 import { DEPLOYMENT_WAIT_TIMEOUT_MS } from '../deployments/deployment.watcher';
-import { clockOf, deploymentLogLine } from '../deployments/deployment.presenter';
+import { clockOf, deploymentLogLine, statusWord } from '../deployments/deployment.presenter';
 import type { Deployment } from '../deployments/types';
 import { styled } from '../core/style';
 import { isRecord } from '../core/values';
@@ -132,8 +132,10 @@ export function deploymentStatusLine(deployment: Deployment, status: string): st
 }
 
 export function logsWaitTimedOutMessage(status: string, scope: DeploymentScopeLabels, deployment: string): string {
+  const minutes = DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE;
+
   return (
-    `Timed out after ${DEPLOYMENT_WAIT_TIMEOUT_MS / MS_PER_MINUTE} minutes; the deployment is still ${status}.\n` +
+    `Timed out after ${minutes} minutes; the deployment is still ${statusWord(status)}.\n` +
     `To keep following it, run:\n  ${deploymentLogsHint(scope, deployment)}`
   );
 }
