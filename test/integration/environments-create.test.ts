@@ -63,6 +63,8 @@ const GITHUB_ARGS = [
   DATA_DIR,
 ];
 
+const WITHOUT_BRANCH = GITHUB_ARGS.filter((arg, index) => arg !== '--branch' && GITHUB_ARGS[index - 1] !== '--branch');
+
 let config: Interfaces.Config;
 let onWire: string[];
 
@@ -323,58 +325,54 @@ describe('integration: launch:env:create on the wire', () => {
     );
   });
 
-  describe('when the Git provider cannot be used', () => {
-    const WITHOUT_BRANCH = GITHUB_ARGS.filter((arg, index) => arg !== '--branch' && GITHUB_ARGS[index - 1] !== '--branch');
+  it.each([
+    [
+      'launch.GIT_PROVIDER.NOT_FOUND',
+      'External git provider not found.',
+      'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+    ],
+    [
+      'launch.GIT_PROVIDER.FORBIDDEN',
+      'Access to git provider is forbidden.',
+      'Git provider connection could not be used. Check it in the Launch UI, then try again.',
+    ],
+  ])('prints one sentence for %s when the branch list is refused, and creates nothing', async (code, apiText, sentence) => {
+    const sent: unknown[] = [];
+    stubCreate(sent);
+    const branches = nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get('/manage/git-branches')
+      .query(true)
+      .reply(404, { errors: [{ code, message: apiText }], status: 404 });
 
-    it.each([
-      [
-        'launch.GIT_PROVIDER.NOT_FOUND',
-        'External git provider not found.',
-        'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
-      ],
-      [
-        'launch.GIT_PROVIDER.FORBIDDEN',
-        'Access to git provider is forbidden.',
-        'Git provider connection could not be used. Check it in the Launch UI, then try again.',
-      ],
-    ])('prints one sentence for %s when the branch list is refused, and creates nothing', async (code, apiText, sentence) => {
-      const sent: unknown[] = [];
-      stubCreate(sent);
-      const branches = nock(LAUNCH_HUB_URL)
-        .matchHeader('x-organization-uid', ORG_UID)
-        .get('/manage/git-branches')
-        .query(true)
-        .reply(404, { errors: [{ code, message: apiText }], status: 404 });
+    const { error, stderr } = await onTerminal(() => runCommand(WITHOUT_BRANCH, config));
 
-      const { error, stderr } = await onTerminal(() => runCommand(WITHOUT_BRANCH, config));
+    expect(branches.isDone()).toBe(true);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(sentence);
+    expect(stderr).toBe(`error: ${sentence}\n`);
+    expect(stderr).not.toContain('launch.GIT_PROVIDER');
+    expect(sent).toEqual([]);
+  });
 
-      expect(branches.isDone()).toBe(true);
-      expect(error?.oclif?.exit).toBe(1);
-      expect(error?.message).toBe(sentence);
-      expect(stderr).toBe(`error: ${sentence}\n`);
-      expect(stderr).not.toContain('launch.GIT_PROVIDER');
-      expect(sent).toEqual([]);
-    });
+  it('prints the not-found sentence when the create itself is refused for the Git provider', async () => {
+    projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+    hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);
+    nock(LAUNCH_HUB_URL)
+      .matchHeader('x-organization-uid', ORG_UID)
+      .get('/manage/projects/framework')
+      .query(true)
+      .reply(200, { framework: 'OTHER', buildCommand: 'npx @11ty/eleventy', outputDirectory: './_site' });
+    const create = hub()
+      .post(ENV_PATH)
+      .reply(404, { errors: [{ code: 'launch.GIT_PROVIDER.NOT_FOUND', message: 'External git provider not found.' }] });
 
-    it('prints the not-found sentence when the create itself is refused for the Git provider', async () => {
-      projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
-      hub().get(`/manage/projects/${PROJECT_UID}`).reply(200, projectFixture);
-      nock(LAUNCH_HUB_URL)
-        .matchHeader('x-organization-uid', ORG_UID)
-        .get('/manage/projects/framework')
-        .query(true)
-        .reply(200, { framework: 'OTHER', buildCommand: 'npx @11ty/eleventy', outputDirectory: './_site' });
-      const create = hub()
-        .post(ENV_PATH)
-        .reply(404, { errors: [{ code: 'launch.GIT_PROVIDER.NOT_FOUND', message: 'External git provider not found.' }] });
+    const { error, stderr } = await runCommand(GITHUB_ARGS, config);
 
-      const { error, stderr } = await runCommand(GITHUB_ARGS, config);
-
-      expect(create.isDone()).toBe(true);
-      expect(error?.oclif?.exit).toBe(1);
-      expect(stderr).toBe(
-        'error: Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.\n',
-      );
-    });
+    expect(create.isDone()).toBe(true);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stderr).toBe(
+      'error: Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.\n',
+    );
   });
 });

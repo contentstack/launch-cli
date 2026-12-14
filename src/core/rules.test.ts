@@ -213,20 +213,28 @@ describe('onlyWithValueOf', () => {
 });
 
 describe('requireValueOf', () => {
-  it('accepts a value the gate allows and names every allowed value and the found one otherwise', () => {
+  it('accepts a value the gate allows', () => {
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'GitHub')).not.toThrow();
+  });
+
+  it('names the allowed value and the found one when the gate holds another', () => {
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(UsageError);
     expect(() => requireValueOf('branch', 'type', ['GitHub'], 'FileUpload')).toThrow(
       '--branch cannot be used with --type FileUpload. Use --type GitHub.',
     );
   });
 
-  it('shows the display form of the found value and of every allowed value, and leaves the missing-gate wording alone', () => {
+  it('shows the display form of the found value and of the allowed value', () => {
     const display = (value: string): string => `<${value}>`;
 
     expect(() => requireValueOf('branch', 'type', ['GITPROVIDER'], 'FILEUPLOAD', display)).toThrow(
       '--branch cannot be used with --type <FILEUPLOAD>. Use --type <GITPROVIDER>.',
     );
+  });
+
+  it('names every allowed value in display form when the gate was not supplied at all', () => {
+    const display = (value: string): string => `<${value}>`;
+
     expect(() => requireValueOf('branch', 'type', ['A', 'B'], undefined, display)).toThrow(
       '--branch cannot be used without --type. Use one of <A>, <B>.',
     );
