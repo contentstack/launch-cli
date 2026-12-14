@@ -341,7 +341,7 @@ fileignoreconfig:
 - filename: src/core/prompt.test.ts
   checksum: dbf34ad03075935f5516f7eab85ac748d7827beffb99f8500af64cd63afdb52d
 - filename: test/integration/environments-update.test.ts
-  checksum: bbbbe2262b3029b7eef5c1336f2fc720d37097821cd73582575ee5cc538c2f32
+  checksum: 8dd6c8c8d787506112a997e53bb1894c168cabdb9d44308fe3f467f09e28ec83
 - filename: src/commands/launch/env/update.ts
   checksum: 8cd00947ef3d877348cfca43878e2f8aa5c05b243efcc971105fba816aeeb56c
 - filename: src/commands/launch/env/update.test.ts
@@ -353,7 +353,7 @@ fileignoreconfig:
     - "-p, --password"
     - "-u, --username"
 - filename: test/integration/environments-create.test.ts
-  checksum: 6b82cfa09b43d8a69360b0e49d9bd5c54ced2f7aa52f8f8ac6406edc7d2420f1
+  checksum: 6706f0bda184b531fdbea8b31a9222be943caf4cddf9a1242224a35f3f99cefa
 - filename: src/commands/launch/variables/list.test.ts
   checksum: 87ccb762f4931326fc50bca1c01aeb4a16d552e4dfa141d00370fdfafa4363be
 - filename: src/commands/launch/variables/set.test.ts

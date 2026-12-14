@@ -77,6 +77,48 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid; c is bad.');
   });
 
+  it('reads a code-shaped message as the code when the entry carries no code', () => {
+    const error = parseErrorEnvelope(404, { errors: [{ message: 'launch.RESOURCE.DUPLICATE_NAME' }] }, MESSAGES);
+
+    expect(error.code).toBe('launch.RESOURCE.DUPLICATE_NAME');
+    expect(error.message).toBe('Something of that name already exists.');
+  });
+
+  it('reads a code-shaped message with surrounding whitespace as the code', () => {
+    const error = parseErrorEnvelope(404, { errors: [{ message: ' launch.RESOURCE.LIMIT_REACHED\n' }] }, MESSAGES);
+
+    expect(error.code).toBe('launch.RESOURCE.LIMIT_REACHED');
+    expect(error.message).toBe('That limit has been reached.');
+  });
+
+  it('keeps the entry code over a code-shaped message', () => {
+    const error = parseErrorEnvelope(
+      404,
+      { errors: [{ code: 'launch.RESOURCE.LIMIT_REACHED', message: 'launch.RESOURCE.DUPLICATE_NAME' }] },
+      MESSAGES,
+    );
+
+    expect(error.code).toBe('launch.RESOURCE.LIMIT_REACHED');
+    expect(error.message).toBe('That limit has been reached.');
+  });
+
+  it('keeps the wording of a code-shaped message nothing maps, and reads it as the code', () => {
+    const error = parseErrorEnvelope(404, { errors: [{ message: 'launch.RESOURCE.UNLISTED' }] }, MESSAGES);
+
+    expect(error.code).toBe('launch.RESOURCE.UNLISTED');
+    expect(error.message).toBe('launch.RESOURCE.UNLISTED');
+  });
+
+  it.each([['launch.resource.duplicate_name'], ['launch.RESOURCE'], ['launch.RESOURCE.DUPLICATE_NAME was refused'], ['Not found']])(
+    'does not read the message %j as a code',
+    (message) => {
+      const error = parseErrorEnvelope(404, { errors: [{ message }] }, MESSAGES);
+
+      expect(error.code).toBe('launch.UNKNOWN');
+      expect(error.message).toBe(message);
+    },
+  );
+
   it('drops the closing full stop of a service detail so the joined list never reads "long.; c"', () => {
     const error = parseErrorEnvelope(400, {
       errors: [
@@ -94,6 +136,9 @@ describe('parseErrorEnvelope', () => {
   it.each([
     ['Name is wrong!', 'Name is wrong'],
     ['Is name wrong?', 'Is name wrong'],
+    ['Too long!!', 'Too long'],
+    ['Really?!', 'Really'],
+    ['Wait...', 'Wait'],
   ])('ends the service detail %j with one full stop, reading %j', (message, shown) => {
     const error = parseErrorEnvelope(400, {
       errors: [{ a: { code: 'x', message: 'Bad request' } }, { name: { code: 'y', message } }],

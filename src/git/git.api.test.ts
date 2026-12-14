@@ -222,6 +222,20 @@ describe('GitApi', () => {
     },
   );
 
+  it.each([
+    ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+    [
+      'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS',
+      'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
+    ],
+  ])('answers the message-only envelope %s with the same CLI wording as the coded one', (code, expected) => {
+    const failure = parseErrorEnvelope(404, { errors: [{ message: code }], status: 404 }, GIT_ERROR_MESSAGES);
+
+    expect(failure.code).toBe(code);
+    expect(failure.message).toBe(expected);
+  });
+
   it('leaves a code outside the Git provider namespace carrying the API text, so nothing is invented', () => {
     const failure = parseErrorEnvelope(
       404,
