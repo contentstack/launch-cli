@@ -1,7 +1,12 @@
 import { EXIT_RUNTIME } from '../core/constants';
 import type { ApiErrorEntry } from '../transport/errors';
 import { LaunchApiError } from '../transport/errors';
-import { GIT_CONNECTION_NOT_FOUND_CODE, GitConnectionMissingError, isMissingGitConnection } from './git.errors';
+import {
+  GIT_CONNECTION_NOT_FOUND_CODE,
+  GitConnectionMissingError,
+  isGitProviderRejection,
+  isMissingGitConnection,
+} from './git.errors';
 
 function apiError(entries: ApiErrorEntry[]): LaunchApiError {
   return new LaunchApiError(404, entries);
@@ -44,6 +49,27 @@ describe('isMissingGitConnection', () => {
       expect(isMissingGitConnection(value)).toBe(false);
     },
   );
+});
+
+describe('isGitProviderRejection', () => {
+  it.each([['launch.GIT_PROVIDER.NOT_FOUND'], ['launch.GIT_PROVIDER.TOKEN.EXPIRED']])(
+    'recognises the API error %s',
+    (code) => {
+      expect(isGitProviderRejection(apiError([{ code }]))).toBe(true);
+    },
+  );
+
+  it.each([['launch.PROVIDER.NOT_FOUND'], ['launch.GIT_PROVIDERS.NOT_FOUND'], ['launch.UNKNOWN']])(
+    'refuses the API error %s',
+    (code) => {
+      expect(isGitProviderRejection(apiError([{ code }]))).toBe(false);
+    },
+  );
+
+  it('refuses an API error carrying no entries and anything that is not an API error', () => {
+    expect(isGitProviderRejection(apiError([]))).toBe(false);
+    expect(isGitProviderRejection(new Error('launch.GIT_PROVIDER.NOT_FOUND'))).toBe(false);
+  });
 });
 
 describe('GitConnectionMissingError', () => {

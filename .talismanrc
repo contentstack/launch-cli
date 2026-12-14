@@ -335,7 +335,7 @@ fileignoreconfig:
 - filename: src/core/prompt.test.ts
   checksum: dbf34ad03075935f5516f7eab85ac748d7827beffb99f8500af64cd63afdb52d
 - filename: test/integration/environments-update.test.ts
-  checksum: 8dd6c8c8d787506112a997e53bb1894c168cabdb9d44308fe3f467f09e28ec83
+  checksum: 5ed873e6f82f0570a2f4b8c7a036536570446fafae35c77869e7257c263acf37
 - filename: src/commands/launch/env/update.ts
   checksum: 8cd00947ef3d877348cfca43878e2f8aa5c05b243efcc971105fba816aeeb56c
 - filename: src/commands/launch/env/update.test.ts

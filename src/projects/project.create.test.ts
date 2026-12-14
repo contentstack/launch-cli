@@ -12,7 +12,7 @@ import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
 import type { WatchTiming } from '../deployments/deployment.watcher';
 import type { ApiErrorEntry } from '../transport/errors';
 import { LaunchApiError } from '../transport/errors';
-import { GitConnectionMissingError, GitNamespaceNotConnectedError } from '../git/git.errors';
+import { GIT_ERROR_MESSAGES, GitConnectionMissingError, GitNamespaceNotConnectedError } from '../git/git.errors';
 import type { ApiSurface } from '../resources';
 import type { CreateRequest } from './types';
 import { ProjectCreator } from './project.create';
@@ -561,6 +561,32 @@ describe('ProjectCreator on the GitHub path', () => {
       'The GitHub repository "my-org/my-repo" is not connected to this organization: Something went wrong.\n' +
       'Connect it in the Launch app, or pass --data-dir with a connected repository.',
     );
+  });
+
+  it.each([
+    [
+      'launch.GIT_PROVIDER.NOT_FOUND',
+      'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+    ],
+    [
+      'launch.GIT_PROVIDER.TOKEN.EXPIRED',
+      'Git provider connection could not be used. Check it in the Launch UI, then try again.',
+    ],
+    [
+      'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS',
+      'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
+    ],
+  ])('throws the reworded %s sentence on its own, without the not-connected wrapper', async (code, sentence) => {
+    const { creator } = harness({
+      repositoriesFails: new LaunchApiError(404, [{ code, message: 'External git provider not found.' }], GIT_ERROR_MESSAGES),
+    });
+
+    const failure = await creator.create(gitRequest()).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as Error).message).toBe(sentence);
+    expect((failure as Error).message).not.toContain('Connect it in the Launch app');
+    expect((failure as Error).message).not.toContain('is not connected to this organization');
   });
 
   it.each<[string, ApiErrorEntry]>([

@@ -225,6 +225,8 @@ describe('GitApi', () => {
   it.each([
     ['launch.GIT_PROVIDER.NOT_FOUND', 'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.'],
     ['launch.GIT_PROVIDER.SOMETHING', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.TOKEN.EXPIRED', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
+    ['launch.GIT_PROVIDER.OAUTH2_FAILED', 'Git provider connection could not be used. Check it in the Launch UI, then try again.'],
     [
       'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS',
       'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',

@@ -39,12 +39,23 @@ const FIELDS_NAMED = 3;
 
 const CLOSING_MARKS = /[.!?]+$/;
 
+const CODE_SHAPED = /^launch(\.[A-Z0-9_]+){2,}$/;
+
 function isGeneric(message: string | undefined): boolean {
-  return message === undefined || message.trim() === '' || message.trim().toLowerCase() === GENERIC_REJECTION;
+  const trimmed = message?.trim();
+
+  return (
+    trimmed === undefined ||
+    trimmed === '' ||
+    trimmed.toLowerCase() === GENERIC_REJECTION ||
+    CODE_SHAPED.test(trimmed)
+  );
 }
 
-function withoutClosingMark(message: string | undefined): string | undefined {
-  return message?.trim().replace(CLOSING_MARKS, '');
+function detailOf(entry: ApiErrorEntry): string {
+  const detail = isGeneric(entry.message) ? '' : (entry.message?.trim().replace(CLOSING_MARKS, '').trim() ?? '');
+
+  return detail === '' ? `${entry.field} is not valid` : detail;
 }
 
 function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
@@ -57,7 +68,7 @@ function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
   const details = errors
     .filter((entry) => entry.field !== undefined && entry.code !== undefined)
     .slice(0, FIELDS_NAMED)
-    .map((entry) => (isGeneric(entry.message) ? `${entry.field} is not valid` : withoutClosingMark(entry.message)));
+    .map(detailOf);
 
   return details.length === 0 ? undefined : `The request was not accepted: ${asSentence(details.join('; '))}`;
 }
@@ -105,8 +116,6 @@ function fieldNamedEntry(value: object): ApiErrorEntry | undefined {
 
   return isRecord(nested) ? { field, ...entryFrom(nested) } : undefined;
 }
-
-const CODE_SHAPED = /^launch\.[A-Z_]+\.[A-Z_]+$/;
 
 function entryFrom(value: unknown): ApiErrorEntry {
   const entry: ApiErrorEntry = {};
