@@ -45,13 +45,11 @@ fileignoreconfig:
     - "key: 'Content-Type'"
     - "formFieldKey: 'key', formFieldValue"
     - "key: 'x-ms-blob-type', value: 'BlockBlob'"
-  checksum: 0e6942e45d70e07367488662fcf7916bdccb3e174d045aafc007042387d777ad
 - filename: src/uploads/upload.transfer.ts
   allowed_patterns:
     - "formFieldKey"
     - "\\[header\\.key, header\\.value\\]"
     - "const \\[key, value\\] of"
-  checksum: 7538000216c317cafc521a0c426e4490dd48be1e4abc9f410c8611caad40f1a7
 - filename: src/uploads/upload.transfer.test.ts
   allowed_patterns:
     - "formFieldKey"
@@ -76,7 +74,6 @@ fileignoreconfig:
     - "mockImplementation\\(\\(key: string\\) => values\\[key\\]\\)"
     - "Pass --org, set it in \\.cs-launch\\.json"
     - "when --org is passed"
-  checksum: bedbedf161d018e277b1a6d6af42c298910307b65eaceaa8807cf73634896cef
 - filename: src/projects/project.update.ts
   allowed_patterns:
     - "Pass at least one of --name, --description"
@@ -98,12 +95,10 @@ fileignoreconfig:
 - filename: src/uploads/uploads.api.test.ts
   allowed_patterns:
     - "formFieldKey"
-  checksum: d1885857e3d51d70c49018d6f874652accc0ea5286414b81c8b2c25f1e9cd450
 - filename: src/projects/project.create.test.ts
   allowed_patterns:
     - "'SECRET=hunter2'"
     - "formFieldKey"
-  checksum: c7c0d98dc0190442ab60a2cdf1303d8025277e4ecc39f9aca414f58d3b93d4d5
 - filename: test/integration/projects-create.test.ts
   checksum: ee7f87bb1f4d10bc094340d50cf3a697e1dc784a3a1fc741c2ae43e23023b017
 - filename: test/fixtures/README.md
@@ -134,7 +129,6 @@ fileignoreconfig:
 - filename: src/environments/environment.builder.ts
   ignore_detectors:
     - filename
-  checksum: 8d74a92bb7747a7b4cfbc5867ad8b034de3709f079e248530ae520e5d90bdad7
 - filename: src/environments/environment.builder.test.ts
   ignore_detectors:
     - filename
@@ -250,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: edcc2e11ea34631bc7a552f33956fa435de54923b242a634787f92050d09cfb4
+  checksum: 25bd01470e6140a08afcf35da5d69e51d0836d88ef6dcaf330edae4bdc28f2a4
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -313,7 +307,7 @@ fileignoreconfig:
 - filename: src/functions/function.errors.test.ts
   checksum: ac0a55e5bee974fefa9fb95541adba63e9a2c2c6e6c47b87c8ca1022542e75f0
 - filename: src/transport/errors.test.ts
-  checksum: 9340a137c006fa67fb1667c0e3b5d10ce4b247c797174f87783b434a5230ee75
+  checksum: d5cde5d42e18d414db67879a1432c035441725192c0ea9f8de8b41be11728e7b
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
@@ -507,7 +501,7 @@ fileignoreconfig:
 - filename: src/environments/environment.rules.test.ts
   checksum: 581df3caddcef5b2a85e3cec70607b4d419d3e799dc5a7d9b0392afad98f2516
 - filename: src/git/git.api.test.ts
-  checksum: ea05fc385ab5a532034815d176b8e116463172be0962f491949966e028da8b7e
+  checksum: 6a8a7d6174ce6167c8a1f5bfa01d59aa302ddf7cf80304e62d1d0eae6c3cdf80
 - filename: src/git/git.prompt.ts
   checksum: 1a798eff484ceef3b8ba652ca346931474e2138282725d8d8145698d17939ac9
 - filename: src/git/git.provider.ts
