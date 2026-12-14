@@ -771,7 +771,7 @@ CLI-wide one; the scan-limit error each raises carries its own wording.
   `DeploymentsApi.get` words that as the same 404 `launch.DEPLOYMENT.NOT_FOUND` a missing one gets, and the commands
   report the generic `No deployment with UID "<uid>" found in this environment.`
 - Request bodies carry no `environment`; see the guard table. A validation rejection the service sends keyed by
-  field with only the generic `Bad request` is worded by `LaunchApiError` from the field and its code.
+  field with only the generic `Bad request` reads `<field> is not valid`, worded by `LaunchApiError` from the field and its code.
 - Every table cell is stripped of control characters and line breaks by `renderTable`, and the presenter shows
   only the first line of a commit message, truncated to 72 characters.
 
