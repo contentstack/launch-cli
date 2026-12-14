@@ -222,7 +222,7 @@ describe('integration: launch:projects:delete on the wire', () => {
     nock(LAUNCH_HUB_URL, BODYLESS)
       .delete(`/manage/projects/${PROJECT_UID}`)
       .query({})
-      .reply(403, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] });
+      .reply(403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] });
 
     const { error } = await runCommand(
       ['launch:projects:delete', '--org', ORG_UID, '--project', PROJECT_UID, '--yes', '--data-dir', DATA_DIR],

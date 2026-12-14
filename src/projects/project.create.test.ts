@@ -597,7 +597,7 @@ describe('ProjectCreator on the GitHub path', () => {
     ['the session-timeout sentence', refusalError(403, { error_message: 'access token is invalid or expired' }), 'The session has timed out. Run csdx auth:login to continue.'],
     [
       'the permission sentence',
-      parseErrorEnvelope(403, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }),
+      parseErrorEnvelope(403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] }),
       'Permission denied. Ask an organization admin for access.',
     ],
   ])('throws %s on its own, without the not-connected wrapper, exit 2', async (_label, refusal, sentence) => {

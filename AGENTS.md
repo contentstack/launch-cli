@@ -704,9 +704,11 @@ validation failure **field-named** - `errors: [{ "<field>": { code, message } }]
 that way, keeping the field name; without it every validation 400 read "request failed with status
 400".
 
-A 403 whose code the repository has no wording for reads `Permission denied. Ask an organization admin for access.`
-whatever Launch's own text says (`LaunchApiError`); a mapped code, `cache:purge`'s own 403 wording, and a 403 in the
-`launch.GIT_PROVIDER.` namespace (which keeps the service text) win over it. A final 403 whose body says the access token is
+A 403 that is a plain permission refusal — code `launch.FORBIDDEN_RESOURCE`, or an envelope with no code — reads
+`Permission denied. Ask an organization admin for access.` whatever Launch's own text says (`LaunchApiError`). Any other
+403 code names its own cause (the services also send 403 for limits such as `launch.ENVIRONMENT.LIMIT_REACHED` on a
+project create, and for Git provider refusals), so it keeps the service text unless the repository maps it; a mapped code
+and `cache:purge`'s own 403 wording win over both. A final 403 whose body says the access token is
 invalid or expired is still a `LaunchApiError` with status 403, worded `The session has timed out. Run csdx auth:login to
 continue.` (`refusalError`). A code-shaped message (`launch.AREA.CODE`) with no `code` field is used only to look the wording
 up (`wordingCodeOf`); `LaunchApiError.code` stays as the service sent it, so retries, refreshes and not-found handling are unchanged.

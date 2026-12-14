@@ -662,7 +662,7 @@ describe('RestApiClient', () => {
   });
 
   it('words a 403 with an enveloped body, after no refresh was possible, as a permission failure', async () => {
-    const http = fakeHttpClient([{ status: 403, data: { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] } }]);
+    const http = fakeHttpClient([{ status: 403, data: { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] } }]);
 
     const error = (await buildClient(http)
       .request({ method: 'GET', path: '/projects' })

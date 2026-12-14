@@ -300,8 +300,8 @@ describe('parseErrorEnvelope', () => {
   });
 
   it.each([
-    ['carrying its own message', { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }],
-    ['carrying a field-keyed rejection', { errors: [{ name: { code: 'launch.X', message: 'Bad request' } }] }],
+    ['carrying the forbidden-resource code and its own message', { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] }],
+    ['carrying an entry with no code', { errors: [{ message: 'Forbidden' }] }],
     ['carrying an empty errors array', { errors: [] }],
   ])('words a 403 %s as needing an organization admin, with no mapped code', (_label, body) => {
     const error = parseErrorEnvelope(403, body, MESSAGES);
@@ -309,6 +309,13 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
     expect(error.status).toBe(403);
     expect(error.exitCode).toBe(1);
+  });
+
+  it('reads a field-keyed 403 as a rejected field', () => {
+    const error = parseErrorEnvelope(403, { errors: [{ name: { code: 'launch.X', message: 'Bad request' } }] }, MESSAGES);
+
+    expect(error.message).toBe('The request was not accepted: name is not valid.');
+    expect(error.status).toBe(403);
   });
 
   it.each([
@@ -322,6 +329,18 @@ describe('parseErrorEnvelope', () => {
 
     expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
     expect(error.status).toBe(403);
+  });
+
+  it.each([
+    ['the environment limit on a project create', 'launch.ENVIRONMENT.LIMIT_REACHED', 'Environment limit has reached.'],
+    ['the domain limit', 'launch.DOMAINS.LIMIT_REACHED', 'Domain limit reached.'],
+  ])('keeps the service text of a 403 for %s when the map has no wording for its code', (_label, code, text) => {
+    const error = parseErrorEnvelope(403, { errors: [{ code, message: text }] }, MESSAGES);
+
+    expect(error.message).toBe(text);
+    expect(error.code).toBe(code);
+    expect(error.status).toBe(403);
+    expect(error.exitCode).toBe(1);
   });
 
   it('words a 403 whose code is launch.FORBIDDEN_RESOURCE as needing an organization admin', () => {
@@ -353,7 +372,7 @@ describe('parseErrorEnvelope', () => {
   });
 
   it.each([401, 404, 409])('leaves the API wording of a %i alone', (status) => {
-    const error = parseErrorEnvelope(status, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }, MESSAGES);
+    const error = parseErrorEnvelope(status, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] }, MESSAGES);
 
     expect(error.message).toBe('Forbidden Resource');
   });
@@ -627,7 +646,7 @@ describe('refusalError', () => {
   });
 
   it('words an enveloped 403 that is not an expired token as a permission failure', () => {
-    const error = refusalError(403, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }, MESSAGES);
+    const error = refusalError(403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden Resource' }] }, MESSAGES);
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
