@@ -9,7 +9,6 @@ import {
   LaunchNetworkError,
   PROXY_ERROR_CODES,
   diagnoseTransportError,
-  isExpiredTokenBody,
   refusalError,
 } from './errors';
 import { proxyFailureMessage, proxyRouteFor } from './proxy';
@@ -141,9 +140,7 @@ export class EventStreamClient {
         return;
       }
 
-      const challenged = refusal.status === 401 || (refusal.status === 403 && isExpiredTokenBody(refusal.body));
-
-      if (challenged && !refreshed && this.options.auth.refresh) {
+      if (refusal.status === 401 && !refreshed && this.options.auth.refresh) {
         refreshed = true;
         await this.options.auth.refresh();
         continue;

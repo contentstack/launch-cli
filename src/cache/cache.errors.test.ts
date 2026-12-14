@@ -1,5 +1,5 @@
 import { EXIT_RUNTIME } from '../core/constants';
-import { LaunchApiError, parseErrorEnvelope } from '../transport/errors';
+import { LaunchApiError, parseErrorEnvelope, refusalError } from '../transport/errors';
 import { CACHE_ERROR_MESSAGES, asPurgeFailure } from './cache.errors';
 
 const QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
@@ -43,6 +43,14 @@ describe('CACHE_ERROR_MESSAGES', () => {
 
     expect(error.message).toBe('Purging the CDN cache needs permission to update the environment.');
     expect(error.exitCode).toBe(EXIT_RUNTIME);
+    expect(error.status).toBe(403);
+  });
+
+  it('words a 403 expired-token refusal as needing permission to update the environment, as any other 403', () => {
+    const error = asPurgeFailure(refusalError(403, { error_message: 'access token is invalid or expired' }, CACHE_ERROR_MESSAGES)) as LaunchApiError;
+
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.message).toBe('Purging the CDN cache needs permission to update the environment.');
     expect(error.status).toBe(403);
   });
 

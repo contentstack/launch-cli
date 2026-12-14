@@ -1,7 +1,13 @@
 import { API_VERSION } from '../core/constants';
 import type { AuthStrategy } from './auth-strategy';
 import type { ErrorMessages } from './errors';
-import { diagnoseTransportError, isExpiredTokenBody, parseErrorEnvelope, refusalError } from './errors';
+import {
+  GIT_PROVIDER_CODE_PREFIX,
+  diagnoseTransportError,
+  isExpiredTokenBody,
+  parseErrorEnvelope,
+  refusalError,
+} from './errors';
 import type { HttpMethod } from './retry-policy';
 import { DEFAULT_REQUEST_TIMEOUT_MS, RetryPolicy, retryAfterMs } from './retry-policy';
 import { createUtilityHttpClient } from './utility-http-client';
@@ -93,8 +99,6 @@ export async function buildRequestHeaders(
 
   return headers;
 }
-
-const GIT_PROVIDER_CODE_PREFIX = 'launch.GIT_PROVIDER.';
 
 function isGitProviderRejection(status: number, data: unknown): boolean {
   return parseErrorEnvelope(status, data).errors.some((entry) => entry.code?.startsWith(GIT_PROVIDER_CODE_PREFIX));

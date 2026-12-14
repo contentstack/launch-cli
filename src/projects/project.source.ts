@@ -171,7 +171,7 @@ export class ProjectSource {
       }
 
       if (isGitProviderRejection(error)) {
-        throw error;
+        throw new UsageError(error.message);
       }
 
       if (error instanceof LaunchApiError) {

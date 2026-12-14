@@ -11,7 +11,7 @@ import type { ServiceContext } from '../core/service-context';
 import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
 import type { WatchTiming } from '../deployments/deployment.watcher';
 import type { ApiErrorEntry } from '../transport/errors';
-import { LaunchApiError } from '../transport/errors';
+import { LaunchApiError, refusalError } from '../transport/errors';
 import { GIT_ERROR_MESSAGES, GitConnectionMissingError, GitNamespaceNotConnectedError } from '../git/git.errors';
 import type { ApiSurface } from '../resources';
 import type { CreateRequest } from './types';
@@ -583,10 +583,25 @@ describe('ProjectCreator on the GitHub path', () => {
 
     const failure = await creator.create(gitRequest()).catch((error: Error) => error);
 
-    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
     expect((failure as Error).message).toBe(sentence);
     expect((failure as Error).message).not.toContain('Connect it in the Launch app');
     expect((failure as Error).message).not.toContain('is not connected to this organization');
+  });
+
+  it('words a Git provider rejection that arrives as a code-shaped message alone as the same sentence, exit 2', async () => {
+    const { creator } = harness({
+      repositoriesFails: new LaunchApiError(404, [{ message: 'launch.GIT_PROVIDER.NOT_FOUND' }], GIT_ERROR_MESSAGES),
+    });
+
+    const failure = await creator.create(gitRequest()).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(
+      'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+    );
   });
 
   it.each<[string, ApiErrorEntry]>([
@@ -787,6 +802,7 @@ describe('ProjectCreator on the GitHub path', () => {
   it.each<[string, LaunchApiError]>([
     ['a broken external git provider', new LaunchApiError(502, [{ code: 'launch.PROVIDER.UNAVAILABLE', message: 'Bitbucket is unreachable' }])],
     ['a server error', new LaunchApiError(500, [{ code: 'launch.INTERNAL', message: 'down' }])],
+    ['an expired access token the refresh could not cure', refusalError(403, { error_message: 'access token is invalid or expired' })],
   ])('carries on unannounced when the namespace lookup is refused for %s, and lets the repository lookup decide', async (_cause, refusal) => {
     const { creator, printed, gitCalls, created } = harness({ namespacesFails: refusal });
 

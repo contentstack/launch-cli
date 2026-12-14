@@ -41,6 +41,18 @@ const CLOSING_MARKS = /[.!?]+$/;
 
 const CODE_SHAPED = /^launch(\.[A-Z0-9_]+){2,}$/;
 
+export const GIT_PROVIDER_CODE_PREFIX = 'launch.GIT_PROVIDER.';
+
+export function wordingCodeOf(entry: ApiErrorEntry | undefined): string | undefined {
+  if (entry === undefined) {
+    return undefined;
+  }
+
+  const message = entry.message?.trim();
+
+  return entry.code ?? (message !== undefined && CODE_SHAPED.test(message) ? message : undefined);
+}
+
 function isGeneric(message: string | undefined): boolean {
   const trimmed = message?.trim();
 
@@ -66,7 +78,7 @@ function rejectedFields(errors: ApiErrorEntry[]): string | undefined {
   }
 
   const details = errors
-    .filter((entry) => entry.field !== undefined && entry.code !== undefined)
+    .filter((entry) => entry.field !== undefined && wordingCodeOf(entry) !== undefined)
     .slice(0, FIELDS_NAMED)
     .map(detailOf);
 
@@ -89,9 +101,11 @@ export class LaunchApiError extends LaunchError {
     enveloped = true,
   ) {
     const [primary] = errors;
+    const wordingCode = wordingCodeOf(primary);
+    const gitProvider = wordingCode?.startsWith(GIT_PROVIDER_CODE_PREFIX) === true;
     super(
-      messageForCode(messages, primary?.code) ??
-        (status === HTTP_FORBIDDEN && enveloped ? PERMISSION_DENIED_MESSAGE : undefined) ??
+      messageForCode(messages, wordingCode) ??
+        (status === HTTP_FORBIDDEN && enveloped && !gitProvider ? PERMISSION_DENIED_MESSAGE : undefined) ??
         rejectedFields(errors) ??
         primary?.message ??
         'The request failed. Try again; if it keeps happening, contact support.',
@@ -138,10 +152,6 @@ function entryFrom(value: unknown): ApiErrorEntry {
     entry.message = value.message;
   }
 
-  if (entry.code === undefined && entry.message !== undefined && CODE_SHAPED.test(entry.message.trim())) {
-    entry.code = entry.message.trim();
-  }
-
   return entry;
 }
 
@@ -161,12 +171,14 @@ export function isExpiredTokenBody(body: unknown): boolean {
   return typeof errorMessage === 'string' && errorMessage.includes(EXPIRED_TOKEN_MESSAGE);
 }
 
-export function refusalError(status: number, body: unknown, messages: ErrorMessages = {}): LaunchError {
+export function refusalError(status: number, body: unknown, messages: ErrorMessages = {}): LaunchApiError {
+  const error = parseErrorEnvelope(status, body, messages);
+
   if (status === HTTP_FORBIDDEN && isExpiredTokenBody(body)) {
-    return new SessionExpiredError();
+    error.message = new SessionExpiredError().message;
   }
 
-  return parseErrorEnvelope(status, body, messages);
+  return error;
 }
 
 export const PROXY_ERROR_CODES: readonly string[] = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ERR_BAD_RESPONSE'];

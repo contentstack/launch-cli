@@ -1,11 +1,13 @@
 import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError } from '../core/errors';
-import { LaunchApiError, type ErrorMessages } from '../transport/errors';
-
-const GIT_PROVIDER_CODE_PREFIX = 'launch.GIT_PROVIDER.';
+import { GIT_PROVIDER_CODE_PREFIX, LaunchApiError, wordingCodeOf, type ErrorMessages } from '../transport/errors';
 
 export function isGitProviderRejection(error: unknown): error is LaunchApiError {
-  return error instanceof LaunchApiError && error.code.startsWith(GIT_PROVIDER_CODE_PREFIX);
+  if (!(error instanceof LaunchApiError)) {
+    return false;
+  }
+
+  return wordingCodeOf(error.errors[0])?.startsWith(GIT_PROVIDER_CODE_PREFIX) === true;
 }
 
 export const GIT_PROVIDER_ERROR_MESSAGES: ErrorMessages = {

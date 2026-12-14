@@ -234,7 +234,7 @@ describe('GitApi', () => {
   ])('answers the message-only envelope %s with the same CLI wording as the coded one', (code, expected) => {
     const failure = parseErrorEnvelope(404, { errors: [{ message: code }], status: 404 }, GIT_ERROR_MESSAGES);
 
-    expect(failure.code).toBe(code);
+    expect(failure.code).toBe('launch.UNKNOWN');
     expect(failure.message).toBe(expected);
   });
 

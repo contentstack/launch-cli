@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { HttpClient, configHandler } from '@contentstack/cli-utilities';
 
 import { API_VERSION } from '../core/constants';
-import { SessionExpiredError } from '../core/errors';
 import { LaunchApiError, LaunchNetworkError } from './errors';
 import type { HttpClientLike } from './rest-client';
 import { RestApiClient, buildRequestHeaders } from './rest-client';
@@ -272,6 +271,23 @@ describe('RestApiClient', () => {
     expect(error.code).toBe('launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS');
   });
 
+  it('still treats a 401 whose Git provider code arrives only as the message as a session challenge, refreshing once and resending', async () => {
+    const http = fakeHttpClient([
+      { status: 401, data: { errors: [{ message: 'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS' }] } },
+      { status: 200, data: { ok: true } },
+    ]);
+    const refresh = jest.fn(async () => undefined);
+
+    const result = await buildClient(http, { auth: { headers: async () => ({}), refresh } }).request({
+      method: 'GET',
+      path: '/projects',
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(http.calls).toHaveLength(2);
+  });
+
   it('still treats a 401 as a session challenge when its error entry carries a message but no code', async () => {
     const http = fakeHttpClient([
       { status: 401, data: { errors: [{ message: 'Unauthorized' }] } },
@@ -374,7 +390,8 @@ describe('RestApiClient', () => {
     ['another code', { errors: [{ code: 'launch.RATE_LIMITED', message: 'slow down' }] }],
     ['an empty body', {}],
     ['an entry with no code', { errors: [{ message: 'slow down' }] }],
-  ])('keeps retrying a 429 carrying %s when the request opted out of a different code', async (_label, data) => {
+    ['the opted-out code as its message alone', { errors: [{ message: QUOTA_CODE }] }],
+  ])('keeps retrying a 429 carrying %s, since only a code field counts for an opt-out', async (_label, data) => {
     const http = fakeHttpClient([{ status: 429, data }]);
 
     const error = await buildClient(http, { maxRetries: 3 })
@@ -635,9 +652,10 @@ describe('RestApiClient', () => {
 
     const error = (await buildClient(http, { auth: { headers: async () => ({ authtoken: 'tok' }), refresh } })
       .request({ method: 'GET', path: '/projects' })
-      .catch((e) => e)) as SessionExpiredError;
+      .catch((e) => e)) as LaunchApiError;
 
-    expect(error).toBeInstanceOf(SessionExpiredError);
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.status).toBe(403);
     expect(error.message).toBe('The session has timed out. Run csdx auth:login to continue.');
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(http.calls).toHaveLength(2);
