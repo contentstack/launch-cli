@@ -698,7 +698,11 @@ that way, keeping the field name; without it every validation 400 read "request 
 400".
 
 A 403 whose code the repository has no wording for reads `Permission denied. Ask an organization admin for access.`
-whatever Launch's own text says (`LaunchApiError`); a mapped code, and `cache:purge`'s own 403 wording, win over it.
+whatever Launch's own text says (`LaunchApiError`); a mapped code, `cache:purge`'s own 403 wording, and a 403 in the
+`launch.GIT_PROVIDER.` namespace (which keeps the service text) win over it. A final 403 whose body says the access token is
+invalid or expired is still a `LaunchApiError` with status 403, worded `The session has timed out. Run csdx auth:login to
+continue.` (`refusalError`). A code-shaped message (`launch.AREA.CODE`) with no `code` field is used only to look the wording
+up (`wordingCodeOf`); `LaunchApiError.code` stays as the service sent it, so retries, refreshes and not-found handling are unchanged.
 A field-keyed rejection whose message is only `Bad request` reads `The request was not accepted: <field> is not valid.`
 
 **The `.cs-launch.json` file.** `ProjectConfigStore` owns it. `load()` returns a typed
@@ -771,7 +775,8 @@ CLI-wide one; the scan-limit error each raises carries its own wording.
   `DeploymentsApi.get` words that as the same 404 `launch.DEPLOYMENT.NOT_FOUND` a missing one gets, and the commands
   report the generic `No deployment with UID "<uid>" found in this environment.`
 - Request bodies carry no `environment`; see the guard table. A validation rejection the service sends keyed by
-  field with only the generic `Bad request` reads `<field> is not valid`, worded by `LaunchApiError` from the field and its code.
+  field reads `<field> is not valid` when its detail is the generic `Bad request`, empty or only a code, and otherwise the
+  service's own message; it never reads the code.
 - Every table cell is stripped of control characters and line breaks by `renderTable`, and the presenter shows
   only the first line of a commit message, truncated to 72 characters.
 
@@ -860,8 +865,8 @@ already aborted when the loop would sleep ends it at once rather than sleeping t
 polling loop: `EventStreamClient` (`src/transport/event-stream.ts`) is a `node:http`/`node:https` GET (nock can
 intercept it; it goes through `proxyRouteFor`) sending `Accept: text/event-stream` - without it the logs service cuts the
 request after 14 s. It has an idle timeout (`EVENT_STREAM_IDLE_TIMEOUT_MS`, 30 s) that any received bytes, heartbeats
-included, reset, instead of the 60 s request timeout. A 2xx is open; anything else is parsed with `parseErrorEnvelope`
-and never retried, except that one 401 gets one `auth.refresh()` and one more request. `LiveLogFollower`
+included, reset, instead of the 60 s request timeout. A 2xx is open; anything else is parsed with `refusalError`
+and never retried, except that one 401 (and only a 401) gets one `auth.refresh()` and one more request. `LiveLogFollower`
 (`src/logs/live-log.follower.ts`) treats a clean end of stream and a retryable `LaunchNetworkError` as a drop and
 reconnects after `RetryPolicy.delayFor(n)`; `DEPLOYMENT_MAX_POLL_ERRORS` consecutive drops end it with a
 `LaunchNetworkError`, and a connection that delivered any frame starts the count again. `event: session-ended` is the

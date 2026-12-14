@@ -209,6 +209,18 @@ describe('integration: launch:deployments:get on the wire', () => {
     },
   );
 
+  it('keeps a 404 that carries launch.DEPLOYMENT.NOT_FOUND as its message alone a runtime failure, exit 1, as the service sent it', async () => {
+    ownedProject();
+    hub()
+      .get(`${DEPLOYMENTS}/${DEPLOYMENT_UID}`)
+      .reply(404, { errors: [{ message: 'launch.DEPLOYMENT.NOT_FOUND' }], status: 404 });
+
+    const { error } = await runCommand(getArgs('--deployment', DEPLOYMENT_UID), config);
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe('No deployment found with that UID.');
+  });
+
   it('words the server invalid-uid refusal readably when it reaches the CLI', async () => {
     ownedProject();
     hub()

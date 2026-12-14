@@ -4,7 +4,7 @@ import { configHandler } from '@contentstack/cli-utilities';
 
 import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError } from '../core/errors';
-import { LaunchApiError, LaunchNetworkError, NETWORK_ERROR_CODES, PROXY_ERROR_CODES, diagnoseTransportError, messageForCode, parseErrorEnvelope } from './errors';
+import { LaunchApiError, LaunchNetworkError, NETWORK_ERROR_CODES, PROXY_ERROR_CODES, diagnoseTransportError, messageForCode, parseErrorEnvelope, refusalError } from './errors';
 
 const MESSAGES = {
   'launch.RESOURCE.DUPLICATE_NAME': 'Something of that name already exists.',
@@ -77,17 +77,18 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('The request was not accepted: a is not valid; b is not valid; c is bad.');
   });
 
-  it('reads a code-shaped message as the code when the entry carries no code', () => {
+  it('looks a code-shaped message up in the wording map when the entry carries no code, leaving the code as sent', () => {
     const error = parseErrorEnvelope(404, { errors: [{ message: 'launch.RESOURCE.DUPLICATE_NAME' }] }, MESSAGES);
 
-    expect(error.code).toBe('launch.RESOURCE.DUPLICATE_NAME');
+    expect(error.code).toBe('launch.UNKNOWN');
+    expect(error.errors).toEqual([{ message: 'launch.RESOURCE.DUPLICATE_NAME' }]);
     expect(error.message).toBe('Something of that name already exists.');
   });
 
-  it('reads a code-shaped message with surrounding whitespace as the code', () => {
+  it('looks a code-shaped message with surrounding whitespace up in the wording map', () => {
     const error = parseErrorEnvelope(404, { errors: [{ message: ' launch.RESOURCE.LIMIT_REACHED\n' }] }, MESSAGES);
 
-    expect(error.code).toBe('launch.RESOURCE.LIMIT_REACHED');
+    expect(error.code).toBe('launch.UNKNOWN');
     expect(error.message).toBe('That limit has been reached.');
   });
 
@@ -102,10 +103,10 @@ describe('parseErrorEnvelope', () => {
     expect(error.message).toBe('That limit has been reached.');
   });
 
-  it('keeps the wording of a code-shaped message nothing maps, and reads it as the code', () => {
+  it('keeps the wording of a code-shaped message nothing maps, with the code as sent', () => {
     const error = parseErrorEnvelope(404, { errors: [{ message: 'launch.RESOURCE.UNLISTED' }] }, MESSAGES);
 
-    expect(error.code).toBe('launch.RESOURCE.UNLISTED');
+    expect(error.code).toBe('launch.UNKNOWN');
     expect(error.message).toBe('launch.RESOURCE.UNLISTED');
   });
 
@@ -145,10 +146,10 @@ describe('parseErrorEnvelope', () => {
     ['a nested code', 'launch.GIT_PROVIDER.TOKEN.EXPIRED'],
     ['a code with a digit', 'launch.GIT_PROVIDER.OAUTH2_FAILED'],
     ['a nested code with a digit', 'launch.PROVIDER.V2.NOT_FOUND'],
-  ])('reads %s sent as the message alone as the code', (_case, message) => {
+  ])('looks %s sent as the message alone up in the wording map, leaving the code as sent', (_case, message) => {
     const error = parseErrorEnvelope(404, { errors: [{ message }] }, { [message]: 'Mapped wording.' });
 
-    expect(error.code).toBe(message);
+    expect(error.code).toBe('launch.UNKNOWN');
     expect(error.message).toBe('Mapped wording.');
   });
 
@@ -321,6 +322,24 @@ describe('parseErrorEnvelope', () => {
     const error = parseErrorEnvelope(403, body, MESSAGES);
 
     expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
+    expect(error.status).toBe(403);
+  });
+
+  it('words a 403 whose code is launch.FORBIDDEN_RESOURCE as needing an organization admin', () => {
+    const error = parseErrorEnvelope(403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE', message: 'Forbidden' }] }, MESSAGES);
+
+    expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
+  });
+
+  it.each([
+    ['a code', { errors: [{ code: 'launch.GIT_PROVIDER.FORBIDDEN', message: 'Access to git provider is forbidden.' }] }],
+    ['a code-shaped message alone', { errors: [{ message: 'launch.GIT_PROVIDER.FORBIDDEN' }] }],
+  ])('keeps the service text of a 403 naming a Git provider by %s when the map has no wording for it', (_label, body) => {
+    const error = parseErrorEnvelope(403, body, MESSAGES);
+
+    const text = (body.errors[0] as { message: string }).message;
+
+    expect(error.message).toBe(text);
     expect(error.status).toBe(403);
   });
 
@@ -594,4 +613,30 @@ describe('diagnoseTransportError', () => {
       expect(diagnoseTransportError(cause)).toBe(cause);
     },
   );
+});
+
+describe('refusalError', () => {
+  it('keeps a 403 expired-token body a LaunchApiError with its status and entries, worded as the session timeout', () => {
+    const error = refusalError(403, { error_message: 'access token is invalid or expired' }, MESSAGES);
+
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.status).toBe(403);
+    expect(error.errors).toEqual([]);
+    expect(error.code).toBe('launch.UNKNOWN');
+    expect(error.exitCode).toBe(1);
+    expect(error.message).toBe('The session has timed out. Run csdx auth:login to continue.');
+  });
+
+  it('words an enveloped 403 that is not an expired token as a permission failure', () => {
+    const error = refusalError(403, { errors: [{ code: 'launch.FORBIDDEN', message: 'Forbidden Resource' }] }, MESSAGES);
+
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.message).toBe('Permission denied. Ask an organization admin for access.');
+  });
+
+  it.each([401, 404, 500])('words a %i carrying the expired-token body as the generic failure, not a session timeout', (status) => {
+    const error = refusalError(status, { error_message: 'access token is invalid or expired' }, MESSAGES);
+
+    expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
+  });
 });

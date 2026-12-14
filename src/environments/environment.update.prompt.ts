@@ -1,7 +1,6 @@
 import { askChoices, askOption, askOptionalText, askText } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import { askBranch } from '../git/git.prompt';
-import { frameworkLabelOf } from './frameworks';
 import {
   ENVIRONMENT_NAME_MAX_LENGTH,
   RESPONSE_MODES,
@@ -13,7 +12,7 @@ import {
 import type { ProjectRepository } from './environment.rules';
 import { gitScopeOf } from './environment.rules';
 import type { EnvironmentUpdateRequest } from './environment.update';
-import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS, displayFramework } from './frameworks';
+import { FRAMEWORK_CHOICES, SERVER_COMMAND_FRAMEWORKS, displayFramework, frameworkLabelOf } from './frameworks';
 import type { Environment } from './types';
 
 export const SETTINGS_QUESTION = 'Choose the fields to update';
