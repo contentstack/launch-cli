@@ -66,7 +66,7 @@ function noFilesToUpload(root: string): string {
 
 function unreadable(relative: string): UsageError {
   return new UsageError(
-    `The file "${relative}" cannot be read. Fix its permissions or pass a different folder with --data-dir.`,
+    `"${relative}" cannot be read. Fix its permissions or pass a different folder with --data-dir.`,
   );
 }
 

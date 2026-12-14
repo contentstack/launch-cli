@@ -235,6 +235,25 @@ describe('parseErrorEnvelope', () => {
     expect(messageForCode(MESSAGES, 'launch.NOT.LISTED')).toBeUndefined();
   });
 
+  it('uses the message of a trailing-star key for any code under its prefix', () => {
+    const messages = { 'launch.RESOURCE.*': 'That resource could not be used.' };
+
+    expect(messageForCode(messages, 'launch.RESOURCE.ANYTHING')).toBe('That resource could not be used.');
+    expect(messageForCode(messages, 'launch.RESOURCE.NESTED.CODE')).toBe('That resource could not be used.');
+    expect(messageForCode(messages, 'launch.OTHER.ANYTHING')).toBeUndefined();
+    expect(messageForCode(messages, 'launch.RESOURCE')).toBeUndefined();
+  });
+
+  it('prefers the exact code over a trailing-star key that also covers it', () => {
+    const messages = {
+      'launch.RESOURCE.*': 'That resource could not be used.',
+      'launch.RESOURCE.GONE': 'That resource is gone.',
+    };
+
+    expect(messageForCode(messages, 'launch.RESOURCE.GONE')).toBe('That resource is gone.');
+    expect(messageForCode(messages, 'launch.RESOURCE.OTHER')).toBe('That resource could not be used.');
+  });
+
   it('uses a mapped message for a second listed code', () => {
     const error = parseErrorEnvelope(429, { errors: [{ code: 'launch.RESOURCE.LIMIT_REACHED', message: 'too many' }] }, MESSAGES);
 

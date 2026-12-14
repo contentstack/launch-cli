@@ -235,7 +235,7 @@ describe('EnvironmentCreator', () => {
         'Build command': 'npm run build',
         'Output directory': './.next',
         'Response mode': 'streaming',
-        'Contentstack Authentication': 'enable',
+        'Contentstack authentication': 'enable',
         'Add environment variables': ['Skip adding environment variables'],
       },
     });
@@ -248,7 +248,7 @@ describe('EnvironmentCreator', () => {
       'Build command',
       'Output directory',
       'Response mode',
-      'Contentstack Authentication',
+      'Contentstack authentication',
       'Add environment variables',
     ]);
     expect(calls).toEqual([

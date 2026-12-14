@@ -143,7 +143,7 @@ describe('promptForEnvironmentUpdate', () => {
       ['Server command', 'serverCmd'],
       ['Output directory', 'outputDir'],
       ['Response mode', 'resMode'],
-      ['Contentstack Authentication', 'csAuth'],
+      ['Contentstack authentication', 'csAuth'],
       ['Cache priming', 'cachePriming'],
       ['Password protection', 'passwordProtection'],
     ];

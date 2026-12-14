@@ -351,6 +351,9 @@ describe('PROJECT_ERROR_MESSAGES', () => {
     expect(PROJECT_ERROR_MESSAGES).toEqual({
       'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS':
         'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
+      'launch.GIT_PROVIDER.NOT_FOUND':
+        'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+      'launch.GIT_PROVIDER.*': 'Git provider connection could not be used. Check it in the Launch UI, then try again.',
       'launch.PROJECT.DUPLICATE_NAME': 'A project with that name already exists in this organization.',
       'launch.PROJECT.LIMIT_REACHED': 'This organization has reached its project limit.',
       'launch.PROJECT.NOT_FOUND': 'No project found with that name or UID.',

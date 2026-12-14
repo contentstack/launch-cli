@@ -203,6 +203,32 @@ describe('integration: launch:env:update on the wire', () => {
     expect(error?.message).toBe('An environment with that name already exists in this project.');
   });
 
+  it.each([
+    [
+      'launch.GIT_PROVIDER.NOT_FOUND',
+      'External git provider not found.',
+      'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+    ],
+    [
+      'launch.GIT_PROVIDER.FORBIDDEN',
+      'Access to git provider is forbidden.',
+      'Git provider connection could not be used. Check it in the Launch UI, then try again.',
+    ],
+  ])('prints one sentence for %s when a branch change is refused', async (code, apiText, sentence) => {
+    const sent: unknown[] = [];
+    reads();
+    const put = update(sent, 404, { errors: [{ code, message: apiText }], status: 404 });
+
+    const { error, stderr } = await runCommand(updateArgs('--branch', 'release'), config);
+
+    expect(put.isDone()).toBe(true);
+    expect(sent).toEqual([{ gitBranch: 'release' }]);
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(sentence);
+    expect(stderr).toBe(`error: ${sentence}\n`);
+    expect(stderr).not.toContain('launch.GIT_PROVIDER');
+  });
+
   it('warns that --branch does not apply to a FileUpload project and sends the other fields without it', async () => {
     const sent: unknown[] = [];
     reads(uploadProjectFixture);

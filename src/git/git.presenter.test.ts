@@ -34,13 +34,13 @@ describe('namespaceNotConnectedLines', () => {
 
   it('agrees with the verb when several accounts are connected', () => {
     expect(namespaceNotConnectedLines('SakshiKoli-CS', ['harshi-xyz', 'acme-org'], undefined, false)[0]).toBe(
-      'error: The connected GitHub accounts "harshi-xyz" and "acme-org" do not own this repository.',
+      'error: The connected GitHub accounts "harshi-xyz", "acme-org" do not own this repository.',
     );
   });
 
-  it('lists three accounts without a comma before the last', () => {
+  it('lists three accounts separated by commas only', () => {
     expect(namespaceNotConnectedLines('owner', ['a', 'b', 'c'], undefined, false)[0]).toBe(
-      'error: The connected GitHub accounts "a", "b" and "c" do not own this repository.',
+      'error: The connected GitHub accounts "a", "b", "c" do not own this repository.',
     );
   });
 

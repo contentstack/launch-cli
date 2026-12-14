@@ -5,6 +5,9 @@ import { LaunchApiError, type ErrorMessages } from '../transport/errors';
 export const GIT_PROVIDER_ERROR_MESSAGES: ErrorMessages = {
   'launch.GIT_PROVIDER.UNAUTHORIZED_ACCESS':
     'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
+  'launch.GIT_PROVIDER.NOT_FOUND':
+    'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+  'launch.GIT_PROVIDER.*': 'Git provider connection could not be used. Check it in the Launch UI, then try again.',
 };
 
 /**

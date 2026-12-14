@@ -194,6 +194,11 @@ describe('GitApi', () => {
       'Unauthorized access to git provider.',
       'Launch could not access your GitHub account. Reconnect GitHub in the Launch app, then try again.',
     ],
+    [
+      'launch.GIT_PROVIDER.NOT_FOUND',
+      'External git provider not found.',
+      'Git provider connection not found. Reconnect the Git provider app in the Launch UI, then try again.',
+    ],
   ])('answers %s with the CLI wording rather than the API text', (code, apiText, expected) => {
     const failure = parseErrorEnvelope(404, { errors: [{ code, message: apiText }], status: 404 }, GIT_ERROR_MESSAGES);
 
@@ -201,10 +206,26 @@ describe('GitApi', () => {
     expect(failure.message).toBe(expected);
   });
 
-  it('leaves a code it has no wording for carrying the API text, so nothing is invented', () => {
+  it.each(['launch.GIT_PROVIDER.FORBIDDEN', 'launch.GIT_PROVIDER.RATE_LIMITED', 'launch.GIT_PROVIDER.ANYTHING_NEW'])(
+    'answers %s, and any other Git provider code, with one generic sentence that carries no API text',
+    (code) => {
+      const failure = parseErrorEnvelope(
+        403,
+        { errors: [{ code, message: 'Access to git provider is forbidden.' }], status: 403 },
+        GIT_ERROR_MESSAGES,
+      );
+
+      expect(failure.code).toBe(code);
+      expect(failure.message).toBe('Git provider connection could not be used. Check it in the Launch UI, then try again.');
+      expect(failure.message).not.toContain('forbidden');
+      expect(failure.message).not.toMatch(/launch\.GIT_PROVIDER|\b40\d\b/);
+    },
+  );
+
+  it('leaves a code outside the Git provider namespace carrying the API text, so nothing is invented', () => {
     const failure = parseErrorEnvelope(
       404,
-      { errors: [{ code: 'launch.GIT_PROVIDER.FORBIDDEN', message: 'Access to git provider is forbidden.' }] },
+      { errors: [{ code: 'launch.GIT_PROVIDERS.FORBIDDEN', message: 'Access to git provider is forbidden.' }] },
       GIT_ERROR_MESSAGES,
     );
 
