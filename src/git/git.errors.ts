@@ -13,7 +13,8 @@ export const GIT_PROVIDER_ERROR_MESSAGES: ErrorMessages = {
 /**
  * Every code here is one management-service really sends: the git ones are the `CommonErrorCodes`
  * of `src/provider/errors/common-error-codes.ts`. A code that matches nothing simply never fires,
- * leaving the API's own terser English on screen, so `git.api.test.ts` drives each one through the
+ * except under the `launch.GIT_PROVIDER.*` fallback, which matches every code in that namespace;
+ * otherwise the API's own terser English stays on screen, so `git.api.test.ts` drives each one through the
  * error envelope instead of listing this map back at itself - that way a code which has drifted
  * from the service is caught rather than asserted to be correct.
  */
