@@ -344,6 +344,20 @@ describe('ProjectsApi error wording', () => {
     expect(error.message).toBe('bad input');
     expect(error.code).toBe('launch.SOMETHING.ELSE');
   });
+
+  it('shows the API wording when a create is refused for the environment limit, not a permission failure', async () => {
+    const { client } = failingClient(403, {
+      errors: [{ code: 'launch.ENVIRONMENT.LIMIT_REACHED', message: 'Environment limit has reached.' }],
+    });
+
+    const error = (await new ProjectsApi(client)
+      .create({ org: 'org1', input: { name: 'sample-project' } as never })
+      .catch((e) => e)) as LaunchApiError;
+
+    expect(error.message).toBe('Environment limit has reached.');
+    expect(error.code).toBe('launch.ENVIRONMENT.LIMIT_REACHED');
+    expect(error.exitCode).toBe(1);
+  });
 });
 
 describe('PROJECT_ERROR_MESSAGES', () => {

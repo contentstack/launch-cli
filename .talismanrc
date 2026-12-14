@@ -307,7 +307,7 @@ fileignoreconfig:
 - filename: src/functions/function.errors.test.ts
   checksum: 51baafb4e947492e367cc73f9e66cd8e1147d900ec67ad1719160a20387e91ef
 - filename: src/transport/errors.test.ts
-  checksum: f033abe73c6180e9cd45a0409b63c2ef41da39f0afc91f6c3da72e4c7951a0b9
+  checksum: 5802b95afbe0e8a0d66b0d316a66117536aa18e2f2d9ad0275d1df21431bede0
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts

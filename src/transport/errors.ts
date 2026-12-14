@@ -33,6 +33,9 @@ const GENERIC_REJECTION = 'bad request';
 
 const HTTP_FORBIDDEN = 403;
 
+/** The code the Launch services send for a plain permission refusal; any other 403 code names its own cause. */
+const FORBIDDEN_RESOURCE_CODE = 'launch.FORBIDDEN_RESOURCE';
+
 export const PERMISSION_DENIED_MESSAGE = 'Permission denied. Ask an organization admin for access.';
 
 export const SESSION_TIMED_OUT_MESSAGE = new SessionExpiredError().message;
@@ -108,10 +111,11 @@ export class LaunchApiError extends LaunchError {
   ) {
     const [primary] = errors;
     const wordingCode = wordingCodeOf(primary);
-    const gitProvider = wordingCode?.startsWith(GIT_PROVIDER_CODE_PREFIX) === true;
+    const permissionRefusal =
+      status === HTTP_FORBIDDEN && enveloped && (wordingCode === undefined || wordingCode === FORBIDDEN_RESOURCE_CODE);
     super(
       messageForCode(messages, wordingCode) ??
-        (status === HTTP_FORBIDDEN && enveloped && !gitProvider ? PERMISSION_DENIED_MESSAGE : undefined) ??
+        (permissionRefusal ? PERMISSION_DENIED_MESSAGE : undefined) ??
         rejectedFields(errors) ??
         primary?.message ??
         'The request failed. Try again; if it keeps happening, contact support.',
