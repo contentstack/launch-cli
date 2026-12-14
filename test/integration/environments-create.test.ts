@@ -7,6 +7,7 @@ import { authHandler, configHandler } from '@contentstack/cli-utilities';
 import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import nock from 'nock';
+import open from 'open';
 
 import * as watcher from '../../src/deployments/deployment.watcher';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
@@ -157,6 +158,21 @@ describe('integration: launch:env:create on the wire', () => {
     expect(stdout).toContain('✔ Environment created successfully.');
     expect(stdout).toContain('✔ Deployment is live.\nDeployment URL: https://production.example.test');
     expect(stdout).not.toContain('│');
+    expect(onWire).toEqual([]);
+  });
+
+  it('hands over the deployment url in a warning when the browser cannot be opened after the deployment is live', async () => {
+    (open as unknown as jest.Mock).mockRejectedValueOnce(new Error('spawn xdg-open ENOENT'));
+    stubCreate([]);
+    stubFollowUp('LIVE');
+
+    const { error, stdout } = await runCommand(GITHUB_ARGS, config);
+
+    expect(error).toBeUndefined();
+    expect(open).toHaveBeenCalledWith('https://production.example.test');
+    expect(stdout).toContain(
+      'Deployment URL: https://production.example.test\nwarn: Could not open a browser. Open this URL: https://production.example.test\n',
+    );
     expect(onWire).toEqual([]);
   });
 

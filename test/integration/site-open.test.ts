@@ -193,7 +193,7 @@ describe('integration: launch:site:open on the wire', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('still prints the opening line and exits 0 when the browser cannot be launched', async () => {
+  it('prints only the open-this-url warning, and exits 0, when the browser cannot be launched', async () => {
     withTerminal(true);
     chooseDefault();
     (open as unknown as jest.Mock).mockImplementation(() => {
@@ -204,9 +204,20 @@ describe('integration: launch:site:open on the wire', () => {
     const { error, stdout } = await runOpen(openArgs('--env', ENV_UID));
 
     expect(error).toBeUndefined();
-    expect(stripVTControlCharacters(stdout)).toContain(`✔ Opening ${LIVE_URL} in your browser...`);
+    expect(stripVTControlCharacters(stdout)).toBe(`warn: Could not open a browser. Open this URL: ${LIVE_URL}\n`);
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith(LIVE_URL);
+  });
+
+  it('prints no warning when the browser opens', async () => {
+    withTerminal(true);
+    chooseDefault();
+    reads([{ uid: 'd1', deploymentUrl: LIVE_URL }]);
+
+    const { error, stdout } = await runOpen(openArgs('--env', ENV_UID));
+
+    expect(error).toBeUndefined();
+    expect(stripVTControlCharacters(stdout)).not.toContain('warn:');
   });
 
   it('prints the yellow not-found line on stdout and exits 2 when the environment has a domain but no deployment', async () => {

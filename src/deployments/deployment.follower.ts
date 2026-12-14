@@ -2,6 +2,7 @@ import type { Loader } from '../core/loader';
 import { silentLoader, terminalLoader } from '../core/loader';
 import type { ServiceContext } from '../core/service-context';
 import type { SiteDomain } from '../site/site.url';
+import { browserOpenFailedLine } from '../site/site.presenter';
 import { siteUrlOf } from '../site/site.url';
 import { deploymentLiveLine, deploymentUrlLine } from './deployment.presenter';
 import type { StatusKind } from './deployment.status';
@@ -91,7 +92,9 @@ export class DeploymentFollower {
     }
 
     await this.timing.sleep(SITE_OPEN_DELAY_MS);
-    this.services.openUrl(url);
+    if (!(await this.services.openUrl(url))) {
+      this.services.ux.print(browserOpenFailedLine(url, this.services.outputIsTTY === true));
+    }
   }
 
   private loader(): Loader {

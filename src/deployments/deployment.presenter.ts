@@ -153,7 +153,7 @@ export interface FirstDeploymentFailure {
   timedOut?: boolean;
 }
 
-const OUTCOME_WORDS: Record<string, string> = {
+export const UNSUCCESSFUL_ENDINGS: Record<string, string> = {
   FAILED: 'failed',
   CANCELLED: 'was canceled',
   SKIPPED: 'was skipped',
@@ -212,7 +212,7 @@ export function firstDeploymentFailureMessage(failure: FirstDeploymentFailure): 
     );
   }
 
-  const outcome = OUTCOME_WORDS[failure.status] ?? `ended with status ${statusWord(failure.status)}`;
+  const outcome = UNSUCCESSFUL_ENDINGS[failure.status] ?? `ended with status ${statusWord(failure.status)}`;
 
   return (
     `${subject} ${outcome}.${createdSentence(failure, failure.createdBrief ?? failure.created)}\n` +

@@ -59,7 +59,7 @@ export function wordingCodeOf(entry: ApiErrorEntry | undefined): string | undefi
   return entry.code ?? (message !== undefined && CODE_SHAPED.test(message) ? message : undefined);
 }
 
-function isGeneric(message: string | undefined): boolean {
+export function isGeneric(message: string | undefined): boolean {
   const trimmed = message?.trim();
 
   return (

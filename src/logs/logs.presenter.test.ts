@@ -99,7 +99,7 @@ describe('logs presenter', () => {
     const from = Date.parse('2026-10-27T10:00:00.000Z');
 
     expect(serverLogsRetentionLine(from, false)).toBe(
-      'Server logs are kept for 24 hours; showing from 2026-10-27T10:00:00.000Z.',
+      'Server logs are kept for 24 hours. Showing logs from 2026-10-27T10:00:00.000Z.',
     );
     expect(serverLogsRetentionLine(from, true)).toBe(yellow(serverLogsRetentionLine(from, false)));
   });
@@ -120,11 +120,14 @@ describe('logs presenter', () => {
   });
 
   it.each([
-    [{ deploymentNumber: 7 }, 'LIVE', 'Deployment #7 is LIVE.'],
-    [{ deploymentNumber: 0 }, 'FAILED', 'Deployment #0 is FAILED.'],
-    [{}, 'LIVE', 'Deployment is LIVE.'],
-    [{ deploymentNumber: null as unknown as number }, 'CANCELLED', 'Deployment is CANCELLED.'],
-    [{ deploymentNumber: 3 }, 'UNKNOWN', 'Deployment #3 is UNKNOWN.'],
+    [{ deploymentNumber: 7 }, 'LIVE', 'Deployment #7 is live.'],
+    [{ deploymentNumber: 0 }, 'FAILED', 'Deployment #0 failed.'],
+    [{}, 'LIVE', 'Deployment is live.'],
+    [{ deploymentNumber: null as unknown as number }, 'CANCELLED', 'Deployment was canceled.'],
+    [{ deploymentNumber: 12 }, 'SKIPPED', 'Deployment #12 was skipped.'],
+    [{ deploymentNumber: 12 }, 'DEPLOYED', 'Deployment #12 is deployed.'],
+    [{ deploymentNumber: 12 }, 'ARCHIVED', 'Deployment #12 is archived.'],
+    [{ deploymentNumber: 3 }, 'UNKNOWN', 'Deployment #3 is unknown.'],
   ])('words the status line for %j and %s', (deployment, status, line) => {
     expect(deploymentStatusLine(deployment, status)).toBe(line);
   });
@@ -178,8 +181,8 @@ describe('logs presenter', () => {
   it('T86: words the live session end in the local clock, dimmed on a terminal', () => {
     const endsAt = new Date(2026, 9, 28, 14, 5, 9).getTime();
 
-    expect(liveSessionLine(endsAt, false)).toBe('Live session ends at 14:05:09; press Ctrl-C to stop.');
-    expect(liveSessionLine(endsAt, true)).toBe('\u001b[2mLive session ends at 14:05:09; press Ctrl-C to stop.\u001b[22m');
+    expect(liveSessionLine(endsAt, false)).toBe('Live session ends at 14:05:09. Press Ctrl-C to stop.');
+    expect(liveSessionLine(endsAt, true)).toBe('\u001b[2mLive session ends at 14:05:09. Press Ctrl-C to stop.\u001b[22m');
   });
 
   it('T88: words the server-limit end of a live session exactly', () => {

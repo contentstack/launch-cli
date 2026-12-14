@@ -5,6 +5,7 @@ import { CACHE_ERROR_MESSAGES, asPurgeFailure } from './cache.errors';
 const QUOTA_CODE = 'launch.ORGANIZATION.REVALIDATE_RATE_LIMIT_EXCEEDED';
 const QUOTA_MESSAGE = "Today's cache purge limit for this organization is reached. It resets at 00:00 UTC.";
 const FAILED_MESSAGE = 'The cache purge could not be started. Try again.';
+const STARTED_WITH_REASON = 'The cache purge could not be started: ';
 const CLI_BUG_MESSAGE = 'The cache purge request could not be sent correctly. Update the CLI, or contact support if this continues.';
 const BUG_CODE = 'launch.ENVIRONMENT.REVALIDATE_CDN_CACHE.INVALID_INPUT.ONLY_ONE_OF_CACHEPATH_CACHETAGS_HOSTNAMES_ALLOWED';
 
@@ -19,16 +20,38 @@ describe('CACHE_ERROR_MESSAGES', () => {
   });
 
   it.each([
-    [500, { errors: [{ code: 'launch.INTERNAL', message: 'database down' }] }],
-    [409, { errors: [{ code: 'launch.CONFLICT', message: 'conflict text' }] }],
-    [429, { errors: [{ code: 'launch.RATE_LIMITED', message: 'Too many requests.' }] }],
-    [400, { errors: [{ code: 'launch.OTHER', message: 'bad input' }] }],
-    [502, {}],
-    [500, { errors: [{ code: 'constructor', message: 'inherited key' }] }],
-  ])('words a %i from the purge as a failure to start the revalidation, exiting 1', (status, body) => {
+    [409, { errors: [{ code: 'launch.CONFLICT', message: 'conflict text' }] }, 'conflict text.'],
+    [
+      400,
+      { errors: [{ code: 'launch.CACHE.INVALID_HOST', message: 'www.example.com is not a domain of this environment.' }] },
+      'www.example.com is not a domain of this environment.',
+    ],
+    [400, { errors: [{ code: 'launch.OTHER', message: ' Not allowed! ' }] }, 'Not allowed.'],
+    [400, { errors: [{ code: 'launch.OTHER', message: 'Not allowed !' }] }, 'Not allowed.'],
+    [404, { errors: [{ code: 'constructor', message: 'inherited entry' }] }, 'inherited entry.'],
+    [400, { errors: [{ code: 'launch.OTHER' }, { code: 'launch.SECOND', message: 'second reason' }] }, 'second reason.'],
+  ])('words a %i from the purge as a failure to start the revalidation naming the reason Launch gave, exiting 1', (status, body, reason) => {
     const error = asPurgeFailure(parseErrorEnvelope(status, body, CACHE_ERROR_MESSAGES)) as LaunchApiError;
 
     expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.message).toBe(`${STARTED_WITH_REASON}${reason}`);
+    expect(error.status).toBe(status);
+    expect(error.exitCode).toBe(EXIT_RUNTIME);
+  });
+
+  it.each([
+    ['a 500 that carries a message', 500, { errors: [{ code: 'launch.INTERNAL', message: 'database down' }] }],
+    ['a 502 that carries a message', 502, { errors: [{ code: 'launch.INTERNAL', message: 'upstream refused' }] }],
+    ['a 429 that carries a message', 429, { errors: [{ code: 'launch.RATE_LIMITED', message: 'Too many requests.' }] }],
+    ['an empty body', 502, {}],
+    ['an entry with no message', 500, { errors: [{ code: 'launch.INTERNAL' }] }],
+    ['an empty message', 500, { errors: [{ code: 'launch.INTERNAL', message: '  ' }] }],
+    ['the generic Bad request', 400, { errors: [{ code: 'launch.OTHER', message: 'Bad request' }] }],
+    ['a message that is only a code', 400, { errors: [{ message: 'launch.CACHE.SOMETHING' }] }],
+    ['a message of only closing marks', 500, { errors: [{ code: 'launch.INTERNAL', message: '...' }] }],
+  ])('keeps the try-again wording of a failure to start when Launch names no reason (%s)', (_label, status, body) => {
+    const error = asPurgeFailure(parseErrorEnvelope(status, body, CACHE_ERROR_MESSAGES)) as LaunchApiError;
+
     expect(error.message).toBe(FAILED_MESSAGE);
     expect(error.status).toBe(status);
     expect(error.exitCode).toBe(EXIT_RUNTIME);

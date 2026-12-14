@@ -1,4 +1,4 @@
-import { SITE_URL_NOT_FOUND, siteOpeningLine, siteUrlNotFoundLine } from './site.presenter';
+import { SITE_URL_NOT_FOUND, browserOpenFailedLine, siteOpeningLine, siteUrlNotFoundLine } from './site.presenter';
 
 describe('site presenter', () => {
   it('words the opening line with a green tick on a terminal and plain otherwise', () => {
@@ -7,6 +7,15 @@ describe('site presenter', () => {
     );
     expect(siteOpeningLine('https://site.example.test', false)).toBe(
       '✔ Opening https://site.example.test in your browser...',
+    );
+  });
+
+  it('words the browser-open failure as a warning that hands over the url, yellow on a terminal and plain otherwise', () => {
+    expect(browserOpenFailedLine('https://site.example.test', true)).toBe(
+      '\u001b[33mwarn: Could not open a browser. Open this URL: https://site.example.test\u001b[39m',
+    );
+    expect(browserOpenFailedLine('https://site.example.test', false)).toBe(
+      'warn: Could not open a browser. Open this URL: https://site.example.test',
     );
   });
 
