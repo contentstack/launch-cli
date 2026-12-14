@@ -8,13 +8,13 @@ fileignoreconfig:
 - filename: src/logs/logs.inputs.test.ts
   checksum: d310ce43ca12a1998664b8e4d90f75b31f0905c468201235606b7a27eafb6644
 - filename: test/integration/logs-get.test.ts
-  checksum: ee29252b8cf1a16bdc7093fbfe66f5deefd0de8b6f5b4cca3093d1784e3147c5
+  checksum: f1403e2223e64ae7a920272644cf4ff254bad0ea399129abc515485a87a63c7d
 - filename: src/commands/launch/logs/get.test.ts
-  checksum: a251864af6a410e35c9d7003f544b3128f64d400a49c5598d0a58fae77886848
+  checksum: d735648b6de3918bcad08be6a158750cc58e3df1da57a407372086a25de82197
 - filename: src/core/failure.test.ts
   checksum: 98ce2e3fbb4f6730cd7e295ec753d083f8483ff2c47bbde148f69dcc10771327
 - filename: test/integration/retired-commands.test.ts
-  checksum: c1019c8477b25323206b675d883818452220477131369cd5e37ffceff088128b
+  checksum: d9b10f722620c31d41678fbc6df857034cfd573beb8cd2a3c1eb2e96857ce674
 - filename: test/integration/manage-base-path.test.ts
   checksum: 79eb9ad420ea47d5bee8045d812c45b010bbeeafcaf5f85d11653140b0cd0db1
 - filename: src/transport/rest-client.ts
@@ -82,7 +82,7 @@ fileignoreconfig:
   allowed_patterns:
     - "keyof ProjectUpdate"
 - filename: src/projects/project.presenter.test.ts
-  checksum: 14fd5e8a4be21c470c3e9b9fbb91d0864ea4ed844920c916573b13b6bb0c8715
+  checksum: e9b5c792bf23baa91e7da977491bbb7a8f823ee66a512121dc18bbaa535e1690
   allowed_patterns:
     - "a1b2c3d4e5f60718293a4b5c"
     - "b2c3d4e5f60718293a4b5c6d"
@@ -100,7 +100,7 @@ fileignoreconfig:
     - "'SECRET=hunter2'"
     - "formFieldKey"
 - filename: test/integration/projects-create.test.ts
-  checksum: ee7f87bb1f4d10bc094340d50cf3a697e1dc784a3a1fc741c2ae43e23023b017
+  checksum: 9853e7353cd3db9ea9e87dbb9172fb993b96d3154f18fdf8acc909f214c9ba77
 - filename: test/fixtures/README.md
   checksum: d801c84c8b7d7f38f967573e9a3a70da4405b7cbcbf10d2a6e5be3d65fb3daa1
   allowed_patterns:
@@ -146,7 +146,7 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.test.ts
-  checksum: 56aad30b258ea31398e0ce0f1539c2913baa944921aa950376e1adc871e8c606
+  checksum: fe0028f764e5dbb4857b8e7da456ecddc2e028c2a82fe1de88bb3cd48be82fa2
   ignore_detectors:
     - filename
 - filename: src/environments/environment.rules.ts
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 019851714dea232f9a655d6fe66cc6fa2bb00d3cbb280c8f2e62837433c5cda4
+  checksum: 0fce2ed039456b4e3383a346e740826b1ec53a31d755413d9f9135a0583ab74a
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -291,9 +291,9 @@ fileignoreconfig:
 - filename: test/integration/projects-list-command.test.ts
   checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
-  checksum: dcb72d2a36c0e3cb09f10166d7a7127a8aa4e03340372cd1e395d2b5dab94471
+  checksum: 0ac198baf11855ce392ba67062ecd733685f543628efc8e513c8ac0027072add
 - filename: src/functions/function.errors.ts
-  checksum: cad477cf24c97bf3395427235ca1de0f305369d05d61c21a83435654df2269e3
+  checksum: 7ce0432a86b5996bd0180e68a10fc7f7e87f9da7ff0137bf2208eca24b0e1a90
 - filename: src/transport/proxy.test.ts
   checksum: 06db291bb40ec55774179b02e3e1a9644bbaa116ec511c163e8d6012aebb3868
 - filename: test/integration/project-upload-proxy.test.ts
@@ -305,13 +305,13 @@ fileignoreconfig:
 - filename: src/functions/contentfly.test.ts
   checksum: 946ec05589897e37f2eee30acb9f8bc4934d77b8cdaa7b7b0846489b3f977c88
 - filename: src/functions/function.errors.test.ts
-  checksum: ac0a55e5bee974fefa9fb95541adba63e9a2c2c6e6c47b87c8ca1022542e75f0
+  checksum: 51baafb4e947492e367cc73f9e66cd8e1147d900ec67ad1719160a20387e91ef
 - filename: src/transport/errors.test.ts
   checksum: f033abe73c6180e9cd45a0409b63c2ef41da39f0afc91f6c3da72e4c7951a0b9
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
-  checksum: e088ab5844cf4214d03f9c0f0a903b21ec7167e6879fc484d647e46b96f7a100
+  checksum: c61fdb0dff310e2f017d3acd2053917de8f38f3c87a8bb8da0b9df3940daf837
 - filename: src/transport/cma-client.test.ts
   checksum: 1ef65faac0a6f38dc43335bca2f9696b908b31bde2baf025a055479206099351
 - filename: src/core/search-list.test.ts
@@ -443,9 +443,9 @@ fileignoreconfig:
 - filename: src/commands/launch/deployments/list.test.ts
   checksum: e493cd51e7c65bbf5b4f71704478b7a669bca4342efc865a1363bc508fe6f9f0
 - filename: src/deployments/deployment.presenter.test.ts
-  checksum: 3819a72c6a28271351db72a38bf8060ab2e40e08364b2aaa83e7f5d041f08e3e
+  checksum: e58d6ee3dd2ac560e94bf513a8561160c170cc7b973003c433f7a57538efdb13
 - filename: test/integration/deployments-create.test.ts
-  checksum: 9b07f46ee9cc1bf26a8f42b427875a07b9f2df9cd80f007137ac5934a6c25315
+  checksum: 49d26e57f8b29823ccf40a339bb6872ed9ac804a85c0095754a4767ff4a106b3
 - filename: src/deployments/deployment.watcher.test.ts
   checksum: b04213c987716247cfb4f1ccac37ba96f0c9a73b4564bd45b4da8ee5def0b9ca
 - filename: src/deployments/deployment.create.ts
@@ -453,13 +453,13 @@ fileignoreconfig:
 - filename: src/commands/launch/deployments/create.test.ts
   checksum: 8fc768aaa1943bb2607d8fea8554ed4ece618caee8213fd807febd57df356bf4
 - filename: src/deployments/deployment.create.test.ts
-  checksum: 34cd970c1a65f3817a3e33908bcbe73b1c640a69aa5bb0872dd11891c4686a47
+  checksum: 849599da86d6615cb04e7b634f0cba68c4922c62b9338d27205ed0dff27f2022
 - filename: test/integration/deployments-rollback.test.ts
-  checksum: 153b703272d1adeaf9197b01f89294ebbb6714af3e45d0e489a7871164604fb5
+  checksum: d083c66b6dc2a90edc82002e5be2c01943615b2e7382b1331098b57a8168b9aa
 - filename: test/integration/deployments-cancel.test.ts
-  checksum: 554b7177aaeb7a745deda7d5d9a8d9c2ce0c40cabf69fe529b7bbc07f39d8417
+  checksum: 3eb18593742c80a427e4186653af0175657900ebf814a33c4eea3f64fbf10375
 - filename: src/commands/launch/deployments/cancel.test.ts
-  checksum: 033f5fbdbdf317bf80b07540a6d240b2e1b7740b6a2485f067505483947bf2dc
+  checksum: 2fe3c6e722a0ba400ea8a0f66852d83a90e206ee85b046caddfbe5699baf7f46
 - filename: src/commands/launch/deployments/rollback.test.ts
   checksum: 6e3999a0488be9b6d366edfc53b96bc31449ed53e6980f57dfb1f42ac13bb768
 - filename: src/deployments/deployments.api.test.ts
