@@ -175,16 +175,11 @@ describe('variables api', () => {
 
     await expect(new VariablesApi(client).patch({ ...SCOPE, set: [{ key: 'A', value: '1' }] })).rejects.toBe(notSet);
   });
-  it('puts the secrets in the same PATCH body as the variables to set and returns the secrets the response names, never a value', async () => {
+  it('puts the secrets in the same PATCH body as the variables to set and answers with nothing, never a value', async () => {
     const value = gluedValue();
-    const updatedAt = '2026-12-03T07:53:26.577Z';
-    const { client, requests } = fakeRestClient({
-      count: 1,
-      variables: [{ key: 'API_URL' }],
-      secrets: [{ key: 'STRIPE_KEY', updatedAt, value }],
-    });
+    const { client, requests } = fakeRestClient({ environment: { uid: 'env1' } });
 
-    const secrets = await new VariablesApi(client).patch({
+    const answer = await new VariablesApi(client).patch({
       ...SCOPE,
       set: [{ key: 'API_URL', value: 'https://example.test' }],
       secrets: [{ key: 'STRIPE_KEY', value }],
@@ -199,44 +194,17 @@ describe('variables api', () => {
         body: { set: [{ key: 'API_URL', value: 'https://example.test' }], secrets: [{ key: 'STRIPE_KEY', value }] },
       },
     ]);
-    expect(secrets).toEqual([{ key: 'STRIPE_KEY', updatedAt }]);
-    expect(JSON.stringify(secrets)).not.toContain(value);
+    expect(answer).toBeUndefined();
   });
 
-  it('sends no secrets key when the patch carries only variables to set or to unset, and resolves to no secrets', async () => {
-    const { client, requests } = fakeRestClient({ count: 1, variables: [{ key: 'A' }] });
+  it('sends no secrets key when the patch carries only variables to set or to unset', async () => {
+    const { client, requests } = fakeRestClient({ environment: { uid: 'env1' } });
     const api = new VariablesApi(client);
 
-    const afterSet = await api.patch({ ...SCOPE, set: [{ key: 'A', value: '1' }] });
-    const afterUnset = await api.patch({ ...SCOPE, unset: ['B'] });
+    await api.patch({ ...SCOPE, set: [{ key: 'A', value: '1' }] });
+    await api.patch({ ...SCOPE, unset: ['B'] });
 
     expect(requests.map(({ body }) => Object.keys(body as object))).toEqual([['set'], ['unset']]);
-    expect(afterSet).toEqual([]);
-    expect(afterUnset).toEqual([]);
-  });
-
-  it.each([
-    [{ secrets: 'STRIPE_KEY' }, []],
-    [{ secrets: { key: 'STRIPE_KEY' } }, []],
-    [{ secrets: null }, []],
-    [null, []],
-    [undefined, []],
-    [{ secrets: [null, 'text', { updatedAt: '2026-12-03T07:53:26.577Z' }, { key: '  ' }, { key: 5 }] }, []],
-    [
-      { secrets: [{ key: 'A', updatedAt: 5 }, { key: 'B' }, { key: 'C', updatedAt: '  ' }, { key: 'D', updatedAt: '2026-12-03T07:53:26.577Z' }] },
-      [
-        { key: 'A', updatedAt: undefined },
-        { key: 'B', updatedAt: undefined },
-        { key: 'C', updatedAt: undefined },
-        { key: 'D', updatedAt: '2026-12-03T07:53:26.577Z' },
-      ],
-    ],
-  ])('reads only the keyed secrets out of a response that may lack or garble the field (%j)', async (response, expected) => {
-    const { client } = fakeRestClient(response);
-
-    const secrets = await new VariablesApi(client).patch({ ...SCOPE, unset: ['B'] });
-
-    expect(secrets).toEqual(expected);
   });
 
   it('redacts every secret value and its trimmed form from a rejected 400, keeping its status and code', async () => {

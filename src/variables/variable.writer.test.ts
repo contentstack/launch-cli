@@ -10,7 +10,7 @@ import type { EnvironmentReader, SecretLister } from './variable.writer';
 
 const PARAMS: EnvironmentParams = { org: 'org1', project: 'proj1', environment: 'env1' };
 
-function fakeStore(failure?: Error, patched: { key: string; updatedAt: string | undefined }[] = []) {
+function fakeStore(failure?: Error) {
   const patches: PatchVariablesParams[] = [];
 
   return {
@@ -22,8 +22,6 @@ function fakeStore(failure?: Error, patched: { key: string; updatedAt: string | 
         if (failure !== undefined) {
           throw failure;
         }
-
-        return patched;
       },
     },
   };
@@ -101,10 +99,9 @@ describe('variable writer set', () => {
 });
 
 describe('variable writer set with secrets', () => {
-  it('sends the variables and the secrets in one patch and returns what the store reports, without listing secrets', async () => {
+  it('sends the variables and the secrets in one patch, without listing secrets', async () => {
     const value = gluedValue();
-    const patched = [{ key: 'STRIPE_KEY', updatedAt: '2026-12-03T07:53:26.577Z' }];
-    const { store, patches } = fakeStore(undefined, patched);
+    const { store, patches } = fakeStore();
     const { lister, calls } = fakeLister([]);
 
     const result = await setVariables(store, PARAMS, [{ key: 'API_URL', value: 'https://x' }], {
@@ -115,7 +112,7 @@ describe('variable writer set with secrets', () => {
     expect(patches).toEqual([
       { ...PARAMS, set: [{ key: 'API_URL', value: 'https://x' }], secrets: [{ key: 'STRIPE_KEY', value }] },
     ]);
-    expect(result).toEqual(patched);
+    expect(result).toBeUndefined();
     expect(calls).toEqual([]);
   });
 

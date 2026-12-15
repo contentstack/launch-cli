@@ -1,10 +1,10 @@
 import type { EnvironmentParams } from '../environments/environments.api';
 import type { Environment, EnvironmentVariableInput } from '../environments/types';
 import { SecretKeyConflictError, notVariablesError } from './variable.errors';
-import type { PatchedSecret, PatchVariablesParams, SecretInput } from './variables.api';
+import type { PatchVariablesParams, SecretInput } from './variables.api';
 
 export interface VariableStore {
-  patch(params: PatchVariablesParams): Promise<PatchedSecret[]>;
+  patch(params: PatchVariablesParams): Promise<void>;
 }
 
 export interface SecretLister {
@@ -102,14 +102,14 @@ export async function setVariables(
   params: EnvironmentParams,
   incoming: EnvironmentVariableInput[],
   options: SetVariablesOptions = {},
-): Promise<PatchedSecret[]> {
+): Promise<void> {
   const { secrets = [] } = options;
 
   if (incoming.length === 0 && secrets.length === 0) {
-    return [];
+    return;
   }
 
-  return store
+  await store
     .patch({
       ...params,
       ...(incoming.length > 0 ? { set: incoming } : {}),
