@@ -1,5 +1,5 @@
 import { configHandler } from '@contentstack/cli-utilities';
-import { getProxyConfigForHost } from '@contentstack/cli-utilities/lib/proxy-helper';
+import { proxyConfigForHost } from './proxy-config';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Agent } from 'node:http';
 
@@ -60,7 +60,7 @@ export interface ProxyRoute {
 }
 
 export function proxyRouteFor(url: string): ProxyRoute | undefined {
-  const proxy = getProxyConfigForHost(new URL(url).hostname);
+  const proxy = proxyConfigForHost(new URL(url).hostname);
 
   if (proxy === undefined) {
     return undefined;
