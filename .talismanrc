@@ -46,7 +46,9 @@ fileignoreconfig:
 - filename: test/unit/base-command.test.ts
   checksum: 4612c2a41c9d5a7af887f77842feee0a6f6a28ba95a094282b5e9aa20dba6c8c
 - filename: src/adapters/base-class.ts
-  checksum: 75753f8762fc2fd3810672e7070bbdd48b152ec1ad90b18eb1ad5c817a9705aa
+  checksum: bcb090e1877cf59f3a482447c07121dc4d1806e85f93f0863cd7d36a4c526d62
+- filename: src/adapters/base-class.test.ts
+  checksum: 36270a3bbe016ea99be1375183795be6a2ddd6e98a55fa4c4d2ee78bc574e30d
 - filename: src/util/upload-exclusions.ts
   checksum: b5e7d037b8fef1f145d5e0293bd7ed21dacb23a49409f9310da43e7df3f1c002
 - filename: src/util/upload-exclusions.test.ts

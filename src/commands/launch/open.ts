@@ -7,6 +7,7 @@ import { BaseCommand } from '../../base-command';
 import { environmentsQuery } from '../../graphql';
 import { print, Logger, selectOrg, selectProject } from '../../util';
 import { openUrl } from '../../util/open-url';
+import { webUrlOf } from '../../util/web-url';
 
 export default class Open extends BaseCommand<typeof Open> {
   static description = 'Open a website for an environment';
@@ -58,10 +59,9 @@ export default class Open extends BaseCommand<typeof Open> {
   async openWebsite(): Promise<void> {
     const [deployment] = this.sharedConfig.currentConfig?.deployments || [];
 
-    if (!isEmpty(deployment)) {
-      const deploymentUrl = deployment.deploymentUrl?.startsWith('https')
-        ? deployment.deploymentUrl
-        : `https://${deployment.deploymentUrl}`;
+    const deploymentUrl = webUrlOf(deployment?.deploymentUrl);
+
+    if (deploymentUrl) {
       print([
         { message: 'Deployment URL', bold: true },
         { message: deploymentUrl, color: 'cyan' },
