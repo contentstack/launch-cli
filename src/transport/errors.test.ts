@@ -447,6 +447,13 @@ describe('parseErrorEnvelope', () => {
     expect(parseErrorEnvelope(400, { status: 400 }, MESSAGES).rawErrors).toEqual([]);
   });
 
+  it('records whether the body carried an errors array', () => {
+    expect(parseErrorEnvelope(403, { errors: [] }, MESSAGES).enveloped).toBe(true);
+    expect(parseErrorEnvelope(403, { status: 403 }, MESSAGES).enveloped).toBe(false);
+    expect(new LaunchApiError(403, []).enveloped).toBe(true);
+    expect(new LaunchApiError(403, [], {}, [], false).enveloped).toBe(false);
+  });
+
   it('treats the entries of a hand-built error as what was sent', () => {
     expect(new LaunchApiError(400, [{ code: 'x' }]).rawErrors).toEqual([{ code: 'x' }]);
   });

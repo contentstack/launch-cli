@@ -1,7 +1,7 @@
 import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError, UsageError } from '../core/errors';
-import { REDACTED } from '../core/redact';
-import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
+import { REDACTED, withEveryString } from '../core/redact';
+import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError, LaunchNetworkError } from '../transport/errors';
 import type { ApiErrorEntry } from '../transport/errors';
 import type { ErrorMessages } from '../transport/errors';
 
@@ -49,10 +49,16 @@ function redactedEntry(entry: ApiErrorEntry, values: string[]): ApiErrorEntry {
 
 export function withoutSecretValues(error: unknown, values: string[], messages: ErrorMessages): unknown {
   if (error instanceof LaunchApiError) {
+    if (error.message === SESSION_TIMED_OUT_MESSAGE) {
+      return error;
+    }
+
     return new LaunchApiError(
       error.status,
       error.errors.map((entry) => redactedEntry(entry, values)),
       messages,
+      error.rawErrors.map((raw) => withEveryString(raw, (text) => withoutValues(text, values))),
+      error.enveloped,
     );
   }
 

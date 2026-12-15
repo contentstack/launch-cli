@@ -1,6 +1,13 @@
+import { randomUUID } from 'node:crypto';
+
 import { EXIT_RUNTIME } from '../core/constants';
-import { LaunchNetworkError } from '../transport/errors';
-import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from './variable.errors';
+import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError, LaunchNetworkError, parseErrorEnvelope, refusalError } from '../transport/errors';
+import {
+  RemovalFailedError,
+  SecretsNotRemovedError,
+  SecretsRemovalStoppedError,
+  withoutSecretValues,
+} from './variable.errors';
 
 describe('SecretsNotRemovedError', () => {
   it.each([
@@ -87,5 +94,56 @@ describe('removal errors', () => {
     expect(stopped.message).toBe(
       'Stopped at secret A: plain failure\nRemoved: none.\nFailed: A.\nNot attempted: B.',
     );
+  });
+});
+
+describe('withoutSecretValues', () => {
+  it('strips the value from the message of every entry and from the raw entries', () => {
+    const secret = randomUUID();
+    const error = parseErrorEnvelope(400, {
+      errors: [
+        { code: 'launch.X.ONE', message: `value ${secret} is bad` },
+        { field: { code: 'launch.X.TWO', message: secret } },
+        { code: 'launch.X.THREE', detail: [`kept ${secret}`, 7] },
+      ],
+    });
+
+    const redacted = withoutSecretValues(error, [secret], {}) as LaunchApiError;
+
+    expect(redacted).toBeInstanceOf(LaunchApiError);
+    expect(redacted.status).toBe(400);
+    expect(redacted.message).toBe('value •••••• is bad');
+    expect(JSON.stringify(redacted.errors)).not.toContain(secret);
+    expect(JSON.stringify(redacted.rawErrors)).not.toContain(secret);
+    expect(redacted.rawErrors).toHaveLength(3);
+    expect(redacted.rawErrors[2]).toEqual({ code: 'launch.X.THREE', detail: ['kept ••••••', 7] });
+  });
+
+  it('keeps a body without an errors array unenveloped, so a 403 is not reworded as a permission refusal', () => {
+    const error = parseErrorEnvelope(403, { status: 403 });
+
+    const redacted = withoutSecretValues(error, [randomUUID()], {}) as LaunchApiError;
+
+    expect(redacted.enveloped).toBe(false);
+    expect(redacted.message).toBe(error.message);
+    expect(redacted.message).not.toContain('Permission denied');
+  });
+
+  it('keeps an enveloped 403 worded as a permission refusal', () => {
+    const error = parseErrorEnvelope(403, { errors: [] });
+
+    const redacted = withoutSecretValues(error, [randomUUID()], {}) as LaunchApiError;
+
+    expect(redacted.enveloped).toBe(true);
+    expect(redacted.message).toBe(error.message);
+  });
+
+  it('returns a session-expired refusal unchanged', () => {
+    const error = refusalError(403, { error_message: 'The access token is invalid or expired' });
+
+    const redacted = withoutSecretValues(error, [randomUUID()], {});
+
+    expect(redacted).toBe(error);
+    expect((redacted as LaunchApiError).message).toBe(SESSION_TIMED_OUT_MESSAGE);
   });
 });
