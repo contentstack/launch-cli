@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: src/transport/proxy-config.ts
+  checksum: ab25aebb910fdde93ea2c06d86bb83d63f6c59a660f46f88d549bd846216cd8b
+- filename: src/transport/proxy-config.test.ts
+  checksum: 12694bdeb477685cf7bfca0b47050dcb324278040ceed3de08ff3d0ca01a990c
 - filename: src/uploads/upload.archive.test.ts
   checksum: 3fa70c1ce23e7058a023ee0106eb5fcc495d410871d90d2b42caa0e1588806b0
 - filename: .husky/pre-commit
@@ -244,7 +248,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: bd42243f0b3b940e3ff20ab85aa0599f432903e8f5da75cbbbcc627de2a24a00
+  checksum: a1575eb16b8ad1687376321d19571ec07f16319519589ae2ce54d9e72e39c590
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -341,7 +345,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: e4dcb767b236a7ad936faba1d067a773834688f98dbbd163fbaa52c44f9c76e0
+  checksum: ad7ae570dc1d3ec725f3e8109903c95e0f1d61fc874f14788ad8051b27bc5f27
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
