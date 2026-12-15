@@ -1,4 +1,4 @@
-import { REDACTED, redactedColumn } from './redact';
+import { REDACTED, redactedColumn, withEveryString } from './redact';
 import { renderTable } from './render';
 
 interface Variable {
@@ -33,5 +33,17 @@ describe('redactedColumn', () => {
     expect(printed[5]).toBe(`\u2502  REGION     \u2502  ${REDACTED}  \u2502`);
     expect(printed.join('\n')).not.toContain('cs-super-secret');
     expect(printed.join('\n')).not.toContain('eu-west-1');
+  });
+});
+
+describe('withEveryString', () => {
+  it('rewrites every string of nested arrays and records and keeps everything else as it is', () => {
+    const shout = (text: string): string => text.toUpperCase();
+    const nested = { a: 'one', b: ['two', 3, null, { c: 'three' }], d: true, e: undefined };
+
+    expect(withEveryString(nested, shout)).toEqual({ a: 'ONE', b: ['TWO', 3, null, { c: 'THREE' }], d: true, e: undefined });
+    expect(withEveryString('plain', shout)).toBe('PLAIN');
+    expect(withEveryString(7, shout)).toBe(7);
+    expect(nested.a).toBe('one');
   });
 });
