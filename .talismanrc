@@ -526,11 +526,11 @@ fileignoreconfig:
 - filename: src/core/secret-input.ts
   checksum: 72b3b0d121ad9e0fc0ef84dc2a85fe90f308835eabadf013732e2e71ffaaf9ab
 - filename: src/secrets/secrets.api.test.ts
-  checksum: 0490d8a5bc12139a44503cf92f4568ca45f1de8a36d78cd90791d76ead1dab93
+  checksum: 6abf6566413c121a3cefed0911206e31405cb0b248dd647a9ac3c3e5e0243dc2
 - filename: src/core/secret-input.test.ts
   checksum: e9b9179635cc4848923d37c153eb1515ca260f4bf8d92e326709c749315c3d26
 - filename: src/secrets/secrets.errors.test.ts
-  checksum: a928cca6e83288c5572e7870bdabea58b3132defbf4e978987b19c8f6d04ea6b
+  checksum: 498723c136b4c860ff9c36c82dbda372b7fd67ede0c607c5e49a87737f4c6b8f
 - filename: src/commands/launch/variables/set.ts
   checksum: 7331290d4f4fa94f4d24f7399a33f0dbf715ee90efa061bdf7c39bae3e9db042
 - filename: src/variables/variable.rules.test.ts
