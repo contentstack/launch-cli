@@ -200,10 +200,17 @@ describe('SecretsApi.remove', () => {
     expect((failure as LaunchApiError).message).toBe(message);
   });
 
-  it('lets a plain failure propagate with its message untouched', async () => {
-    const { client } = fakeRestClient(async () => Promise.reject(new Error('socket closed')));
+  it('lets a plain failure propagate as the same error, with its name, code, cause and stack', async () => {
+    const cause = new Error('inner');
+    const original = Object.assign(new TypeError('socket closed'), { code: 'ECUSTOM', cause });
+    const { client } = fakeRestClient(async () => Promise.reject(original));
 
-    await expect(new SecretsApi(client).remove({ ...SCOPE, key: 'A' })).rejects.toThrow('socket closed');
+    const failure = await new SecretsApi(client).remove({ ...SCOPE, key: 'A' }).catch((error: unknown) => error);
+
+    expect(failure).toBe(original);
+    expect((failure as TypeError).name).toBe('TypeError');
+    expect((failure as TypeError & { code?: string }).code).toBe('ECUSTOM');
+    expect((failure as Error & { cause?: unknown }).cause).toBe(cause);
   });
 });
 
