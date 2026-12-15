@@ -398,7 +398,7 @@ fileignoreconfig:
 - filename: src/variables/variable.presenter.ts
   checksum: c2bc7c96e29e681d7c9338216c4d878fdfa076ddec9f1209151f3b920ef46180
 - filename: src/variables/variable.set.test.ts
-  checksum: b947791ac3113b2f1fd17a8ffc95befcbebd2d2f8fb28d7d64fbdbfd90cb27f3
+  checksum: 3c825decfca582b6f87f120cc06633726b267235da95731b18a2facc3d297612
 - filename: src/variables/variable.sources.test.ts
   checksum: 92c0365b05a8aa16be74da225cb49b85612358acbaaa5c79688183254b160059
 - filename: src/variables/variable.sources.ts
@@ -548,5 +548,5 @@ fileignoreconfig:
 - filename: src/variables/variable.errors.test.ts
   checksum: 835fbbd470beb5753fbe13d2c7f17904bfb94039de8e1a547f59c174c7643318
 - filename: src/variables/variable.secrets.test.ts
-  checksum: fd8fe60a07028738492f8d1ff9cd3de4c272bc002c3890db2a454c78e45f9c79
+  checksum: 38c77b8ab08dc5a93a9a95dfb03dcae4dfd3c52b649eba10ede0726b79257deb
 version: "1.0"
