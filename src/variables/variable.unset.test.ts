@@ -200,7 +200,29 @@ describe('variable remover', () => {
     expect(order).toEqual(['get', 'list', 'confirm']);
     expect(patches).toEqual([]);
     expect(removals).toEqual([]);
-    expect(printed).toEqual([]);
+    expect(printed).toEqual(['Variable DEBUG and secret DB_PASSWORD not removed.']);
+  });
+
+  it.each([
+    [['DEBUG'], 'Variable DEBUG not removed.'],
+    [['DEBUG', 'API_KEY', 'DEBUG'], 'Variables DEBUG, API_KEY not removed.'],
+    [['DB_PASSWORD'], 'Secret DB_PASSWORD not removed.'],
+    [['DB_PASSWORD', 'STRIPE_KEY'], 'Secrets DB_PASSWORD, STRIPE_KEY not removed.'],
+    [['DEBUG', 'API_KEY', 'STRIPE_KEY'], 'Variables DEBUG, API_KEY and secret STRIPE_KEY not removed.'],
+    [['DB_PASSWORD', 'DEBUG', 'STRIPE_KEY'], 'Variable DEBUG and secrets DB_PASSWORD, STRIPE_KEY not removed.'],
+  ])('words a declined %j by the kind of each key', async (keys, line) => {
+    const { remover, printed } = harnessed({ answer: false });
+
+    await expect(remover.remove({ ...SCOPE, keys })).resolves.toBe(false);
+    expect(printed).toEqual([line]);
+  });
+
+  it('colours the declined line yellow only on a terminal', async () => {
+    const { remover, printed } = harnessed({ answer: false, outputIsTTY: true });
+
+    await remover.remove({ ...SCOPE, keys: ['DB_PASSWORD'] });
+
+    expect(printed).toEqual(['\u001b[33mSecret DB_PASSWORD not removed.\u001b[39m']);
   });
 
   it('refuses a key that is neither a variable nor a secret before it asks anything and writes nothing', async () => {
@@ -267,14 +289,12 @@ describe('variable remover', () => {
     expect(removals).toEqual(['DB_PASSWORD']);
   });
 
-  it('rethrows a refused variables patch unchanged, naming each variable on a red line, when no secret was asked for', async () => {
+  it('rethrows a refused variables patch unchanged, naming each variable on a red line without its reason, when no secret was asked for', async () => {
     const failure = new UsageError('DEBUG is not set in this environment.');
     const { remover, printed, removals } = harnessed({ patchFailure: failure, outputIsTTY: true });
 
     await expect(remover.remove({ ...SCOPE, keys: ['DEBUG'] })).rejects.toBe(failure);
-    expect(printed).toEqual([
-      '\u001b[31mVariable DEBUG was not removed: DEBUG is not set in this environment.\u001b[39m',
-    ]);
+    expect(printed).toEqual(['\u001b[31mVariable DEBUG was not removed.\u001b[39m']);
     expect(removals).toEqual([]);
   });
 
@@ -287,10 +307,39 @@ describe('variable remover', () => {
     await expect(remover.remove({ ...SCOPE, keys: ['DEBUG', 'DB_PASSWORD', 'API_KEY'] })).rejects.toBe(failure);
     expect(removals).toEqual(['DB_PASSWORD']);
     expect(printed).toEqual([
-      'Variable DEBUG was not removed: Run the command again.',
-      'Variable API_KEY was not removed: Run the command again.',
+      'Variable DEBUG was not removed.',
+      'Variable API_KEY was not removed.',
       '✔ Secret DB_PASSWORD removed from the "staging" environment.',
     ]);
+  });
+
+  it('says the reason for a refused variables patch once, in the error, not on each variable line', async () => {
+    const reason = 'Permission denied. Ask an organization admin for access.';
+    const failure = new LaunchApiError(403, []);
+    const { remover, printed } = harnessed({ patchFailure: failure });
+
+    const error = await remover.remove({ ...SCOPE, keys: ['DEBUG', 'API_KEY'] }).catch((thrown: unknown) => thrown);
+
+    expect(error).toBe(failure);
+    expect((error as Error).message).toBe(reason);
+    expect(printed).toEqual(['Variable DEBUG was not removed.', 'Variable API_KEY was not removed.']);
+    expect(printed.join('\n')).not.toContain(reason);
+  });
+
+  it('says the reason for a refused variables patch once, inside the combined error, when a secret stays as well', async () => {
+    const reason = 'Permission denied. Ask an organization admin for access.';
+    const { remover, printed } = harnessed({
+      patchFailure: new LaunchApiError(403, []),
+      secretFailures: { DB_PASSWORD: forbidden() },
+    });
+
+    const error = (await remover
+      .remove({ ...SCOPE, keys: ['DEBUG', 'API_KEY', 'DB_PASSWORD'] })
+      .catch((thrown: unknown) => thrown)) as RemovalFailedError;
+
+    expect(error).toBeInstanceOf(RemovalFailedError);
+    expect(error.message.split(reason)).toHaveLength(2);
+    expect(printed.filter((line) => line.includes(reason))).toEqual([]);
   });
 
   it('throws one exit 1 error naming the variables and the secrets left in place when both parts fail', async () => {
