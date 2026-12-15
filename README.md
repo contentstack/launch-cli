@@ -1,51 +1,50 @@
-# Launch CLI plugin
+# @contentstack/cli-launch
 
-[![oclif](https://img.shields.io/badge/cli-oclif-brightgreen.svg)](https://oclif.io)
+Contentstack's CLI plugin for [Contentstack Launch](https://www.contentstack.com/docs/launch). Create and manage Launch projects, environments, deployments, logs, environment variables and the CDN cache from the terminal. For the full guide, see [CLI for Launch](https://www.contentstack.com/docs/headless-cms/cli-for-launch).
 
-> **This is the V2 line.** V2 ships as `@contentstack/cli-launch@2.x` from `feature/development-v2`
-> and carries only the `launch:<resource>:<verb>` taxonomy. V1 continues to ship as `1.x` from
-> `development` with its existing commands and flags, supported and un-deprecated (PRD G10).
-> The two are separate major versions of the same package. No V1 command runs in V2: each V1 name
-> refuses with exit code 2 and names the V2 command that replaced it.
-
-With Launch CLI, you can interact with the Contentstack Launch platform using the terminal. V2 ships
-`launch:projects:create`, `:list`, `:get`, `:update` and `:delete`, plus `launch:functions:serve` to run
-cloud functions locally; environments, deployments, logs and cache commands follow in later releases.
+[![License](https://img.shields.io/npm/l/@contentstack/cli-launch)](https://github.com/contentstack/launch-cli/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@contentstack/cli-launch)](https://www.npmjs.com/package/@contentstack/cli-launch)
 
 <!-- toc -->
-* [Launch CLI plugin](#launch-cli-plugin)
-* [Installation steps](#installation-steps)
+* [@contentstack/cli-launch](#contentstackcli-launch)
+* [Requirements](#requirements)
+* [Installation](#installation)
+* [Upgrading from V1](#upgrading-from-v1)
 * [Commands](#commands)
-* [How to do development Locally?](#how-to-do-development-locally)
-* [How to run tests Locally?](#how-to-run-tests-locally)
+* [Development](#development)
+* [Tests](#tests)
+* [License](#license)
 <!-- tocstop -->
 
-# Installation steps
+# Requirements
+
+- Node.js 22 or later
+- Contentstack CLI (csdx) 2.x: `npm install -g @contentstack/cli`
+
+# Installation
 
 ```sh-session
-GitHub installation steps:
-$ git clone <repo url>
-$ git checkout feature/development-v2
-$ npm install --@contentstack:registry=https://registry.npmjs.org
-$ npm run build
-$ csdx plugins:link <plugin path>
-
-NPM installation steps:
 $ csdx plugins:install @contentstack/cli-launch@beta
-$ csdx launch:projects:list --org <org-uid>
+$ csdx config:set:region
+$ csdx auth:login
+$ csdx launch --help
 ```
+
+To update the plugin later, run `csdx plugins:update`.
+
+# Upgrading from V1
+
+Version 2 replaces the V1 commands with one `launch:<resource>:<verb>` command per task. A V1 command such as
+`csdx launch` or `csdx launch:open` stops with exit code 2 and names the V2 command to use instead.
+
+V1 remains available as `@contentstack/cli-launch@1` (`csdx plugins:install @contentstack/cli-launch@1`). Its
+guide is [CLI for Launch V1](https://www.contentstack.com/docs/headless-cms/cli-for-launch/v1).
 
 # Commands
 
-The seven V1 command names (`launch`, `launch:deployments`, `launch:environments`, `launch:functions`,
-`launch:logs`, `launch:open`, `launch:rollback`) appear below only because they still exist to refuse
-with exit code 2 and name their V2 replacements. `launch:functions:serve` is live.
-
 <!-- commands -->
 * [`csdx help [COMMAND]`](#csdx-help-command)
-* [`csdx launch`](#csdx-launch)
 * [`csdx launch:cache:purge`](#csdx-launchcachepurge)
-* [`csdx launch:deployments`](#csdx-launchdeployments)
 * [`csdx launch:deployments:cancel`](#csdx-launchdeploymentscancel)
 * [`csdx launch:deployments:create`](#csdx-launchdeploymentscreate)
 * [`csdx launch:deployments:get`](#csdx-launchdeploymentsget)
@@ -56,18 +55,13 @@ with exit code 2 and name their V2 replacements. `launch:functions:serve` is liv
 * [`csdx launch:env:get`](#csdx-launchenvget)
 * [`csdx launch:env:list`](#csdx-launchenvlist)
 * [`csdx launch:env:update`](#csdx-launchenvupdate)
-* [`csdx launch:environments`](#csdx-launchenvironments)
-* [`csdx launch:functions`](#csdx-launchfunctions)
 * [`csdx launch:functions:serve`](#csdx-launchfunctionsserve)
-* [`csdx launch:logs`](#csdx-launchlogs)
 * [`csdx launch:logs:get`](#csdx-launchlogsget)
-* [`csdx launch:open`](#csdx-launchopen)
 * [`csdx launch:projects:create`](#csdx-launchprojectscreate)
 * [`csdx launch:projects:delete`](#csdx-launchprojectsdelete)
 * [`csdx launch:projects:get`](#csdx-launchprojectsget)
 * [`csdx launch:projects:list`](#csdx-launchprojectslist)
 * [`csdx launch:projects:update`](#csdx-launchprojectsupdate)
-* [`csdx launch:rollback`](#csdx-launchrollback)
 * [`csdx launch:site:open`](#csdx-launchsiteopen)
 * [`csdx launch:variables:list`](#csdx-launchvariableslist)
 * [`csdx launch:variables:set`](#csdx-launchvariablesset)
@@ -91,21 +85,7 @@ DESCRIPTION
   Display help for csdx.
 ```
 
-_See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/6.2.53/src/commands/help.ts)_
-
-## `csdx launch`
-
-Removed in v2 - create a project, environment or deployment with its own command
-
-```
-USAGE
-  $ csdx launch
-
-DESCRIPTION
-  Removed in v2 - create a project, environment or deployment with its own command
-```
-
-_See code: [src/commands/launch/index.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/index.ts)_
+_See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/6.3.0/src/commands/help.ts)_
 
 ## `csdx launch:cache:purge`
 
@@ -140,21 +120,7 @@ EXAMPLES
   $ csdx launch:cache:purge --org <org-uid> --project <name-or-uid> --env <name-or-uid> --hosts www.example.com
 ```
 
-_See code: [src/commands/launch/cache/purge.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/cache/purge.ts)_
-
-## `csdx launch:deployments`
-
-Removed in v2 - list deployments with launch:deployments:list
-
-```
-USAGE
-  $ csdx launch:deployments
-
-DESCRIPTION
-  Removed in v2 - list deployments with launch:deployments:list
-```
-
-_See code: [src/commands/launch/deployments/index.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/index.ts)_
+_See code: [src/commands/launch/cache/purge.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/cache/purge.ts)_
 
 ## `csdx launch:deployments:cancel`
 
@@ -166,7 +132,7 @@ USAGE
     [--deployment <value>] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>    Current working directory
+  -d, --data-dir=<value>    Path to the project folder
       --config=<value>      Path to the local '.cs-launch.json' file
       --deployment=<value>  Deployment UID
       --env=<value>         Environment name or UID
@@ -183,11 +149,11 @@ EXAMPLES
   $ csdx launch:deployments:cancel --org <org-uid> --project <name-or-uid> --env <name-or-uid> --deployment <deployment-uid> --yes
 ```
 
-_See code: [src/commands/launch/deployments/cancel.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/cancel.ts)_
+_See code: [src/commands/launch/deployments/cancel.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/deployments/cancel.ts)_
 
 ## `csdx launch:deployments:create`
 
-Deploy a Launch environment: the branch tip or a chosen commit on a Git project, the project directory or the last uploaded bundle on a FileUpload project
+Deploy a Launch environment
 
 ```
 USAGE
@@ -195,7 +161,7 @@ USAGE
     [--commit <value> | --last-upload]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --commit=<value>    Git projects: deploy this commit. Pass --commit with no value to pick one from the recent
                           commits
       --config=<value>    Path to the local '.cs-launch.json' file
@@ -205,6 +171,8 @@ FLAGS
       --project=<value>   Project name or UID
 
 DESCRIPTION
+  Deploy a Launch environment
+
   Deploy a Launch environment: the branch tip or a chosen commit on a Git project, the project directory or the last
   uploaded bundle on a FileUpload project
 
@@ -216,7 +184,7 @@ EXAMPLES
   $ csdx launch:deployments:create --org <org-uid> --project <name-or-uid> --env <name-or-uid> --last-upload
 ```
 
-_See code: [src/commands/launch/deployments/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/create.ts)_
+_See code: [src/commands/launch/deployments/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/deployments/create.ts)_
 
 ## `csdx launch:deployments:get`
 
@@ -228,7 +196,7 @@ USAGE
     [--deployment <value>]
 
 FLAGS
-  -d, --data-dir=<value>    Current working directory
+  -d, --data-dir=<value>    Path to the project folder
       --config=<value>      Path to the local '.cs-launch.json' file
       --deployment=<value>  Deployment UID
       --env=<value>         Environment name or UID
@@ -244,7 +212,7 @@ EXAMPLES
   $ csdx launch:deployments:get --org <org-uid> --project <name-or-uid> --env <name-or-uid> --deployment <deployment-uid>
 ```
 
-_See code: [src/commands/launch/deployments/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/get.ts)_
+_See code: [src/commands/launch/deployments/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/deployments/get.ts)_
 
 ## `csdx launch:deployments:list`
 
@@ -256,7 +224,7 @@ USAGE
     <value>] [--skip <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --limit=<value>     Number of records to fetch (1-1000)
@@ -271,7 +239,7 @@ EXAMPLES
   $ csdx launch:deployments:list --org <org-uid> --project <name-or-uid> --env <name-or-uid>
 ```
 
-_See code: [src/commands/launch/deployments/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/list.ts)_
+_See code: [src/commands/launch/deployments/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/deployments/list.ts)_
 
 ## `csdx launch:deployments:rollback`
 
@@ -283,7 +251,7 @@ USAGE
     [--deployment <value>] [--reason <value>] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>    Current working directory
+  -d, --data-dir=<value>    Path to the project folder
       --config=<value>      Path to the local '.cs-launch.json' file
       --deployment=<value>  Deployment UID
       --env=<value>         Environment name or UID
@@ -301,7 +269,7 @@ EXAMPLES
   $ csdx launch:deployments:rollback --org <org-uid> --project <name-or-uid> --env <name-or-uid> --deployment <deployment-uid> --reason "bad release" --yes
 ```
 
-_See code: [src/commands/launch/deployments/rollback.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/deployments/rollback.ts)_
+_See code: [src/commands/launch/deployments/rollback.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/deployments/rollback.ts)_
 
 ## `csdx launch:env:create`
 
@@ -317,7 +285,7 @@ USAGE
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                              prompt
-  -d, --data-dir=<value>     Current working directory
+  -d, --data-dir=<value>     Path to the project folder
       --auto-deploy=<value>  Deploy on every push, Git projects only (enable | disable)
       --branch=<value>       Git branch name, Git projects only
       --build-cmd=<value>    Build command
@@ -346,7 +314,7 @@ EXAMPLES
   $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --data-dir ./site # a FileUpload project uploads the folder
 ```
 
-_See code: [src/commands/launch/env/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/create.ts)_
+_See code: [src/commands/launch/env/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/create.ts)_
 
 ## `csdx launch:env:delete`
 
@@ -357,7 +325,7 @@ USAGE
   $ csdx launch:env:delete [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--env <value>] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --org=<value>       Organization UID
@@ -373,7 +341,7 @@ EXAMPLES
   $ csdx launch:env:delete --org <org-uid> --project <name-or-uid> --env <name-or-uid> --yes
 ```
 
-_See code: [src/commands/launch/env/delete.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/delete.ts)_
+_See code: [src/commands/launch/env/delete.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/delete.ts)_
 
 ## `csdx launch:env:get`
 
@@ -384,7 +352,7 @@ USAGE
   $ csdx launch:env:get [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--env <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --org=<value>       Organization UID
@@ -397,7 +365,7 @@ EXAMPLES
   $ csdx launch:env:get --org <org-uid> --project <name-or-uid> --env <name-or-uid>
 ```
 
-_See code: [src/commands/launch/env/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/get.ts)_
+_See code: [src/commands/launch/env/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/get.ts)_
 
 ## `csdx launch:env:list`
 
@@ -409,7 +377,7 @@ USAGE
     [--skip <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --limit=<value>     Number of records to fetch (1-1000)
       --org=<value>       Organization UID
@@ -423,7 +391,7 @@ EXAMPLES
   $ csdx launch:env:list --org <org-uid> --project <name-or-uid>
 ```
 
-_See code: [src/commands/launch/env/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/list.ts)_
+_See code: [src/commands/launch/env/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/list.ts)_
 
 ## `csdx launch:env:update`
 
@@ -437,7 +405,7 @@ USAGE
     [--password-protection <value>] [-u <value>] [-p] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>             Current working directory
+  -d, --data-dir=<value>             Path to the project folder
   -p, --password                     With --password-protection enable: read the password from standard input when there
                                      is no terminal (on a terminal it is asked at a hidden prompt)
   -u, --username=<value>             Password protection username, with --password-protection enable
@@ -472,35 +440,7 @@ EXAMPLES
   $ printf '%s' "$PASSWORD" | csdx launch:env:update --org <org-uid> --project <name-or-uid> --env <name-or-uid> --password-protection enable -u <username> -p
 ```
 
-_See code: [src/commands/launch/env/update.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/env/update.ts)_
-
-## `csdx launch:environments`
-
-Removed in v2 - list environments with launch:env:list
-
-```
-USAGE
-  $ csdx launch:environments
-
-DESCRIPTION
-  Removed in v2 - list environments with launch:env:list
-```
-
-_See code: [src/commands/launch/environments/index.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/environments/index.ts)_
-
-## `csdx launch:functions`
-
-Removed in v2 - serve cloud functions with launch:functions:serve
-
-```
-USAGE
-  $ csdx launch:functions
-
-DESCRIPTION
-  Removed in v2 - serve cloud functions with launch:functions:serve
-```
-
-_See code: [src/commands/launch/functions/index.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/functions/index.ts)_
+_See code: [src/commands/launch/env/update.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/update.ts)_
 
 ## `csdx launch:functions:serve`
 
@@ -531,21 +471,7 @@ EXAMPLES
   $ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>
 ```
 
-_See code: [src/commands/launch/functions/serve.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/functions/serve.ts)_
-
-## `csdx launch:logs`
-
-Removed in v2 - read logs with launch:logs:get
-
-```
-USAGE
-  $ csdx launch:logs
-
-DESCRIPTION
-  Removed in v2 - read logs with launch:logs:get
-```
-
-_See code: [src/commands/launch/logs/index.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/logs/index.ts)_
+_See code: [src/commands/launch/functions/serve.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/functions/serve.ts)_
 
 ## `csdx launch:logs:get`
 
@@ -587,21 +513,7 @@ EXAMPLES
   $ csdx launch:logs:get --org <org-uid> --project <name-or-uid> --env <name-or-uid> --type server --cursor <cursor>
 ```
 
-_See code: [src/commands/launch/logs/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/logs/get.ts)_
-
-## `csdx launch:open`
-
-Removed in v2 - open the site with launch:site:open
-
-```
-USAGE
-  $ csdx launch:open
-
-DESCRIPTION
-  Removed in v2 - open the site with launch:site:open
-```
-
-_See code: [src/commands/launch/open.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/open.ts)_
+_See code: [src/commands/launch/logs/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/logs/get.ts)_
 
 ## `csdx launch:projects:create`
 
@@ -617,7 +529,7 @@ USAGE
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                              prompt
-  -d, --data-dir=<value>     Current working directory
+  -d, --data-dir=<value>     Path to the project folder
       --auto-deploy=<value>  Deploy on every push, Git projects only (enable | disable)
       --branch=<value>       Git branch name, Git projects only
       --build-cmd=<value>    Build command
@@ -650,7 +562,7 @@ EXAMPLES
   $ csdx launch:projects:create --org <org-uid> --type GitHub --data-dir ./my-clone # the repository comes from the folder's GitHub remote
 ```
 
-_See code: [src/commands/launch/projects/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/create.ts)_
+_See code: [src/commands/launch/projects/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/create.ts)_
 
 ## `csdx launch:projects:delete`
 
@@ -661,7 +573,7 @@ USAGE
   $ csdx launch:projects:delete [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --org=<value>       Organization UID
       --project=<value>   Project name or UID
@@ -676,7 +588,7 @@ EXAMPLES
   $ csdx launch:projects:delete --org <org-uid> --project <name-or-uid> --yes
 ```
 
-_See code: [src/commands/launch/projects/delete.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/delete.ts)_
+_See code: [src/commands/launch/projects/delete.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/delete.ts)_
 
 ## `csdx launch:projects:get`
 
@@ -687,7 +599,7 @@ USAGE
   $ csdx launch:projects:get [--config <value>] [-d <value>] [--org <value>] [--project <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --org=<value>       Organization UID
       --project=<value>   Project name or UID
@@ -699,7 +611,7 @@ EXAMPLES
   $ csdx launch:projects:get --org <org-uid> --project <name-or-uid>
 ```
 
-_See code: [src/commands/launch/projects/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/get.ts)_
+_See code: [src/commands/launch/projects/get.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/get.ts)_
 
 ## `csdx launch:projects:list`
 
@@ -710,7 +622,7 @@ USAGE
   $ csdx launch:projects:list [--config <value>] [-d <value>] [--org <value>] [--limit <value>] [--skip <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --limit=<value>     Number of records to fetch (1-1000)
       --org=<value>       Organization UID
@@ -723,7 +635,7 @@ EXAMPLES
   $ csdx launch:projects:list --org <org-uid>
 ```
 
-_See code: [src/commands/launch/projects/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/list.ts)_
+_See code: [src/commands/launch/projects/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/list.ts)_
 
 ## `csdx launch:projects:update`
 
@@ -735,7 +647,7 @@ USAGE
     [--description <value>]
 
 FLAGS
-  -d, --data-dir=<value>     Current working directory
+  -d, --data-dir=<value>     Path to the project folder
       --config=<value>       Path to the local '.cs-launch.json' file
       --description=<value>  Project description (255 characters or fewer)
       --name=<value>         Project name (200 characters or fewer)
@@ -753,38 +665,26 @@ EXAMPLES
   $ csdx launch:projects:update --org <org-uid> --project <name-or-uid> --description <new-description>
 ```
 
-_See code: [src/commands/launch/projects/update.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/projects/update.ts)_
-
-## `csdx launch:rollback`
-
-Removed in v2 - roll back with launch:deployments:rollback
-
-```
-USAGE
-  $ csdx launch:rollback
-
-DESCRIPTION
-  Removed in v2 - roll back with launch:deployments:rollback
-```
-
-_See code: [src/commands/launch/rollback.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/rollback.ts)_
+_See code: [src/commands/launch/projects/update.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/update.ts)_
 
 ## `csdx launch:site:open`
 
-Open an environment's live site in the browser, or print its URL when there is no terminal. On a terminal, when the environment has more than one domain, a picker lists them.
+Open the live site of an environment
 
 ```
 USAGE
   $ csdx launch:site:open [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--env <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --org=<value>       Organization UID
       --project=<value>   Project name or UID
 
 DESCRIPTION
+  Open the live site of an environment
+
   Open an environment's live site in the browser, or print its URL when there is no terminal. On a terminal, when the
   environment has more than one domain, a picker lists them.
 
@@ -794,7 +694,7 @@ EXAMPLES
   $ url=$(csdx launch:site:open --org <org-uid> --project <name-or-uid> --env <name-or-uid>)
 ```
 
-_See code: [src/commands/launch/site/open.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/site/open.ts)_
+_See code: [src/commands/launch/site/open.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/site/open.ts)_
 
 ## `csdx launch:variables:list`
 
@@ -806,7 +706,7 @@ USAGE
     <value>] [--skip <value>]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --limit=<value>     Number of records to fetch (1-1000)
@@ -821,7 +721,7 @@ EXAMPLES
   $ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid>
 ```
 
-_See code: [src/commands/launch/variables/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/variables/list.ts)_
+_See code: [src/commands/launch/variables/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/list.ts)_
 
 ## `csdx launch:variables:set`
 
@@ -835,7 +735,7 @@ USAGE
 FLAGS
   -a, --alias=<value>      Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                            prompt
-  -d, --data-dir=<value>   Current working directory
+  -d, --data-dir=<value>   Path to the project folder
       --config=<value>     Path to the local '.cs-launch.json' file
       --dotenv=<value>...  Path to a dotenv file, absolute or relative to the current folder
       --env=<value>        Environment name or UID
@@ -857,7 +757,7 @@ EXAMPLES
   $ printf '%s' "$TOKEN" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_TOKEN
 ```
 
-_See code: [src/commands/launch/variables/set.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/variables/set.ts)_
+_See code: [src/commands/launch/variables/set.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/set.ts)_
 
 ## `csdx launch:variables:unset`
 
@@ -869,7 +769,7 @@ USAGE
     <value>...] [--yes]
 
 FLAGS
-  -d, --data-dir=<value>  Current working directory
+  -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
       --key=<value>...    Environment variable key, repeatable
@@ -886,32 +786,23 @@ EXAMPLES
   $ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key API_KEY --key DEBUG --yes
 ```
 
-_See code: [src/commands/launch/variables/unset.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta.0/src/commands/launch/variables/unset.ts)_
+_See code: [src/commands/launch/variables/unset.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/unset.ts)_
 <!-- commandsstop -->
 
-# How to do development Locally?
-- Branch out from `feature/development-v2` for V2 work.
-- Install the CLI: `npm install -g @contentstack/cli`
-- Set a region and log in with `csdx config:set:region` and `csdx auth:login`
+# Development
 
-`node bin/dev.js <command-name>`
+- Branch from `v2-dev`.
+- Install csdx 2.x, then set a region and log in with `csdx config:set:region` and `csdx auth:login`.
+- Run a command from source with `node bin/dev.js <command>`, or build and link the plugin:
 
-OR
-
-```
-npm run prepack
-node bin/run.js <command-name>
-```
-
-OR
-
-```
-npm run prepack
-csdx plugins:link <plugin local path>
-csdx <command-name>
+```sh-session
+$ npm install
+$ npm run prepack
+$ csdx plugins:link .
+$ csdx <command>
 ```
 
-# How to run tests Locally?
+# Tests
 
 The suite needs no region, login or environment file: every network call is faked with `nock`, and
 `test/credential-guard.setup.ts` refuses to let a test read a real credential.
@@ -921,10 +812,6 @@ The suite needs no region, login or environment file: every network call is fake
   across all of `src`.
 - `npm test -- path/to/file.test.ts` runs a single file.
 
-### How will changes be reflected in the CLI ?
-If a patch or minor version of the launch is released, users will need to update or install the latest CLI version, which will automatically include the latest launch version.
-`npm i -g @contentstack/cli`
-     OR
-`npm update -g @contentstack/cli`
+# License
 
- However, if a major version of the launch is released, a version bump is also required in CLI(Steps will be like this launch version bump -> cli version bump -> testing -> release).
+[MIT](https://github.com/contentstack/launch-cli/blob/main/LICENSE)

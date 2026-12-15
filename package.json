@@ -1,7 +1,7 @@
 {
   "name": "@contentstack/cli-launch",
-  "version": "2.0.0-beta.0",
-  "description": "Launch related operations",
+  "version": "2.0.0-beta",
+  "description": "Contentstack Launch plugin for the Contentstack CLI (csdx): manage projects, environments, deployments, logs, environment variables and the CDN cache",
   "author": "Contentstack CLI",
   "bin": {
     "launch": "./bin/run.js"
@@ -23,7 +23,7 @@
     "@contentstack/cli-command": "^2.0.3",
     "@contentstack/cli-utilities": "^2.1.0",
     "@oclif/core": "^4.14.0",
-    "@oclif/plugin-help": "^6.2.25",
+    "@oclif/plugin-help": "^6.3.0",
     "@rollup/plugin-commonjs": "^28.0.9",
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
@@ -158,6 +158,10 @@
   },
   "bugs": "https://github.com/contentstack/launch-cli/issues",
   "keywords": [
+    "contentstack",
+    "launch",
+    "csdx",
+    "cli",
     "oclif"
   ],
   "types": "dist/index.d.ts",

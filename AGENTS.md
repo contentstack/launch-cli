@@ -699,6 +699,13 @@ The success line is one `✔ Cache purge initiated for ...` line.
 A proxy URL shown in a diagnostic has its `user:…@` part removed first (`withoutCredentials`), and
 `https_proxy`/`http_proxy` are read as well as the uppercase names.
 
+The proxy an upload or a live-log stream goes through comes from `proxyConfigForHost`
+(`src/transport/proxy-config.ts`): NO_PROXY wins, then `csdx config:set:proxy`, then the uppercase
+HTTPS_PROXY or HTTP_PROXY. It is a local copy of cli-utilities' `getProxyConfigForHost`, which that
+package does not export from its root. Import only from the root of `@contentstack/cli-utilities`, never
+from `@contentstack/cli-utilities/lib/*`: the plugin runs against whichever cli-utilities csdx ships, so an
+internal file path can move under it.
+
 An API error body is untrusted input. `parseErrorEnvelope` reads it entry by entry and keeps only a
 string `code` and a string `message` from each, so a malformed body falls back to the status wording
 rather than surfacing `[object Object]` or a code of the wrong type. The management service sends a
