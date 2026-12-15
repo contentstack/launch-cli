@@ -1,10 +1,15 @@
 import AdmZip from 'adm-zip';
+import { randomUUID } from 'crypto';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { fileUploadAdapter as cliUtilitiesJestMock } from '../test/mocks/cli-utilities';
 import FileUpload from './file-upload';
 import BaseClass from './base-class';
 import { cliux } from '@contentstack/cli-utilities';
 import { DeploymentStatus } from '../types/launch';
 import { getFileList } from '../util/fs';
+import config from '../config';
 
 jest.mock('@contentstack/cli-utilities', () => cliUtilitiesJestMock);
 jest.mock('../util/fs', () => ({ getFileList: jest.fn() }));
@@ -887,6 +892,197 @@ describe('FileUpload Adapter', () => {
       expect(result.zipName).toMatch(/^\d+_launch-project\.zip$/);
       expect(exitMock).not.toHaveBeenCalled();
       expect(logMock).not.toHaveBeenCalled();
+    });
+
+    let projectDir: string;
+    let zipMock: { addLocalFile: jest.Mock; addLocalFolder: jest.Mock; writeZipPromise: jest.Mock };
+
+    const writeProjectFiles = (files: Record<string, string>) => {
+      for (const [relativePath, contents] of Object.entries(files)) {
+        const target = join(projectDir, relativePath);
+        mkdirSync(join(target, '..'), { recursive: true });
+        writeFileSync(target, contents, 'utf8');
+      }
+    };
+
+    const createProjectInstance = () =>
+      new FileUpload({
+        config: {
+          projectBasePath: projectDir,
+          fileUploadConfig: config.fileUploadConfig,
+        },
+        log: logMock,
+        exit: exitMock,
+      } as any);
+
+    const addedFileNames = () => zipMock.addLocalFile.mock.calls.map(([path]) => path.slice(projectDir.length + 1));
+    const addedFolderNames = () => zipMock.addLocalFolder.mock.calls.map(([, zipPath]) => zipPath);
+    const leftOutSummary = () => logMock.mock.calls.find(([message]) => String(message).includes('left out'))?.[0];
+    const listedPackages = (summary: string) => summary.split('\n').filter((line) => line.startsWith('  pkg-'));
+    const printedText = () =>
+      JSON.stringify([
+        ...logMock.mock.calls,
+        ...(cliux.print as jest.Mock).mock.calls,
+        ...(cliux.loader as jest.Mock).mock.calls,
+      ]);
+
+    const useProjectOnDisk = () => {
+      projectDir = mkdtempSync(join(tmpdir(), 'launch-cli-archive-'));
+      zipMock = {
+        addLocalFile: jest.fn(),
+        addLocalFolder: jest.fn(),
+        writeZipPromise: jest.fn().mockResolvedValue(undefined),
+      };
+      (AdmZip as unknown as jest.Mock).mockImplementation(() => zipMock);
+      (getFileList as jest.Mock).mockImplementation(async () => readdirSync(projectDir));
+    };
+
+    afterEach(() => {
+      if (projectDir) {
+        rmSync(projectDir, { recursive: true, force: true });
+        projectDir = '';
+      }
+    });
+
+    it('should add only kept top-level entries and filter the files inside added folders', async () => {
+      useProjectOnDisk();
+      writeProjectFiles({
+        'package.json': '{}',
+        'launch.json': '{}',
+        '.env.production': 'A=1',
+        'old.zip': 'zip',
+        'logs/server.log': 'log',
+        'node_modules/pkg/index.js': 'js',
+        'src/index.ts': 'ts',
+        'functions/hello.js': 'js',
+      });
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+
+      expect(addedFileNames().sort()).toEqual(['launch.json', 'package.json']);
+      expect(addedFolderNames().sort()).toEqual(['functions', 'src']);
+      const srcCall = zipMock.addLocalFolder.mock.calls.find(([, zipPath]) => zipPath === 'src');
+      expect(typeof srcCall?.[2]).toBe('function');
+      const filter = srcCall?.[2] as (path: string) => boolean;
+      expect(filter('src/index.ts')).toBe(true);
+      expect(filter('src/logs/a.log')).toBe(true);
+      expect(filter('src/node_modules/a.js')).toBe(false);
+      expect(filter('src/.env')).toBe(false);
+      expect(filter('src\\.env')).toBe(false);
+    });
+
+    it('should print the count and topmost left-out paths and keep returning the zip details', async () => {
+      useProjectOnDisk();
+      writeProjectFiles({
+        'node_modules/pkg/index.js': 'js',
+        '.env': 'A=1',
+        'apps/web/.env': 'A=1',
+        'apps/web/index.ts': 'ts',
+        'package.json': '{}',
+      });
+      const fileUploadInstance = createProjectInstance();
+
+      const result = await fileUploadInstance.archive();
+
+      const summaries = logMock.mock.calls.filter(([message]) => String(message).includes('left out'));
+      expect(summaries).toHaveLength(1);
+      const summary = leftOutSummary() as string;
+      expect(summary).toContain('3 paths were left out of the upload');
+      expect(summary).toContain('  .env');
+      expect(summary).toContain('  apps/web/.env');
+      expect(summary).toContain('  node_modules');
+      expect(summary).not.toContain('node_modules/pkg');
+      expect(summary).not.toContain('more');
+      expect(exitMock).not.toHaveBeenCalled();
+      expect(result.projectName).toBe(projectDir.split('/').pop());
+      expect(result.zipName).toMatch(/^\d+_launch-cli-archive-.+\.zip$/);
+    });
+
+    it('should list the first 20 sorted left-out paths and summarize the rest', async () => {
+      useProjectOnDisk();
+      const files: Record<string, string> = { 'package.json': '{}' };
+      for (let index = 1; index <= 23; index++) {
+        files[`pkg-${String(index).padStart(2, '0')}/node_modules/a.js`] = 'js';
+      }
+      writeProjectFiles(files);
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+
+      const summary = leftOutSummary() as string;
+      const listed = listedPackages(summary);
+      expect(summary).toContain('23 paths were left out of the upload');
+      expect(listed).toHaveLength(20);
+      expect(listed[0]).toBe('  pkg-01/node_modules');
+      expect(listed[19]).toBe('  pkg-20/node_modules');
+      expect(summary).toContain('  and 3 more');
+      expect(exitMock).not.toHaveBeenCalled();
+    });
+
+    it('should not add an "and more" line when exactly 20 paths are left out', async () => {
+      useProjectOnDisk();
+      const files: Record<string, string> = { 'package.json': '{}' };
+      for (let index = 1; index <= 20; index++) {
+        files[`pkg-${String(index).padStart(2, '0')}/node_modules/a.js`] = 'js';
+      }
+      writeProjectFiles(files);
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+
+      const summary = leftOutSummary() as string;
+      expect(summary).toContain('20 paths were left out of the upload');
+      expect(listedPackages(summary)).toHaveLength(20);
+      expect(summary).not.toContain('more');
+      expect(exitMock).not.toHaveBeenCalled();
+    });
+
+    it('should print nothing about left-out paths when nothing is left out', async () => {
+      useProjectOnDisk();
+      writeProjectFiles({ 'package.json': '{}', 'src/index.ts': 'ts' });
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+
+      expect(logMock).not.toHaveBeenCalled();
+      expect(addedFileNames()).toEqual(['package.json']);
+      expect(exitMock).not.toHaveBeenCalled();
+    });
+
+    it('should warn once about a literal token in .npmrc without printing it and still add the file', async () => {
+      useProjectOnDisk();
+      const token = randomUUID();
+      writeProjectFiles({
+        'package.json': '{}',
+        '.npmrc': `//registry.npmjs.org/:_authToken=${token}\n`,
+      });
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+
+      const warnings = logMock.mock.calls.filter(([, level]) => level === 'warn');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0][0]).toContain('.npmrc');
+      expect(warnings[0][0]).toContain('Launch environment variable');
+      expect(printedText()).not.toContain(token);
+      expect(addedFileNames()).toContain('.npmrc');
+      expect(exitMock).not.toHaveBeenCalled();
+    });
+
+    it('should not throw or warn when token files are dangling symlinks or symlinks to folders', async () => {
+      useProjectOnDisk();
+      writeProjectFiles({ 'package.json': '{}', 'target-folder/readme.txt': 'text', 'apps/web/index.ts': 'ts' });
+      symlinkSync(join(projectDir, 'missing-target'), join(projectDir, 'apps/web/.npmrc'));
+      symlinkSync(join(projectDir, 'target-folder'), join(projectDir, '.yarnrc.yml'));
+      const fileUploadInstance = createProjectInstance();
+
+      const result = await fileUploadInstance.archive();
+
+      expect(logMock).not.toHaveBeenCalled();
+      expect(addedFileNames()).toContain('package.json');
+      expect(exitMock).not.toHaveBeenCalled();
+      expect(result.projectName).toBe(projectDir.split('/').pop());
     });
   });
 });

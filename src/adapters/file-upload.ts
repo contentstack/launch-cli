@@ -4,7 +4,6 @@ import omit from 'lodash/omit';
 import find from 'lodash/find';
 import FormData from 'form-data';
 import filter from 'lodash/filter';
-import includes from 'lodash/includes';
 import isEmpty from 'lodash/isEmpty';
 import { basename, resolve } from 'path';
 import { cliux, configHandler, HttpClient } from '@contentstack/cli-utilities';
@@ -13,9 +12,12 @@ import { createReadStream, existsSync, PathLike, statSync, readFileSync } from '
 import { print } from '../util';
 import BaseClass from './base-class';
 import { getFileList } from '../util/fs';
+import { findExcludedPaths, findLiteralTokenFiles, isExcludedFromUpload } from '../util/upload-exclusions';
 import { createSignedUploadUrlMutation, importProjectMutation } from '../graphql';
 import { SignedUploadUrlData, FileUploadMethod, DeploymentStatus } from '../types/launch';
 import config from '../config';
+
+const MAX_LISTED_LEFT_OUT_PATHS = 20;
 
 export default class FileUpload extends BaseClass {
   /**
@@ -317,9 +319,12 @@ export default class FileUpload extends BaseClass {
     const zipName = `${Date.now()}_${projectName}.zip`;
     const zipPath = resolve(this.config.projectBasePath, zipName);
     const zip = new AdmZip();
+    const rules = this.config.fileUploadConfig;
+    const leftOutPaths = findExcludedPaths(this.config.projectBasePath, rules);
+    const literalTokenFiles = findLiteralTokenFiles(this.config.projectBasePath, rules);
     const zipEntries = filter(
       await getFileList(this.config.projectBasePath, true, true),
-      (entry) => !includes(this.config.fileUploadConfig.exclude, entry) && !includes(entry, '.zip'),
+      (entry) => !isExcludedFromUpload(entry, rules),
     );
 
     for (const entry of zipEntries) {
@@ -328,7 +333,7 @@ export default class FileUpload extends BaseClass {
 
       switch (true) {
       case state.isDirectory(): // NOTE folder
-        zip.addLocalFolder(entryPath, entry);
+        zip.addLocalFolder(entryPath, entry, (zipPath: string) => !isExcludedFromUpload(zipPath, rules));
         break;
       case state.isFile(): // NOTE check is file
         zip.addLocalFile(entryPath);
@@ -344,7 +349,36 @@ export default class FileUpload extends BaseClass {
     }
 
     cliux.loader();
+    this.reportLeftOutPaths(leftOutPaths);
+    this.warnAboutLiteralTokens(literalTokenFiles);
     return { zipName, zipPath, projectName };
+  }
+
+  private reportLeftOutPaths(leftOut: string[]): void {
+    if (leftOut.length === 0) {
+      return;
+    }
+
+    const shown = leftOut.slice(0, MAX_LISTED_LEFT_OUT_PATHS);
+    const remaining = leftOut.length - shown.length;
+    const noun = leftOut.length === 1 ? 'path was' : 'paths were';
+    const lines = [`${leftOut.length} ${noun} left out of the upload:`, ...map(shown, (path) => `  ${path}`)];
+
+    if (remaining > 0) {
+      lines.push(`  and ${remaining} more`);
+    }
+
+    this.log(lines.join('\n'), 'info');
+  }
+
+  private warnAboutLiteralTokens(tokenFiles: string[]): void {
+    for (const tokenFile of tokenFiles) {
+      this.log(
+        `${tokenFile} contains a literal auth token and is included in the upload. ` +
+          'Move the token to a Launch environment variable and reference it from the file instead.',
+        'warn',
+      );
+    }
   }
 
   /**
