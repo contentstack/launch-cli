@@ -417,16 +417,24 @@ describe('variable remover', () => {
     expect(printed).toHaveLength(2);
   });
 
-  it('reads the secrets when one of the keys is not a held variable and fails on a refused read before it asks', async () => {
-    const refused = new LaunchApiError(403, [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN' }], {
-      'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN': 'Permission is needed to view the secrets.',
-    });
-    const { remover, order, patches } = harnessed({ secretsReadFailure: refused });
+  it.each([403, 404, 500])(
+    'reports a key that is not a held variable as not set, before it asks, when the secrets read is answered with a %i',
+    async (status) => {
+      const refused = new LaunchApiError(status, [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN' }], {
+        'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN': 'Permission is needed to view the secrets.',
+      });
+      const { remover, order, patches, removals } = harnessed({ secretsReadFailure: refused });
 
-    await expect(remover.remove({ ...SCOPE, keys: ['DEBUG', 'DB_PASSWORD'] })).rejects.toBe(refused);
-    expect(order).toEqual(['get', 'list']);
-    expect(patches).toEqual([]);
-  });
+      const failure = await remover.remove({ ...SCOPE, keys: ['DEBUG', 'TYPO', 'ALSO_TYPO'] }).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(UsageError);
+      expect((failure as UsageError).exitCode).toBe(2);
+      expect((failure as UsageError).message).toBe('TYPO, ALSO_TYPO are not set in this environment.');
+      expect(order).toEqual(['get', 'list']);
+      expect(patches).toEqual([]);
+      expect(removals).toEqual([]);
+    },
+  );
 
   it('removes a key whose value the API did not return, since only the key is sent', async () => {
     const { remover, patches } = harnessed({ held: { name: 'staging', environmentVariables: [{ key: 'HIDDEN' }] } });

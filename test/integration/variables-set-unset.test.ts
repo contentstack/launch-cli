@@ -720,7 +720,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(sent.order).toEqual(['get', 'secrets']);
   });
 
-  it('exits 1 with the secrets wording and writes nothing when a key needs the secrets that cannot be read', async () => {
+  it('exits 2 saying the key is not set and writes nothing when a key needs the secrets that cannot be read', async () => {
     const sent = wire();
     scopedHub().get(ENV_PATH).reply(200, getFixture);
     secretsEndpoint([], 403);
@@ -728,8 +728,8 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     const { error } = await runCommand(['launch:variables:unset', ...SCOPE, '--key', 'DB_PASSWORD', '--yes'], config);
 
-    expect(error?.oclif?.exit).toBe(1);
-    expect(error?.message).toBe('Permission is needed to view the secrets of this environment.');
+    expect(error?.oclif?.exit).toBe(2);
+    expect(error?.message).toBe('DB_PASSWORD is not set in this environment.');
     expect(patch.isDone()).toBe(false);
   });
 
