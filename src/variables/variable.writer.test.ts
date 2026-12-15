@@ -1,12 +1,11 @@
 import type { EnvironmentParams } from '../environments/environments.api';
 import type { Environment } from '../environments/types';
 import { gluedValue } from '../../test/support/glued-value';
-import { UsageError } from '../core/errors';
 import { LaunchApiError } from '../transport/errors';
 import type { PatchVariablesParams } from './variables.api';
 import { SecretKeyConflictError } from './variable.errors';
 import { kindsOf, setVariables, unsetVariables } from './variable.writer';
-import type { EnvironmentReader, SecretLister } from './variable.writer';
+import type { SecretLister } from './variable.writer';
 
 const PARAMS: EnvironmentParams = { org: 'org1', project: 'proj1', environment: 'env1' };
 
@@ -30,23 +29,6 @@ function fakeStore(failure?: Error) {
 const API_CONFLICT = new LaunchApiError(409, [
   { code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT', message: 'A key already exists.' },
 ]);
-
-function fakeEnvironments(result: Environment | Error) {
-  const calls: EnvironmentParams[] = [];
-  const environments: EnvironmentReader = {
-    get: async (params) => {
-      calls.push(params);
-
-      if (result instanceof Error) {
-        throw result;
-      }
-
-      return result;
-    },
-  };
-
-  return { calls, environments };
-}
 
 function failureOf<T>(promise: Promise<unknown>): Promise<T> {
   return promise.then(
@@ -212,91 +194,50 @@ describe('variable writer set with secrets', () => {
     );
   });
 
-  it('keeps the held-secret wording for a set key even when secrets were sent, without reading the environment', async () => {
+  it('keeps the held-secret wording for a set key even when secrets were sent', async () => {
     const { store } = fakeStore(new SecretKeyConflictError([], API_CONFLICT));
     const { lister } = fakeLister([{ key: 'STRIPE_KEY' }]);
-    const { environments, calls } = fakeEnvironments({ environmentVariables: [{ key: 'DB_PASSWORD' }] });
 
     const error = await failureOf<SecretKeyConflictError>(
       setVariables(store, PARAMS, [{ key: 'STRIPE_KEY', value: gluedValue() }], {
         secrets: [{ key: 'DB_PASSWORD', value: gluedValue() }],
         lister,
-        environments,
       }),
     );
 
     expect(error).toBeInstanceOf(SecretKeyConflictError);
     expect(error.message).toBe('STRIPE_KEY is a secret. Use --secret STRIPE_KEY to replace its value.');
-    expect(calls).toEqual([]);
-  });
-
-  it('says each --secret key that became a variable is a variable when no set key is a held secret', async () => {
-    const { store } = fakeStore(new SecretKeyConflictError([], API_CONFLICT));
-    const { lister } = fakeLister([]);
-    const { environments, calls } = fakeEnvironments({
-      environmentVariables: [{ key: 'DB_PASSWORD' }, { key: 'OTHER' }, { key: 'STRIPE_KEY' }],
-    });
-
-    const error = await failureOf<UsageError>(
-      setVariables(store, PARAMS, [{ key: 'API_URL', value: 'https://x' }], {
-        secrets: [
-          { key: 'STRIPE_KEY', value: gluedValue() },
-          { key: 'NEW_KEY', value: gluedValue() },
-          { key: 'DB_PASSWORD', value: gluedValue() },
-          { key: 'STRIPE_KEY', value: gluedValue() },
-        ],
-        lister,
-        environments,
-      }),
-    );
-
-    expect(error).toBeInstanceOf(UsageError);
-    expect(error.exitCode).toBe(2);
-    expect(error.message).toBe('STRIPE_KEY is a variable.\nDB_PASSWORD is a variable.');
-    expect(calls).toEqual([PARAMS]);
   });
 
   it.each([
-    ['no --secret key is a variable', { environmentVariables: [{ value: 'v' }, { key: 'OTHER' }] }],
-    ['the environment has no variables', {}],
-    ['the environment cannot be read', new Error('get failed')],
-  ])('falls back to the API answer when %s', async (_name, environment) => {
+    ['no set key is a held secret', fakeLister([{ key: 'OTHER' }]).lister],
+    ['the secrets cannot be listed', fakeLister(new LaunchApiError(403, [{ code: 'x' }])).lister],
+    ['there is no way to list the secrets', undefined],
+  ])('shows the API answer for a refused patch when %s', async (_name, lister) => {
     const { store } = fakeStore(new SecretKeyConflictError([], API_CONFLICT));
-    const { environments } = fakeEnvironments(environment);
 
     await expect(
-      setVariables(store, PARAMS, [], { secrets: [{ key: 'STRIPE_KEY', value: gluedValue() }], environments }),
+      setVariables(store, PARAMS, [{ key: 'API_URL', value: 'https://x' }], {
+        secrets: [{ key: 'STRIPE_KEY', value: gluedValue() }],
+        lister,
+      }),
     ).rejects.toBe(API_CONFLICT);
   });
 
-  it('falls back to the API answer when there is no way to read the environment', async () => {
+  it('shows the API answer for a refused patch that sent no secrets and names no held secret', async () => {
     const { store } = fakeStore(new SecretKeyConflictError([], API_CONFLICT));
+    const { lister } = fakeLister([]);
 
-    await expect(
-      setVariables(store, PARAMS, [], { secrets: [{ key: 'STRIPE_KEY', value: gluedValue() }] }),
-    ).rejects.toBe(API_CONFLICT);
+    await expect(setVariables(store, PARAMS, [{ key: 'A', value: '1' }], { lister })).rejects.toBe(API_CONFLICT);
   });
 
   it('keeps the generic wording when the conflict carries no API answer to fall back to', async () => {
     const { store } = fakeStore(new SecretKeyConflictError());
-    const { environments } = fakeEnvironments({});
+    const { lister } = fakeLister([]);
 
     await expect(
-      setVariables(store, PARAMS, [], { secrets: [{ key: 'STRIPE_KEY', value: gluedValue() }], environments }),
+      setVariables(store, PARAMS, [], { secrets: [{ key: 'STRIPE_KEY', value: gluedValue() }], lister }),
     ).rejects.toThrow(new SecretKeyConflictError());
-  });
-
-  it('does not read the environment when no secrets were sent', async () => {
-    const { store } = fakeStore(new SecretKeyConflictError([], API_CONFLICT));
-    const { environments, calls } = fakeEnvironments({ environmentVariables: [{ key: 'A' }] });
-
-    const error = await failureOf<SecretKeyConflictError>(
-      setVariables(store, PARAMS, [{ key: 'A', value: '1' }], { environments }),
-    );
-
-    expect(error).toBeInstanceOf(SecretKeyConflictError);
-    expect(error.message).toBe('A key you passed is a secret. Use --secret <KEY> to replace its value.');
-    expect(calls).toEqual([]);
   });
 
   it('leaves the another-update-in-progress failure as it is and does not list secrets', async () => {

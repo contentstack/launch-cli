@@ -1,6 +1,6 @@
 import type { EnvironmentParams } from '../environments/environments.api';
 import type { Environment, EnvironmentVariableInput } from '../environments/types';
-import { SecretKeyConflictError, notVariablesError } from './variable.errors';
+import { SecretKeyConflictError } from './variable.errors';
 import type { PatchVariablesParams, SecretInput } from './variables.api';
 
 export interface VariableStore {
@@ -11,14 +11,9 @@ export interface SecretLister {
   list(params: EnvironmentParams): Promise<{ key: string | undefined }[]>;
 }
 
-export interface EnvironmentReader {
-  get(params: EnvironmentParams): Promise<Environment>;
-}
-
 export interface SetVariablesOptions {
   secrets?: SecretInput[];
   lister?: SecretLister;
-  environments?: EnvironmentReader;
 }
 
 export interface KeyKinds {
@@ -57,44 +52,16 @@ async function heldSecretKeys(lister: SecretLister | undefined, params: Environm
   }
 }
 
-async function heldVariableKeys(
-  environments: EnvironmentReader | undefined,
-  params: EnvironmentParams,
-): Promise<Set<string>> {
-  if (environments === undefined) {
-    return new Set();
-  }
-
-  try {
-    const { environmentVariables } = await environments.get(params);
-
-    return new Set((environmentVariables ?? []).flatMap(({ key }) => (key === undefined ? [] : [key])));
-  } catch {
-    return new Set();
-  }
-}
-
 async function namedConflict(
   error: SecretKeyConflictError,
   params: EnvironmentParams,
   incoming: EnvironmentVariableInput[],
-  { secrets = [], lister, environments }: SetVariablesOptions,
+  { lister }: SetVariablesOptions,
 ): Promise<Error> {
   const held = await heldSecretKeys(lister, params);
   const keys = [...new Set(incoming.map(({ key }) => key))].filter((key) => held.has(key));
 
-  if (keys.length > 0) {
-    return new SecretKeyConflictError(keys);
-  }
-
-  if (secrets.length === 0 || error.cause === undefined) {
-    return error;
-  }
-
-  const variables = await heldVariableKeys(environments, params);
-  const now = [...new Set(secrets.map(({ key }) => key))].filter((key) => variables.has(key));
-
-  return now.length > 0 ? notVariablesError(now) : error.cause;
+  return keys.length > 0 ? new SecretKeyConflictError(keys) : (error.cause ?? error);
 }
 
 export async function setVariables(

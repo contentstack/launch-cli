@@ -385,8 +385,8 @@ server stays the authority on the environment-wide size). With `--dotenv -`, any
 usage error naming the keys, since it would otherwise be saved as a readable variable; a `--dotenv <file>` or `--from-stack` keeps
 sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,
 before the first prompt or standard input read, and there is no confirmation or `--yes`. A 409 `KEY.CONFLICT` names each `set` key that is
-a held secret (`KEY is a secret.`), else each `--secret` key that has become a variable (`KEY is a variable.`), else shows the API's own
-message. A `--secret` run reads the environment and `GET .../secrets` first; a run without
+a held secret (`KEY is a secret.`), else shows the API's own message; the server moves a `secrets` key that has become a variable
+instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first; a run without
 `--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`), never a
 value. `src/core/secret-input.ts` holds the secret input pieces `variables` uses (`readWithin`, the stdin timeout error, whose
 hint names `launch:variables:set --secret <KEY>`, the empty-value error and the client-exposed-prefix warning) because
