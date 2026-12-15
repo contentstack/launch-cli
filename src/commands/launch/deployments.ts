@@ -7,6 +7,7 @@ import { FlagInput, Flags, cliux as ux } from '@contentstack/cli-utilities';
 import { BaseCommand } from '../../base-command';
 import { environmentsQuery } from '../../graphql';
 import { Logger, selectOrg, selectProject } from '../../util';
+import { webUrlOf } from '../../util/web-url';
 
 export default class Deployments extends BaseCommand<typeof Deployments> {
   static description = 'Show list of deployments for an environment';
@@ -83,7 +84,8 @@ export default class Deployments extends BaseCommand<typeof Deployments> {
   }
 
   /**
-   * @method validateAndSelectEnvironment - check whether environment is validate or not. If not then option to select environment
+   * @method validateAndSelectEnvironment - check whether environment is validate or not.
+   * If not then option to select environment
    *
    * @return {*}  {Promise<void>}
    * @memberof Logs
@@ -123,7 +125,7 @@ export default class Deployments extends BaseCommand<typeof Deployments> {
 
     return map(environment.deployments.edges, ({ node }) => {
       const { deploymentUrl: url, createdAt, commitMessage } = node;
-      const deploymentUrl = chalk.cyan(url?.startsWith('https') ? url : `https://${url}`);
+      const deploymentUrl = chalk.cyan(webUrlOf(url) ?? '');
       return {
         deploymentUrl,
         createdAt: chalk.green(createdAt),

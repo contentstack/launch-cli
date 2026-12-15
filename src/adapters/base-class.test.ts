@@ -3,8 +3,10 @@ import BaseClass from './base-class';
 import { cliux as ux, ContentstackClient } from '@contentstack/cli-utilities';
 import config from '../config';
 import { FILE_UPLOAD_SIZE_LIMIT_USER_MESSAGE } from '../util/deployment-errors';
+import { openUrl } from '../util/open-url';
 
 jest.mock('@contentstack/cli-utilities', () => cliUtilitiesJestMock);
+jest.mock('../util/open-url', () => ({ openUrl: jest.fn(async () => undefined) }));
 
 describe('BaseClass', () => {
   let baseClass: BaseClass;
@@ -718,6 +720,46 @@ describe('BaseClass', () => {
         },
       });
     });
+  });
+
+  describe('showDeploymentUrl', () => {
+    const buildWithDeployments = (deployments: Record<string, any>[]) =>
+      new BaseClass({ log: logMock, exit: exitMock, config: { currentConfig: { deployments } } } as any);
+    const printedOutput = () => (ux.print as jest.Mock).mock.calls.map(([message]) => message).join('\n');
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should print and open the https URL of the latest deployment given as a bare host', () => {
+      baseClass = buildWithDeployments([
+        { deploymentUrl: 'older-site.contentstackapps.com' },
+        { deploymentUrl: 'my-site.contentstackapps.com' },
+      ]);
+
+      baseClass.showDeploymentUrl();
+      jest.runAllTimers();
+
+      expect(printedOutput()).toContain('https://my-site.contentstackapps.com');
+      expect(openUrl).toHaveBeenCalledWith('https://my-site.contentstackapps.com');
+    });
+
+    it.each([['https-handler://my-site.contentstackapps.com'], ['file:///etc/hosts'], [undefined]])(
+      'should print nothing and open nothing when the deployment URL is not a web address: %p',
+      (deploymentUrl) => {
+        baseClass = buildWithDeployments([{ uid: 'deployment-uid', deploymentUrl }]);
+
+        expect(() => baseClass.showDeploymentUrl()).not.toThrow();
+        jest.runAllTimers();
+
+        expect(ux.print).not.toHaveBeenCalled();
+        expect(openUrl).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('selectBranch', () => {

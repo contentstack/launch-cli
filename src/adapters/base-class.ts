@@ -19,6 +19,7 @@ import { cliux as ux, ContentstackClient } from '@contentstack/cli-utilities';
 
 import { print, GraphqlApiClient, LogPolling, getOrganizations } from '../util';
 import { openUrl } from '../util/open-url';
+import { webUrlOf } from '../util/web-url';
 import { FILE_UPLOAD_SIZE_LIMIT_USER_MESSAGE, isLaunchDeploymentFileSizeRelatedError } from '../util/deployment-errors';
 import {
   branchesQuery,
@@ -822,10 +823,9 @@ export default class BaseClass {
   showDeploymentUrl(openOnUi = true): void {
     const deployment = last(this.config.currentConfig.deployments) as Record<string, any>;
 
-    if (deployment) {
-      const deploymentUrl = deployment.deploymentUrl.startsWith('https')
-        ? deployment.deploymentUrl
-        : `https://${deployment.deploymentUrl}`;
+    const deploymentUrl = webUrlOf(deployment?.deploymentUrl);
+
+    if (deploymentUrl) {
       print([
         { message: 'Deployment URL', bold: true },
         { message: deploymentUrl, color: 'cyan' },
