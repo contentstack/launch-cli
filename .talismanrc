@@ -420,13 +420,13 @@ fileignoreconfig:
 - filename: src/variables/variable.values.ts
   checksum: a79563b50ab061e446550ddb673624678c29407d0ecf504ec506d4795dd10912
 - filename: src/variables/variable.writer.test.ts
-  checksum: f30f00af216c5912ac3d795465e7209af9b3ee2c2c0a179c781a79318952e873
+  checksum: ef372f2eda14533163215958a6694323eabac2b4cfac06af9e4187bd86a90394
 - filename: src/variables/variable.writer.ts
   checksum: 108c73c5a4b6f5266d33de103b214502c309027d89ea1fd15e3a2027ee6e83b4
 - filename: src/variables/variables.api.test.ts
-  checksum: c9b5f925ecd515712fcf9c109caa3bf04f70c792f2414fd2efdae635d00a1839
+  checksum: 2429fe0fe8e0f21844c8db18623c2ee0540603e1c2c664d8acf57e9b53c7ea67
 - filename: src/variables/variables.api.ts
-  checksum: edd5a9f96f4ded0683a5f68f6642efc700962abc67db15e40ed6e03cc89f28d2
+  checksum: b2275d8b066653479ed9cf8f9974a6dd5fa4712127a96e7f466bc07d888a3e07
 - filename: test/fixtures/cms-environment-variables.json
   checksum: cb2cbb2d1d858b1cf2115c218a0ecca04ce04baf054fe11fe6123589c1afce27
 - filename: test/integration/variables-list.test.ts
