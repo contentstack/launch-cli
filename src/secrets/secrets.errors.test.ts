@@ -140,13 +140,13 @@ describe('asWriteFailure', () => {
     expect(error.message).toBe('key must be a valid name');
   });
 
-  it('words a field-named 400 from its field and code, as the read path does', () => {
+  it('words a field-named 400 from its field, as the shared message rules do', () => {
     const error = asWriteFailure(
       failure(400, { errors: [{ value: { code: 'launch.ENVIRONMENT.VALUE.TOO_LONG', message: 'Bad request' } }] }),
       randomUUID(),
     ) as LaunchApiError;
 
-    expect(error.message).toBe('The request was not accepted: value: launch.ENVIRONMENT.VALUE.TOO_LONG');
+    expect(error.message).toBe('The request was not accepted: value is not valid.');
   });
 
   it('strips the value, and its trimmed form, from every API text an error carries', () => {

@@ -716,7 +716,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     );
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(stdout).toContain('Variables not removed.');
+    expect(stdout).toContain('Variables DEBUG, DB_PASSWORD not removed.');
     expect(sent.order).toEqual(['get', 'secrets']);
   });
 
