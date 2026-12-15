@@ -430,7 +430,7 @@ fileignoreconfig:
 - filename: test/fixtures/cms-environment-variables.json
   checksum: cb2cbb2d1d858b1cf2115c218a0ecca04ce04baf054fe11fe6123589c1afce27
 - filename: test/integration/variables-list.test.ts
-  checksum: e4b28ea1deed65b6d9bbcbd147b07afd009a7ae5f4f82dcf61c03b80f0d01fe2
+  checksum: 10926e0de11c324cbf29e7e920be0da6c12fa965a9fa5efc2439fad3d5fad771
 - filename: test/integration/variables-set-unset.test.ts
   checksum: 9db62f37741c1e1bfae4febf89151e74fab91f06c3893989c019723b2d14bea0
 - filename: test/fixtures/deployments-list.json
@@ -530,7 +530,7 @@ fileignoreconfig:
 - filename: src/core/secret-input.test.ts
   checksum: e9b9179635cc4848923d37c153eb1515ca260f4bf8d92e326709c749315c3d26
 - filename: src/secrets/secrets.errors.test.ts
-  checksum: 41860d7c3d6f5c9784e8ffb03cd22934779738cf5df0b9f22fb4af11092f20e8
+  checksum: a928cca6e83288c5572e7870bdabea58b3132defbf4e978987b19c8f6d04ea6b
 - filename: src/commands/launch/variables/set.ts
   checksum: 7331290d4f4fa94f4d24f7399a33f0dbf715ee90efa061bdf7c39bae3e9db042
 - filename: src/variables/variable.rules.test.ts
