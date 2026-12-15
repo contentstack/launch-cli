@@ -4,7 +4,7 @@ import omit from 'lodash/omit';
 import find from 'lodash/find';
 import split from 'lodash/split';
 import filter from 'lodash/filter';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import includes from 'lodash/includes';
 import { configHandler, cliux as ux } from '@contentstack/cli-utilities';
 
@@ -480,8 +480,9 @@ export default class GitHub extends BaseClass {
       const self = this;
       const defaultBranch = this.config.repository?.defaultBranch;
       if (!defaultBranch) return reject('Branch not found');
-      exec(
-        `git push -u origin ${defaultBranch} --dry-run`,
+      execFile(
+        'git',
+        ['push', '-u', '--dry-run', '--', 'origin', defaultBranch],
         { cwd: this.config.projectBasePath },
         function (err, stdout, stderr) {
           if (err) {

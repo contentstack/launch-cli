@@ -15,7 +15,9 @@ fileignoreconfig:
   ignore_detectors:
     - filecontent
 - filename: src/adapters/github.test.ts
-  checksum: b3d3d3a3c14adde103152d2ac4e1c4b7121a5f7533a87c3cc600f6d25fb59d1b
+  checksum: ae4ef974bc0a04c19513afdba726d3c08b1bec638b7349e724eb60441991e50f
+- filename: src/adapters/github.ts
+  checksum: 292db6781e708b0a2501266a15fcda701e1fd314ff16f6c7c464eee7bdb6dab7
 - filename: src/adapters/file-upload.test.ts
   allowed_patterns:
     - "--(disable|enable)-cs-auth is passed"

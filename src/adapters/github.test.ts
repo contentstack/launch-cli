@@ -4,6 +4,7 @@ import { getRemoteUrls } from '../util/create-git-meta';
 import { repositoriesQuery, userConnectionsQuery } from '../graphql';
 import BaseClass from './base-class';
 import { existsSync } from 'fs';
+import { execFile } from 'child_process';
 import { DeploymentStatus } from '../types';
 import { cliux as ux } from '@contentstack/cli-utilities';
 
@@ -13,6 +14,10 @@ jest.mock('../util/create-git-meta');
 jest.mock('fs', () => ({
   ...jest.requireActual('fs'),
   existsSync: jest.fn(),
+}));
+jest.mock('child_process', () => ({
+  ...jest.requireActual('child_process'),
+  execFile: jest.fn(),
 }));
 
 const userConnections = [
@@ -1353,6 +1358,107 @@ describe('GitHub Adapter', () => {
       expect(githubInstance.config.isContentstackAuthenticationEnabled).toBe(true);
 
       handleEnvImportFlowMock.mockRestore();
+    });
+  });
+
+  describe('checkUserGitHubAccess', () => {
+    const execFileMock = execFile as unknown as jest.Mock;
+    const mockGitResult = (err: Error | null, stdout: string, stderr: string) => {
+      execFileMock.mockImplementationOnce((_file, _args, _options, callback) => callback(err, stdout, stderr));
+    };
+    const upstreamLine = (branch: string) => `Would set upstream of '${branch}' to '${branch}' of 'origin'\n`;
+    const createInstance = (defaultBranch?: string) =>
+      new GitHub({
+        config: { projectBasePath: '/home/project1', repository: { defaultBranch } },
+        log: logMock,
+        exit: exitMock,
+      } as any);
+
+    beforeEach(() => {
+      exitMock = jest.fn();
+    });
+
+    it('should resolve true and log that access is verified when git reports the upstream line', async () => {
+      mockGitResult(null, upstreamLine('main'), 'Everything up-to-date\n');
+
+      const result = await createInstance('main').checkUserGitHubAccess();
+
+      expect(result).toBe(true);
+      expect(logMock).toHaveBeenCalledWith('User access verified', 'info');
+      expect(exitMock).not.toHaveBeenCalled();
+    });
+
+    it('should run git without a shell and pass the branch as a single argument', async () => {
+      mockGitResult(null, upstreamLine('main'), 'Everything up-to-date\n');
+
+      await createInstance('main').checkUserGitHubAccess();
+
+      expect(execFileMock).toHaveBeenCalledTimes(1);
+      expect(execFileMock).toHaveBeenCalledWith(
+        'git',
+        ['push', '-u', '--dry-run', '--', 'origin', 'main'],
+        { cwd: '/home/project1' },
+        expect.any(Function),
+      );
+    });
+
+    it.each(['main;touch pwned;#', 'main$(id)', 'main`id`', 'main|id&&id'])(
+      'should pass a branch name containing shell syntax (%s) to git verbatim as one argument',
+      async (branch) => {
+        mockGitResult(null, upstreamLine(branch), 'Everything up-to-date\n');
+
+        const result = await createInstance(branch).checkUserGitHubAccess();
+
+        expect(result).toBe(true);
+        expect(execFileMock).toHaveBeenCalledTimes(1);
+        const [file, args, options] = execFileMock.mock.calls[0];
+        expect(file).toBe('git');
+        expect(args).toEqual(['push', '-u', '--dry-run', '--', 'origin', branch]);
+        expect(options).toEqual({ cwd: '/home/project1' });
+      },
+    );
+
+    it('should place a branch name starting with a dash after the end-of-options marker', () => {
+      mockGitResult(new Error('src refspec does not match any'), '', 'error: src refspec does not match any');
+
+      createInstance('--receive-pack=evil').checkUserGitHubAccess();
+
+      const [, args] = execFileMock.mock.calls[0];
+      expect(args.indexOf('--')).toBeGreaterThan(-1);
+      expect(args.indexOf('--receive-pack=evil')).toBeGreaterThan(args.indexOf('--'));
+      expect(args.filter((arg: string) => arg.startsWith('-'))).toEqual([
+        '-u',
+        '--dry-run',
+        '--',
+        '--receive-pack=evil',
+      ]);
+    });
+
+    it('should reject with Branch not found and not run git when there is no default branch', async () => {
+      await expect(createInstance(undefined).checkUserGitHubAccess()).rejects.toBe('Branch not found');
+
+      expect(execFileMock).not.toHaveBeenCalled();
+    });
+
+    it('should log the no write access error and exit 0 when git does not report the upstream line', () => {
+      mockGitResult(null, '', 'Everything up-to-date\n');
+
+      createInstance('main').checkUserGitHubAccess();
+
+      expect(logMock).toHaveBeenCalledWith('You do not have write access for the selected repo', 'error');
+      expect(logMock).not.toHaveBeenCalledWith('User access verified', 'info');
+      expect(exitMock).toHaveBeenCalledWith(0);
+    });
+
+    it('should log the git error when the git process errors', () => {
+      const gitError = new Error('spawn git ENOENT');
+      mockGitResult(gitError, '', '');
+
+      createInstance('main').checkUserGitHubAccess();
+
+      expect(logMock).toHaveBeenCalledWith(gitError, 'error');
+      expect(logMock).toHaveBeenCalledWith('You do not have write access for the selected repo', 'error');
+      expect(exitMock).toHaveBeenCalledWith(0);
     });
   });
 });
