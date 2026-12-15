@@ -378,7 +378,7 @@ fileignoreconfig:
 - filename: src/variables/variable.errors.ts
   checksum: 61445e232e3785a436e471f00ab9eb0fdfc0a02055508e363c604bca4b0966c7
 - filename: src/variables/variable.files.test.ts
-  checksum: 301bc761c194453c0ec6fe073bf83960712e8f298f2fb6b782c1eadafd5089f5
+  checksum: 2ca8a08a0c2895a2026fd87386a2669394cfef901b631876e5da40d8e3c8129f
 - filename: src/variables/variable.inputs.test.ts
   checksum: a8da4cc9157b94d9cb4fa4f5c211f785e3889b58b2ad78023b2e20ecf67e35ce
 - filename: src/variables/variable.inputs.ts
@@ -398,7 +398,7 @@ fileignoreconfig:
 - filename: src/variables/variable.presenter.ts
   checksum: c2bc7c96e29e681d7c9338216c4d878fdfa076ddec9f1209151f3b920ef46180
 - filename: src/variables/variable.set.test.ts
-  checksum: 93aff9edfd535fb5de4f847a2b9ba8978f6a3dd6cc7e2fb965af9fba73adeb45
+  checksum: 59d8a2bc635f9aedd7577481761e756ca09b04228fc043d94395234a4b5ae6e7
 - filename: src/variables/variable.sources.test.ts
   checksum: 92c0365b05a8aa16be74da225cb49b85612358acbaaa5c79688183254b160059
 - filename: src/variables/variable.sources.ts
@@ -500,7 +500,7 @@ fileignoreconfig:
 - filename: src/stacks/stack.errors.ts
   checksum: b71ca5a072dc5a1ecc18ba9f2460fe33285404a7e10c19d454c0697d0fc91d3d
 - filename: src/variables/variable.files.ts
-  checksum: 2a8df02d571a14f88fc9127eef0359dbbf5e8c61331466bb22143dfd4745d7ce
+  checksum: 614806719a33914712721f17811d2a36ca90ca11162c426fd6835d8572939fe9
 - filename: src/deployments/deployment.inputs.ts
   checksum: c4cae8a809839d4923b49d90a743e532f805117a978cb8e4c3bf5d8deac1874a
 - filename: src/environments/environment.rules.test.ts
