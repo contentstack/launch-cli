@@ -6,6 +6,8 @@ import { LaunchApiError } from '../../../transport/errors';
 import { pageOfVariables } from '../../../variables/variable.page';
 import { listColumns } from '../../../variables/variable.presenter';
 
+const TOLERATED_SECRETS_STATUSES = [403, 404];
+
 const listInputs = inputs({
   org: { required: true },
   project: { required: true },
@@ -37,7 +39,7 @@ export default class VariablesList extends LaunchCommand<typeof listInputs> {
     const environment = await this.services.api.environments.get(scope);
     let warning: string | undefined;
     const secrets = await this.services.api.secrets.list(scope).catch((error: unknown) => {
-      if (!(error instanceof LaunchApiError)) {
+      if (!(error instanceof LaunchApiError) || !TOLERATED_SECRETS_STATUSES.includes(error.status)) {
         throw error;
       }
 
