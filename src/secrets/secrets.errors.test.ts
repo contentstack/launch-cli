@@ -54,16 +54,29 @@ describe('asReadFailure', () => {
 
   it.each([
     ['an environment code', { errors: [{ code: 'launch.ENVIRONMENT.NOT_FOUND', message: 'Environment not found.' }] }],
-    ['a secret key code', { errors: [{ code: `${PREFIX}.KEY.NOT_FOUND`, message: 'Key not found.' }] }],
-    ['an empty body', {}],
-    ['no code', { errors: [{ message: 'Not found.' }] }],
-  ])('words a 404 as a missing project or environment, never as a missing secret, for %s', (_label, body) => {
+    ['a project code', { errors: [{ code: 'launch.PROJECT.NOT_FOUND', message: 'Project not found.' }] }],
+  ])('words a 404 as a missing project or environment for %s', (_label, body) => {
     const error = asReadFailure(failure(404, body)) as LaunchApiError;
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect(error.status).toBe(404);
+    expect(error.code).toBe('launch.ENVIRONMENT.NOT_FOUND');
     expect(error.message).toBe('The project or environment was not found.');
-    expect(error.message).not.toContain('secret');
+    expect(error.exitCode).toBe(EXIT_RUNTIME);
+  });
+
+  it.each([
+    ['a secret key code', { errors: [{ code: `${PREFIX}.KEY.NOT_FOUND`, message: 'Key not found.' }] }],
+    ['an empty body', {}],
+    ['no code', { errors: [{ message: 'Not found.' }] }],
+    ['an unrelated code', { errors: [{ code: 'launch.SOMETHING.NOT_FOUND', message: 'Not found.' }] }],
+  ])('words any other 404 as secrets not being available for this environment for %s', (_label, body) => {
+    const error = asReadFailure(failure(404, body)) as LaunchApiError;
+
+    expect(error).toBeInstanceOf(LaunchApiError);
+    expect(error.status).toBe(404);
+    expect(error.message).toBe('Secrets are not available for this environment.');
+    expect(error.message).not.toContain('project or environment');
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 

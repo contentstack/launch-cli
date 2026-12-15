@@ -149,7 +149,20 @@ describe('integration: launch:variables:list driven through oclif runCommand', (
     }
   });
 
-  it('prints the variables table and the not-found warning when the region has no secrets route', async () => {
+  it('prints the variables table and the not-available warning when the region has no secrets route', async () => {
+    environmentOfProject();
+    nock(LAUNCH_HUB_URL)
+      .get(`/manage/projects/${PROJECT_UID}/environments/${ENV_UID}/secrets`)
+      .reply(404, { message: 'Cannot GET', statusCode: 404 });
+
+    const { error, stdout } = await runCommand(LIST, config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain('key1');
+    expect(stdout.trimEnd().split('\n').pop()).toBe('Secrets are not available for this environment.');
+  });
+
+  it('prints the variables table and the scope warning when the secrets read names a missing environment', async () => {
     environmentOfProject();
     nock(LAUNCH_HUB_URL)
       .get(`/manage/projects/${PROJECT_UID}/environments/${ENV_UID}/secrets`)

@@ -139,7 +139,7 @@ describe('SecretsApi.list', () => {
 
   it.each([
     [403, 'Permission is needed to view the secrets of this environment.'],
-    [404, 'The project or environment was not found.'],
+    [404, 'Secrets are not available for this environment.'],
     [400, 'The secrets of this environment could not be listed. Try again.'],
   ])('rewords a %i from the read in read-context wording', async (status, message) => {
     const { client } = fakeRestClient(async () => {

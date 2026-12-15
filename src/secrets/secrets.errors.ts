@@ -9,7 +9,9 @@ const SCOPE_NOT_FOUND_MESSAGE = 'The project or environment was not found.';
 
 const READ_FORBIDDEN_CODE = `${ERROR_CODE_NAMESPACE}.READ_FORBIDDEN`;
 const READ_REJECTED_CODE = `${ERROR_CODE_NAMESPACE}.READ_REJECTED`;
+const READ_NOT_AVAILABLE_CODE = `${ERROR_CODE_NAMESPACE}.READ_NOT_AVAILABLE`;
 const SCOPE_NOT_FOUND_CODE = 'launch.ENVIRONMENT.NOT_FOUND';
+const PROJECT_NOT_FOUND_CODE = 'launch.PROJECT.NOT_FOUND';
 
 export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
   [`${ERROR_CODE_NAMESPACE}.KEY.CONFLICT`]: 'A secret or a variable with that key already exists in this environment.',
@@ -19,7 +21,8 @@ export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
     "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. " +
     'Run the command again.',
   [SCOPE_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
-  'launch.PROJECT.NOT_FOUND': SCOPE_NOT_FOUND_MESSAGE,
+  [PROJECT_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
+  [READ_NOT_AVAILABLE_CODE]: 'Secrets are not available for this environment.',
   [READ_FORBIDDEN_CODE]: 'Permission is needed to view the secrets of this environment.',
   [READ_REJECTED_CODE]: 'The secrets of this environment could not be listed. Try again.',
 };
@@ -34,7 +37,13 @@ export function asReadFailure(error: unknown): unknown {
   }
 
   if (error.status === 404) {
-    return new LaunchApiError(404, [{ code: SCOPE_NOT_FOUND_CODE }], SECRETS_ERROR_MESSAGES);
+    const scopeMissing = error.code === SCOPE_NOT_FOUND_CODE || error.code === PROJECT_NOT_FOUND_CODE;
+
+    return new LaunchApiError(
+      404,
+      [{ code: scopeMissing ? SCOPE_NOT_FOUND_CODE : READ_NOT_AVAILABLE_CODE }],
+      SECRETS_ERROR_MESSAGES,
+    );
   }
 
   if (error.status === 400) {
