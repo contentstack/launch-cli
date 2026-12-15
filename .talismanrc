@@ -14,7 +14,7 @@ fileignoreconfig:
 - filename: src/core/failure.test.ts
   checksum: 98ce2e3fbb4f6730cd7e295ec753d083f8483ff2c47bbde148f69dcc10771327
 - filename: test/integration/retired-commands.test.ts
-  checksum: d9b10f722620c31d41678fbc6df857034cfd573beb8cd2a3c1eb2e96857ce674
+  checksum: a0ce7b30ce64633d8dede7aa467f92e6228c088ab9e20c459aa3185a984733f2
 - filename: test/integration/manage-base-path.test.ts
   checksum: 79eb9ad420ea47d5bee8045d812c45b010bbeeafcaf5f85d11653140b0cd0db1
 - filename: src/transport/rest-client.ts
@@ -244,7 +244,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 64fef79531ac2599794a4532a205ed0d96e80338192a8f413d526db253c9174b
+  checksum: bd42243f0b3b940e3ff20ab85aa0599f432903e8f5da75cbbbcc627de2a24a00
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -311,7 +311,7 @@ fileignoreconfig:
 - filename: src/transport/auth-strategy.ts
   checksum: 6fe87def1b508cb67203d4445d9bd889570e512ed4194dfc4fdd3182bc8b87b2
 - filename: src/functions/function.logger.test.ts
-  checksum: d5f2c58a9c16cf26eace342f62cdbb1c78d21c53f894c705292c671b241a1357
+  checksum: de814d3cad0e053c2410ac7c46cc8a23468c1795d71c79fd1b42e407a4a1266d
 - filename: src/transport/cma-client.test.ts
   checksum: 1ef65faac0a6f38dc43335bca2f9696b908b31bde2baf025a055479206099351
 - filename: src/core/search-list.test.ts
