@@ -1,3 +1,5 @@
+import chalk from 'chalk';
+
 import { launchCommand as cliUtilitiesJestMock } from '../../test/mocks/cli-utilities';
 import Rollback from './rollback';
 import { Logger } from '../../util';
@@ -262,5 +264,108 @@ describe('Rollback Command', () => {
       'Rollback failed. Please try again. (DeploymentRollbackFailed)',
       'error',
     );
+  });
+
+  describe('terminal control characters in server-supplied text', () => {
+    const hostileTarget = {
+      ...targetDeployment,
+      gitBranch: 'main\u001b[2K\u0007',
+      commitHash: '\u001b[1Aabcdef1234',
+      createdAt: '2026-04-29T00:00:00Z\u009b2K',
+      commitMessage:
+        'fix page\u001b[1A\u001b[2K \u001b]8;;https://evil.example\u0007click\u001b]8;;\u0007\u0008done\nbody',
+    };
+    const hostileLive = { ...hostileTarget, uid: 'live-uid', status: 'LIVE', deploymentNumber: 3 };
+    const hostileEnvironmentsResponse = {
+      data: {
+        Environments: {
+          edges: [
+            {
+              node: {
+                uid: 'env-uid',
+                name: 'Default\u001b[2K\u0007',
+                deployments: { edges: [{ node: hostileLive }, { node: hostileTarget }] },
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    it('should offer deployments to restore without terminal control characters', async () => {
+      const query = jest.fn().mockResolvedValueOnce(hostileEnvironmentsResponse);
+      const cmd = buildCommand({ environment: 'env-uid', reason: 'audit' }, query);
+      jest.spyOn(cmd as any, 'fetchCurrentLiveDeployment').mockResolvedValueOnce(hostileLive);
+      (cliux.inquire as jest.Mock).mockResolvedValueOnce('target-uid').mockResolvedValueOnce(false);
+
+      await (cmd as any).rollbackDeployment();
+
+      const { choices } = (cliux.inquire as jest.Mock).mock.calls[0][0];
+      expect(choices).toEqual([
+        expect.objectContaining({
+          name: '#2 | main  - abcdef1 | fix page click done | 2026-04-29T00:00:00Z',
+          value: 'target-uid',
+        }),
+      ]);
+    });
+
+    it('should print the rollback steps without terminal control characters', async () => {
+      const target = { ...hostileTarget, uid: 'target\u001b[2K-uid\u0007' };
+      const live = { ...hostileLive, uid: 'live\u001b[1A-uid', deploymentNumber: undefined };
+      const query = jest.fn().mockResolvedValueOnce({
+        data: {
+          Environments: {
+            edges: [
+              {
+                node: {
+                  uid: 'env-uid',
+                  name: 'Default\u001b[2K\u0007',
+                  deployments: { edges: [{ node: live }, { node: target }] },
+                },
+              },
+            ],
+          },
+        },
+      });
+      const mutate = jest.fn().mockResolvedValueOnce({ data: {} });
+      const cmd = buildCommand({ environment: 'env-uid', reason: 'audit' }, query, mutate);
+      jest.spyOn(cmd as any, 'fetchCurrentLiveDeployment').mockResolvedValueOnce(live);
+      (cliux.inquire as jest.Mock).mockResolvedValueOnce(target.uid).mockResolvedValueOnce(true);
+
+      await (cmd as any).rollbackDeployment();
+
+      // eslint-disable-next-line no-control-regex
+      const withoutColour = (line: string) => line.replace(/\u001b\[[0-9;]*m/g, '');
+      const lines = (cliux.print as jest.Mock).mock.calls.map(([line]) => withoutColour(line));
+      expect(mutate).toHaveBeenCalledTimes(1);
+      // eslint-disable-next-line no-control-regex
+      expect(lines.filter((line) => /[\u0000-\u001f\u007f-\u009f]/.test(line))).toEqual([]);
+      expect(lines).toContain('Environment: Default ');
+      expect(lines).toContain('  live-uid  main  - abcdef1         fix page click done  2026-04-29T00:00:00Z');
+      expect(lines).toContain('  Deployment #2 (target-uid ) is now LIVE.');
+    });
+
+    it('should print the skipped deployments without terminal control characters', () => {
+      const skipped = { ...hostileTarget, uid: 'skipped-uid', deploymentNumber: '4\u001b[2K' };
+      const target = { ...hostileTarget, deploymentNumber: '2\u001b[1A\u0007' };
+      const cmd = buildCommand();
+
+      (cmd as any).printReviewStep(hostileLive, target, [skipped, target]);
+
+      const lines = (cliux.print as jest.Mock).mock.calls.map(([line]) => line);
+      expect(lines).toContain(`${chalk.blue('\u24d8')} Selecting #2  skips 1 good deployment \u2014 #4`);
+    });
+
+    it('should list environments without terminal control characters when asking to choose one', async () => {
+      const query = jest.fn().mockResolvedValueOnce(hostileEnvironmentsResponse);
+      const cmd = buildCommand({}, query);
+      (cliux.inquire as jest.Mock).mockResolvedValueOnce('Default ');
+
+      const environment = await (cmd as any).resolveEnvironment();
+
+      const { choices } = (cliux.inquire as jest.Mock).mock.calls[0][0];
+      expect(choices).toEqual([expect.objectContaining({ name: 'Default ', value: 'Default ' })]);
+      expect(environment.uid).toBe('env-uid');
+    });
   });
 });

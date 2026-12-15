@@ -13,6 +13,7 @@ import {
   rollbackSettingsQuery,
 } from '../../graphql';
 import { Logger, selectOrg, selectProject } from '../../util';
+import { withoutControlCharacters } from '../../util/terminal-text';
 
 export default class Rollback extends BaseCommand<typeof Rollback> {
   static description = 'Roll back to previous deployment';
@@ -132,15 +133,17 @@ export default class Rollback extends BaseCommand<typeof Rollback> {
       process.exit(1);
     }
 
+    const targetNumber = withoutControlCharacters(`#${target.deploymentNumber}`);
+    const targetUid = withoutControlCharacters(`${target.uid}`);
     ux.print('');
     ux.print(
-      `Promoting deployment ${chalk.cyan(`#${target.deploymentNumber}`)} `
-        + chalk.dim(`(${target.uid})`) + '…',
+      `Promoting deployment ${chalk.cyan(targetNumber)} `
+        + chalk.dim(`(${targetUid})`) + '…',
     );
 
     ux.print('');
     ux.print(chalk.green('✔ Instant rollback to a previous deployment is successful.'));
-    const label = `${chalk.cyan(`#${target.deploymentNumber}`)} ${chalk.dim(`(${target.uid})`)}`;
+    const label = `${chalk.cyan(targetNumber)} ${chalk.dim(`(${targetUid})`)}`;
     ux.print(`  Deployment ${label} is now ${chalk.green('LIVE')}.`);
     ux.print('');
   }
@@ -179,10 +182,17 @@ export default class Rollback extends BaseCommand<typeof Rollback> {
       .inquire({
         type: 'search-list',
         name: 'Environment',
-        choices: map(environments, (row) => ({ ...row, value: row.name })),
+        choices: map(environments, (row) => ({
+          ...row,
+          name: withoutControlCharacters(`${row.name}`),
+          value: withoutControlCharacters(`${row.name}`),
+        })),
         message: 'Choose an environment',
       })
-      .then((name: any) => find(environments, { name }) as Record<string, any>);
+      .then(
+        (name: any) =>
+          find(environments, (row) => withoutControlCharacters(`${row.name}`) === name) as Record<string, any>,
+      );
   }
 
   /**
@@ -242,11 +252,13 @@ export default class Rollback extends BaseCommand<typeof Rollback> {
     }
 
     const choices = map(eligibleSorted, (d) => {
-      const message = (d.commitMessage || '').split('\n')[0].trim() || '—';
+      const message = withoutControlCharacters((d.commitMessage || '').split('\n')[0]).trim() || '—';
       const truncated = message.length > 60 ? `${message.slice(0, 57)}…` : message;
       return {
         ...d,
-        name: `#${d.deploymentNumber} | ${sourceLabel(d) || '—'} | ${truncated} | ${d.createdAt}`,
+        name: withoutControlCharacters(
+          `#${d.deploymentNumber} | ${sourceLabel(d) || '—'} | ${truncated} | ${d.createdAt}`,
+        ),
         value: d.uid,
       };
     });
@@ -287,7 +299,7 @@ export default class Rollback extends BaseCommand<typeof Rollback> {
   printSelectStep(environment: any, currentLive: any, eligibleSorted: any[]): void {
     ux.print('');
     ux.print(chalk.bold.underline('Roll back to previous deployment'));
-    ux.print(`${chalk.dim('Environment:')} ${chalk.cyan(environment.name)}`);
+    ux.print(`${chalk.dim('Environment:')} ${chalk.cyan(withoutControlCharacters(`${environment.name}`))}`);
     ux.print('');
     ux.print(chalk.bold('Currently live'));
     ux.print(`  ${formatDeployment(currentLive)}`);
@@ -319,12 +331,13 @@ export default class Rollback extends BaseCommand<typeof Rollback> {
     const targetIndex = eligibleSorted.findIndex((d) => d.uid === target.uid);
     const skipped = targetIndex > 0 ? eligibleSorted.slice(0, targetIndex) : [];
     if (skipped.length > 0) {
-      const list = skipped.map((d) => `#${d.deploymentNumber}`).join(', ');
+      const list = skipped.map((d) => withoutControlCharacters(`#${d.deploymentNumber}`)).join(', ');
+      const targetNumber = withoutControlCharacters(`#${target.deploymentNumber}`);
       const noun = skipped.length === 1 ? 'good deployment' : 'good deployments';
       const verb = skipped.length === 1 ? 'stays' : 'stay';
       ux.print('');
       ux.print(
-        `${chalk.blue('ⓘ')} Selecting #${target.deploymentNumber} skips ${skipped.length} ${noun} — ${list}`,
+        `${chalk.blue('ⓘ')} Selecting ${targetNumber} skips ${skipped.length} ${noun} — ${list}`,
       );
       ux.print(`  ${verb} in history and can be restored later.`);
     }
@@ -348,22 +361,25 @@ function sourceLabel(deployment?: any): string {
   if (!deployment) {
     return '';
   }
-  const hash = shortHash(deployment.commitHash);
-  if (deployment.gitBranch && hash) {
-    return `${deployment.gitBranch} - ${hash}`;
+  const branch = withoutControlCharacters(deployment.gitBranch || '');
+  const hash = shortHash(withoutControlCharacters(deployment.commitHash || ''));
+  if (branch && hash) {
+    return `${branch} - ${hash}`;
   }
-  return deployment.gitBranch || hash || '';
+  return branch || hash;
 }
 
 function formatDeployment(deployment?: any): string {
   if (!deployment) {
     return chalk.dim('(none)');
   }
-  const number = deployment.deploymentNumber ? `#${deployment.deploymentNumber}` : deployment.uid;
+  const number = withoutControlCharacters(
+    deployment.deploymentNumber ? `#${deployment.deploymentNumber}` : deployment.uid,
+  );
   const source = sourceLabel(deployment);
-  const message = ((deployment.commitMessage || '').split('\n')[0] || '').trim();
+  const message = withoutControlCharacters((deployment.commitMessage || '').split('\n')[0] || '').trim();
   const truncated = message.length > 40 ? `${message.slice(0, 37)}…` : message;
-  const createdAt = deployment.createdAt || '';
+  const createdAt = withoutControlCharacters(`${deployment.createdAt || ''}`);
   const numberCol = chalk.green(number.padEnd(6));
   const sourceCol = source ? chalk.cyan(source.padEnd(22)) : ''.padEnd(22);
   const messageCol = truncated || chalk.dim('—');

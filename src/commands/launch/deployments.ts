@@ -7,6 +7,7 @@ import { FlagInput, Flags, cliux as ux } from '@contentstack/cli-utilities';
 import { BaseCommand } from '../../base-command';
 import { environmentsQuery } from '../../graphql';
 import { Logger, selectOrg, selectProject } from '../../util';
+import { withoutControlCharacters } from '../../util/terminal-text';
 import { webUrlOf } from '../../util/web-url';
 
 export default class Deployments extends BaseCommand<typeof Deployments> {
@@ -114,10 +115,17 @@ export default class Deployments extends BaseCommand<typeof Deployments> {
         .inquire({
           type: 'search-list',
           name: 'Environment',
-          choices: map(environments, (row) => ({ ...row, value: row.name })),
+          choices: map(environments, (row) => ({
+            ...row,
+            name: withoutControlCharacters(`${row.name}`),
+            value: withoutControlCharacters(`${row.name}`),
+          })),
           message: 'Choose an environment',
         })
-        .then((name: any) => find(environments, { name }) as Record<string, any>);
+        .then(
+          (name: any) =>
+            find(environments, (row) => withoutControlCharacters(`${row.name}`) === name) as Record<string, any>,
+        );
       this.sharedConfig.currentConfig.deployments = map(environments[0]?.deployments?.edges, 'node');
     }
 
@@ -125,12 +133,12 @@ export default class Deployments extends BaseCommand<typeof Deployments> {
 
     return map(environment.deployments.edges, ({ node }) => {
       const { deploymentUrl: url, createdAt, commitMessage } = node;
-      const deploymentUrl = chalk.cyan(webUrlOf(url) ?? '');
+      const deploymentUrl = chalk.cyan(withoutControlCharacters(webUrlOf(url) ?? ''));
       return {
         deploymentUrl,
-        createdAt: chalk.green(createdAt),
-        commitMessage: chalk.green(commitMessage),
-        environment: chalk.green(environment.name),
+        createdAt: chalk.green(withoutControlCharacters(`${createdAt}`)),
+        commitMessage: chalk.green(withoutControlCharacters(`${commitMessage}`)),
+        environment: chalk.green(withoutControlCharacters(`${environment.name}`)),
       };
     });
   }
