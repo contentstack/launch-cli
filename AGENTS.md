@@ -350,7 +350,8 @@ concurrent change to another key. The server merges under a compare-and-swap and
 only, which the CLI ignores. `unset` reads the environment once, before it asks, to name it in the
 question and to work out whether each `--key` is a variable or a secret, and reads `GET .../secrets` only when at least one
 `--key` is not a held variable (a variables-only unset makes no secrets read, so a refused or missing secrets route cannot block it),
-and refuses a key that is neither with exit 2 before any prompt; a key that disappears after that
+and refuses a key that is neither with exit 2 before any prompt (a secrets read the API answers with an error counts as holding
+no secrets, so a mistyped key is reported as not set instead of the read's permission message); a key that disappears after that
 read comes back as 404 `KEY.NOT_FOUND`, which `VariablesApi.patch` rewords to the same not-set usage error
 (`variable.errors.ts`). A 409 `CONCURRENT_UPDATE` (the server gave up after its retries) exits 1 with advice to run the
 command again; `PATCH_EMPTY` and `CONFLICTING_KEYS` cannot be sent by this CLI and read as a CLI bug. A PUT or

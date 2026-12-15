@@ -26,13 +26,23 @@ export class VariableRemover {
     private readonly confirm: Confirm,
   ) {}
 
+  private readSecrets(scope: EnvironmentParams): Promise<{ key?: string }[]> {
+    return this.services.api.secrets.list(scope).catch((error: unknown) => {
+      if (error instanceof LaunchApiError) {
+        return [];
+      }
+
+      throw error;
+    });
+  }
+
   async remove(request: RemoveVariablesRequest): Promise<boolean> {
     const { org, project, environment } = request;
     const scope = { org, project, environment };
     const { api, ux } = this.services;
     const held = await api.environments.get(scope);
     const heldVariables = new Set((held.environmentVariables ?? []).map(({ key }) => key));
-    const heldSecrets = request.keys.every((key) => heldVariables.has(key)) ? [] : await api.secrets.list(scope);
+    const heldSecrets = request.keys.every((key) => heldVariables.has(key)) ? [] : await this.readSecrets(scope);
     const { variables, secrets, missing } = kindsOf(held, heldSecrets, request.keys);
 
     if (missing.length > 0) {
