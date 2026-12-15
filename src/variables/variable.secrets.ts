@@ -1,5 +1,4 @@
-import { CancelledError, UsageError } from '../core/errors';
-import type { UxLike } from '../core/prompt';
+import { UsageError } from '../core/errors';
 import type { ServiceContext } from '../core/service-context';
 import { emptyValueError } from '../core/secret-input';
 import { SecretKeyConflictError, notVariablesError } from './variable.errors';
@@ -152,21 +151,4 @@ export function assertByteLimit(entries: { key: string; value: string }[]): void
 
 export function withoutTrailingNewline(text: string): string {
   return text.replace(/\r?\n$/, '');
-}
-
-export async function askSecretValue(ux: UxLike, message: string): Promise<string> {
-  const validate = (value: string): true | string => (value.trim() === '' ? `${message} can't be empty.` : true);
-  const answer = await ux.inquire<string | undefined>({
-    type: 'password',
-    name: 'value',
-    message,
-    mask: '*',
-    validate,
-  });
-
-  if (typeof answer !== 'string') {
-    throw new CancelledError();
-  }
-
-  return answer;
 }

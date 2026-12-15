@@ -1,3 +1,4 @@
+import { askSecret } from '../core/prompt';
 import { styled } from '../core/style';
 import { clientExposedWarning, DEFAULT_SECRET_IO, readWithin } from '../core/secret-input';
 import type { SecretValueIo } from '../core/secret-input';
@@ -12,7 +13,6 @@ import { parseDotenv } from './variable.dotenv';
 import { parseAssignment } from './variable.parse';
 import {
   STDIN_PATH,
-  askSecretValue,
   assertByteLimit,
   assertDistinctSecrets,
   assertEntryLimit,
@@ -111,7 +111,7 @@ export class VariableSetter {
 
   private async askValue(key: string, lacking: string[]): Promise<string> {
     const value = this.services.isTTY
-      ? await askSecretValue(this.services.ux, promptMessage(key, lacking.indexOf(key) + 1, lacking.length))
+      ? await askSecret(this.services.ux, promptMessage(key, lacking.indexOf(key) + 1, lacking.length))
       : withoutTrailingNewline(await readWithin(this.secretIo));
 
     assertSecretValue(key, value);
