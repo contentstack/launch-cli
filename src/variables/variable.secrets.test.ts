@@ -7,6 +7,7 @@ import { SecretKeyConflictError } from './variable.errors';
 import {
   MAX_BYTES,
   MAX_ENTRIES,
+  MAX_VALUE_LENGTH,
   STDIN_PATH,
   assertByteLimit,
   assertDistinctSecrets,
@@ -255,6 +256,29 @@ describe('assertSecretValue', () => {
       'The value for STRIPE_KEY has more than one line. A secret value must be a single line; nothing was changed.',
     );
     expect(error.message).not.toContain(value);
+  });
+});
+
+describe('assertSecretValue length', () => {
+  it('accepts a value of exactly 10000 characters', () => {
+    expect(MAX_VALUE_LENGTH).toBe(10_000);
+    expect(caught(() => assertSecretValue('STRIPE_KEY', 'v'.repeat(MAX_VALUE_LENGTH)))).toBeUndefined();
+  });
+
+  it('refuses a value one character over the limit, naming the key and the length, never the value', () => {
+    const value = `${gluedValue()}${'v'.repeat(MAX_VALUE_LENGTH)}`;
+    const error = caught(() => assertSecretValue('STRIPE_KEY', value)) as UsageError;
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toBe(
+      `The value for STRIPE_KEY is ${value.length} characters, and one value is limited to 10000 characters; nothing was changed.`,
+    );
+    expect(error.message).not.toContain(value);
+  });
+
+  it('refuses one character over the limit exactly', () => {
+    expect(caught(() => assertSecretValue('STRIPE_KEY', 'v'.repeat(MAX_VALUE_LENGTH + 1)))).toBeInstanceOf(UsageError);
   });
 });
 
