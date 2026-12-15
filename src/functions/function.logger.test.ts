@@ -1,6 +1,6 @@
 import { cliux } from '@contentstack/cli-utilities';
 import { randomBytes } from 'node:crypto';
-import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import winston from 'winston';
@@ -30,40 +30,8 @@ function winstonLoggers(logger: Logger): { info: winston.Logger; error: winston.
   return { info: logger['infoLogger'], error: logger['errorLogger'] };
 }
 
-function fileTransport(logger: winston.Logger): winston.transports.FileTransportInstance {
-  return logger.transports.find((transport) => transport instanceof winston.transports.File) as winston.transports.FileTransportInstance;
-}
-
 function consoleTransport(logger: winston.Logger): winston.transports.ConsoleTransportInstance {
   return logger.transports.find((transport) => transport instanceof winston.transports.Console) as winston.transports.ConsoleTransportInstance;
-}
-
-async function eventually(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('condition never became true');
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-function failLogsFolderCreation(code: string): jest.SpyInstance {
-  const logs = join(projectBasePath, 'logs');
-  const original = fs.mkdirSync;
-  return jest.spyOn(fs, 'mkdirSync').mockImplementation(((path: fs.PathLike, options?: fs.MakeDirectoryOptions) => {
-    if (path === logs) {
-      throw Object.assign(new Error(`${code}: simulated failure`), { code });
-    }
-
-    return original(path, options);
-  }) as never);
-}
-
-function read(name: string): string {
-  const path = join(projectBasePath, 'logs', name);
-  return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
 
 beforeEach(() => {
@@ -100,7 +68,7 @@ afterEach(async () => {
 });
 
 describe('function logger', () => {
-  it('creates no logs folder until a message is written to a log file', () => {
+  it('creates no logs folder when a message is printed rather than logged', () => {
     jest.spyOn(cliux, 'print').mockImplementation(() => undefined);
     const logger = loggerAt(projectBasePath);
 
@@ -109,76 +77,44 @@ describe('function logger', () => {
     expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
   });
 
-  it('writes an error to logs/error.log as a json line without printing it, leaving that to the command', async () => {
-    const logger = loggerAt(projectBasePath);
-
-    logger.log('Invalid port number.', 'error');
-
-    await eventually(() => read('error.log') !== '');
-    expect(read('error.log')).toBe('{"level":"error","message":"Invalid port number."}\n');
-    expect(read('info.log')).toBe('');
-    expect(stdout).toEqual([]);
-  });
-
-  it('has the error on disk by the time flush resolves, so a process exiting straight after keeps it', async () => {
-    const logger = new Logger({ projectBasePath });
-
-    logger.log('Invalid port number.', 'error');
-    await logger.flush();
-
-    expect(read('error.log')).toBe('{"level":"error","message":"Invalid port number."}\n');
-  });
-
-  it('writes info and warn to logs/info.log, never to error.log, and drops debug everywhere', async () => {
+  it('prints info and warn to stdout and drops debug, writing no file and creating no logs folder', () => {
     const logger = loggerAt(projectBasePath);
 
     logger.log('first', 'info');
     logger.log('second', 'warn');
     logger.log('third', 'debug');
 
-    await eventually(() => read('info.log').split('\n').length === 3);
-    expect(read('info.log')).toBe('{"level":"info","message":"first"}\n{"level":"warn","message":"second"}\n');
-    expect(read('error.log')).toBe('');
-    expect(stdout).toEqual(['\u001b[32minfo: first\u001b[39m\n', '\u001b[33mwarn: second\u001b[39m\n']);
+    expect(stdout).toEqual(INFO_LINES);
+    expect(stderr).toEqual([]);
+    expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
+    expect(readdirSync(projectBasePath)).toEqual([]);
   });
 
-  it('configures each file transport with the v1 path, level and rotation settings', () => {
-    const { info, error } = winstonLoggers(loggerAt(projectBasePath));
+  it('prints an error to stderr only, writing no file and creating no logs folder', () => {
+    const logger = loggerAt(projectBasePath);
 
-    expect(fileTransport(info)).toMatchObject({
-      dirname: join(projectBasePath, 'logs'),
-      filename: 'info.log',
-      level: 'info',
-      maxFiles: 20,
-      tailable: true,
-      maxsize: 1000000,
-    });
-    expect(fileTransport(error)).toMatchObject({
-      dirname: join(projectBasePath, 'logs'),
-      filename: 'error.log',
-      level: 'error',
-      maxFiles: 20,
-      tailable: true,
-      maxsize: 1000000,
-    });
+    logger.log(INVALID_PORT_MESSAGE, 'error');
+
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(stdout).toEqual([]);
+    expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
+    expect(readdirSync(projectBasePath)).toEqual([]);
   });
 
-  it('gives the info logger the warn, info and debug levels and the error logger the error level alone', () => {
+  it('gives the info logger the warn, info and debug levels and the error logger the error level alone, both on the console only', () => {
     const { info, error } = winstonLoggers(loggerAt(projectBasePath));
 
     expect(info.levels).toEqual({ warn: 1, info: 2, debug: 3 });
     expect(error.levels).toEqual({ error: 0 });
+    expect(info.transports).toHaveLength(1);
+    expect(error.transports).toHaveLength(1);
     expect(consoleTransport(info).level).toBeUndefined();
-    expect(consoleTransport(error)).toBeUndefined();
+    expect(consoleTransport(info).stderrLevels).toEqual({});
+    expect(consoleTransport(error).level).toBe('error');
+    expect(consoleTransport(error).stderrLevels).toEqual({ error: true });
   });
 
-  it('normalises a base path containing parent segments', () => {
-    const { info } = winstonLoggers(loggerAt(join(projectBasePath, 'nested', '..')));
-
-    expect(fileTransport(info).dirname).toBe(join(projectBasePath, 'logs'));
-  });
-
-  it('prints the invalid base path error and exits 1 when the base path does not exist', () => {
+  it('prints the invalid base path error to stderr and exits 1 when the base path does not exist', () => {
     const exit = jest.spyOn(process, 'exit').mockImplementation(((code: number) => {
       throw new Error(`exit ${code}`);
     }) as never);
@@ -188,7 +124,8 @@ describe('function logger', () => {
 
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(1);
-    expect(stdout).toEqual([`\u001b[31merror: --data-dir "${missing}" does not exist.\u001b[39m\n`]);
+    expect(stderr).toEqual([`\u001b[31merror: --data-dir "${missing}" does not exist.\u001b[39m\n`]);
+    expect(stdout).toEqual([]);
     expect(existsSync(missing)).toBe(false);
   });
 
@@ -262,17 +199,16 @@ describe('function logger', () => {
     expect(logger.returnString(['a', circular])).toBe('a  [object Object]');
   });
 
-  it('writes the cleaned text to the log file', async () => {
+  it('prints the cleaned text of an error', () => {
     const logger = loggerAt(projectBasePath);
     const secret = randomBytes(8).toString('hex');
 
     logger.log(['\u001b[31mfailed\u001b[39m', { authtoken: `blt${secret}` }], 'error');
 
-    await eventually(() => read('error.log') !== '');
-    expect(read('error.log')).toBe('{"level":"error","message":"failed  {\\"authtoken\\":\\"blt....\\"}"}\n');
+    expect(stderr).toEqual(['\u001b[31merror: failed  {"authtoken":"blt...."}\u001b[39m\n']);
   });
 
-  itReadOnly('logs info and warn to the console only, writing nothing, when the project folder is read-only', () => {
+  itReadOnly('logs info and warn to the console exactly as on a writable folder when the project folder is read-only', () => {
     makeReadOnly(projectBasePath);
     const logger = loggerAt(projectBasePath);
 
@@ -286,7 +222,7 @@ describe('function logger', () => {
     expect(readdirSync(projectBasePath)).toEqual([]);
   });
 
-  itReadOnly('logs an error to the console on stderr, writing nothing, when the project folder is read-only', () => {
+  itReadOnly('logs an error to stderr exactly as on a writable folder when the project folder is read-only', () => {
     makeReadOnly(projectBasePath);
     const logger = loggerAt(projectBasePath);
 
@@ -297,7 +233,7 @@ describe('function logger', () => {
     expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
   });
 
-  itReadOnly('falls back to the console when logs already exists and is read-only, with no unhandled error', async () => {
+  itReadOnly('logs to the console the same way when logs already exists and is read-only', async () => {
     mkdirSync(join(projectBasePath, 'logs'));
     makeReadOnly(join(projectBasePath, 'logs'));
     makeReadOnly(projectBasePath);
@@ -315,59 +251,7 @@ describe('function logger', () => {
     expect(readdirSync(join(projectBasePath, 'logs'))).toEqual([]);
   });
 
-  itReadOnly('resolves flush without creating anything when the project folder is read-only', async () => {
-    makeReadOnly(projectBasePath);
-    const logger = loggerAt(projectBasePath);
-
-    logger.log(INVALID_PORT_MESSAGE, 'error');
-    await logger.flush();
-
-    expect(stderr).toEqual([RED_ERROR_LINE]);
-    expect(readdirSync(projectBasePath)).toEqual([]);
-  });
-
-  itReadOnly('resolves flush when logs already exists and is read-only', async () => {
-    mkdirSync(join(projectBasePath, 'logs'));
-    makeReadOnly(join(projectBasePath, 'logs'));
-    makeReadOnly(projectBasePath);
-    const logger = loggerAt(projectBasePath);
-
-    logger.log(INVALID_PORT_MESSAGE, 'error');
-    await logger.flush();
-
-    expect(stderr).toEqual([RED_ERROR_LINE]);
-    expect(readdirSync(join(projectBasePath, 'logs'))).toEqual([]);
-  });
-
-  it.each(['EROFS', 'EACCES', 'EPERM'])('falls back to the console when creating the logs folder fails with %s', (code) => {
-    const mkdir = failLogsFolderCreation(code);
-    const logger = loggerAt(projectBasePath);
-
-    expect(() => {
-      logger.log('first', 'info');
-      logger.log('second', 'warn');
-      logger.log(INVALID_PORT_MESSAGE, 'error');
-    }).not.toThrow();
-
-    expect(mkdir.mock.calls.map(([path]) => path)).toContain(join(projectBasePath, 'logs'));
-    expect(stdout).toEqual(INFO_LINES);
-    expect(stderr).toEqual([RED_ERROR_LINE]);
-    expect(existsSync(join(projectBasePath, 'logs'))).toBe(false);
-  });
-
-  it('rethrows a failure to create the logs folder that is not a permission or read-only error', () => {
-    const mkdir = failLogsFolderCreation('ENOSPC');
-    const logger = new Logger({ projectBasePath });
-
-    expect(() => logger.log('first', 'info')).toThrow('ENOSPC: simulated failure');
-    expect(() => logger.log(INVALID_PORT_MESSAGE, 'error')).toThrow('ENOSPC: simulated failure');
-
-    expect(mkdir.mock.calls.map(([path]) => path)).toContain(join(projectBasePath, 'logs'));
-    expect(stdout).toEqual([]);
-    expect(stderr).toEqual([]);
-  });
-
-  it('does not look at the Lambda environment: with those variables set it still writes both log files', async () => {
+  it('does not look at the Lambda environment: with those variables set it still writes nothing', () => {
     process.env.AWS_LAMBDA_FUNCTION_NAME = 'fn';
     process.env.LAMBDA_TASK_ROOT = '/var/task';
     const logger = loggerAt(projectBasePath);
@@ -375,9 +259,8 @@ describe('function logger', () => {
     logger.log('first', 'info');
     logger.log(INVALID_PORT_MESSAGE, 'error');
 
-    await eventually(() => read('info.log') !== '' && read('error.log') !== '');
-    expect(read('info.log')).toBe('{"level":"info","message":"first"}\n');
-    expect(read('error.log')).toBe(`{"level":"error","message":"${INVALID_PORT_MESSAGE}"}\n`);
-    expect(stderr).toEqual([]);
+    expect(stdout).toEqual(['\u001b[32minfo: first\u001b[39m\n']);
+    expect(stderr).toEqual([RED_ERROR_LINE]);
+    expect(readdirSync(projectBasePath)).toEqual([]);
   });
 });

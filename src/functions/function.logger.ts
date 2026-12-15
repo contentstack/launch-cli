@@ -1,7 +1,6 @@
 import type { PrintOptions } from '@contentstack/cli-utilities';
 import { cliux as ux } from '@contentstack/cli-utilities';
-import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
-import { normalize, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import winston from 'winston';
 
 export type LoggerType = 'info' | 'warn' | 'error' | 'debug';
@@ -15,8 +14,6 @@ const ansiRegexPattern = [
     '(?:(?:(?:(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]+)*|[a-zA-Z\\d]+(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)',
   '(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))',
 ].join('|');
-
-const UNWRITABLE_CODES = new Set(['EROFS', 'EACCES', 'EPERM']);
 
 const customLevels = {
   levels: {
@@ -40,25 +37,18 @@ function toText(value: unknown): string {
 
 export class Logger {
   private loggers: Partial<Record<'info' | 'error', winston.Logger>> = {};
-  private config!: LoggerConfig;
-
-  get loggerOptions(): winston.transports.FileTransportOptions {
-    return {
-      filename: '',
-      maxFiles: 20,
-      tailable: true,
-      maxsize: 1000000,
-    };
-  }
 
   constructor(config: LoggerConfig) {
-    this.config = config;
     if (!existsSync(config.projectBasePath)) {
       winston
-        .createLogger({ transports: [new winston.transports.Console({ format: this.consoleFormat, level: 'error' })] })
+        .createLogger({ transports: [this.errorConsole] })
         .error(`--data-dir "${config.projectBasePath}" does not exist.`);
       process.exit(1);
     }
+  }
+
+  private get errorConsole(): winston.transport {
+    return new winston.transports.Console({ format: this.consoleFormat, level: 'error', stderrLevels: ['error'] });
   }
 
   private get consoleFormat(): winston.Logform.Format {
@@ -75,57 +65,15 @@ export class Logger {
     return this.loggers.error;
   }
 
-  private canWriteLogs(): boolean {
-    const logsFolder = resolve(this.config.projectBasePath, 'logs');
-    try {
-      mkdirSync(logsFolder, { recursive: true });
-      accessSync(logsFolder, constants.W_OK);
-      return true;
-    } catch (error) {
-      if (UNWRITABLE_CODES.has((error as NodeJS.ErrnoException).code as string)) {
-        return false;
-      }
-
-      throw error;
-    }
-  }
-
   getLoggerInstance(logType: LoggerType): winston.Logger {
-    const writable = this.canWriteLogs();
-    const transports: winston.transport[] = [];
-
-    if (writable) {
-      const filename = normalize(resolve(this.config.projectBasePath, 'logs', `${logType}.log`)).replace(
-        /^(\.\.(\/|\\|$))+/,
-        '',
-      );
-      transports.push(new winston.transports.File({ ...this.loggerOptions, level: logType, filename }));
-    }
-
     if (logType === 'error') {
-      if (!writable) {
-        transports.push(
-          new winston.transports.Console({ format: this.consoleFormat, level: 'error', stderrLevels: ['error'] }),
-        );
-      }
-
-      return winston.createLogger({ transports, levels: { error: 0 } });
+      return winston.createLogger({ transports: [this.errorConsole], levels: { error: 0 } });
     }
 
-    transports.push(new winston.transports.Console({ format: this.consoleFormat }));
-    return winston.createLogger({ transports, levels: customLevels.levels });
-  }
-
-  async flush(): Promise<void> {
-    const fileTransports = Object.values(this.loggers).flatMap((logger) => {
-      const transports = logger.transports.filter((transport) => transport instanceof winston.transports.File);
-      logger.end();
-      return transports;
+    return winston.createLogger({
+      transports: [new winston.transports.Console({ format: this.consoleFormat })],
+      levels: customLevels.levels,
     });
-
-    await Promise.all(
-      fileTransports.map((transport) => new Promise<void>((resolve) => transport.once('finish', () => resolve()))),
-    );
   }
 
   log(message: unknown, logType?: LoggerType | PrintOptions | undefined): void {

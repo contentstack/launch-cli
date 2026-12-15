@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -94,13 +94,7 @@ describe('integration: retired V1 command names', () => {
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toBe('Invalid port number. Use a port between 0 and 65535.');
     expect(error?.message).not.toBe(V1_COMMAND_MESSAGE);
-    const logs = join(projectDir, 'logs');
-    const deadline = Date.now() + 5000;
-    while ((!existsSync(logs) || readdirSync(logs).length < 1) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-
-    expect(readdirSync(logs).sort()).toEqual(['error.log']);
+    expect(readdirSync(projectDir)).toEqual([]);
     rmSync(projectDir, { recursive: true, force: true });
   });
 

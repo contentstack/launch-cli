@@ -40,8 +40,6 @@ export default class Functions extends Command {
     const port = flags.port;
     if (!isValidPort(port)) {
       const message = 'Invalid port number. Use a port between 0 and 65535.';
-      this.log(message, 'error');
-      await logger.flush();
       this.error(message, { exit: EXIT_RUNTIME });
     }
 

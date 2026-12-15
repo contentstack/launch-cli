@@ -6,14 +6,13 @@ import { stripVTControlCharacters } from 'node:util';
 import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import { itWithoutRoot, makeReadOnly, restoreWritable } from '../support/read-only';
-import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
+import { loadCliConfig, routeConsoleErrorToStderr, routeConsoleLogToStdout } from '../support/oclif';
 
 const INVALID_PORT_MESSAGE = 'Invalid port number. Use a port between 0 and 65535.';
-const consoleStreams = console as unknown as { _stderr: unknown };
-const originalStderr = consoleStreams._stderr;
 
 let config: Interfaces.Config;
 let projectDir: string;
+let restoreConsoleError: () => void;
 
 function snapshotOf(folder: string): string[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -32,12 +31,12 @@ describe('integration: launch:functions:serve in a read-only project folder', ()
   beforeEach(() => {
     process.exitCode = 0;
     routeConsoleLogToStdout();
-    consoleStreams._stderr = process.stderr;
+    restoreConsoleError = routeConsoleErrorToStderr();
     projectDir = mkdtempSync(join(tmpdir(), 'launch-serve-read-only-'));
   });
 
   afterEach(() => {
-    consoleStreams._stderr = originalStderr;
+    restoreConsoleError();
     restoreWritable(projectDir);
     rmSync(projectDir, { recursive: true, force: true });
     process.exitCode = 0;
@@ -71,7 +70,7 @@ describe('integration: launch:functions:serve in a read-only project folder', ()
 
     expect(error?.oclif?.exit).toBe(1);
     expect(stdout).toBe('');
-    expect(stripVTControlCharacters(stderr)).toBe(`error: ${INVALID_PORT_MESSAGE}\nerror: ${INVALID_PORT_MESSAGE}\n`);
+    expect(stripVTControlCharacters(stderr)).toBe(`error: ${INVALID_PORT_MESSAGE}\n`);
     expect(readdirSync(projectDir)).toEqual([]);
   });
 });

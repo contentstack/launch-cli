@@ -1,6 +1,6 @@
 import { cliux } from '@contentstack/cli-utilities';
 import { Errors, Parser } from '@oclif/core';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,7 @@ import { itWithoutRoot as itReadOnly, makeReadOnly, restoreWritable } from '../.
 import { EXIT_RUNTIME, EXIT_USAGE } from '../../../core/constants';
 import Contentfly from '../../../functions/index';
 import { PortInUseError } from '../../../functions/function.errors';
+import { Logger } from '../../../functions/function.logger';
 import Functions from './serve';
 
 jest.mock('../../../functions');
@@ -22,27 +23,14 @@ let originalParse: (typeof Functions.prototype)['parse'];
 const originalPort = process.env.PORT;
 const temporaryDirectories: string[] = [];
 let stdout: string[];
+let stderr: string[];
+let originalStreams: { _stdout: unknown; _stderr: unknown };
+const consoleStreams = console as unknown as { _stdout: unknown; _stderr: unknown };
 
 function temporaryDirectory(): string {
   const dir = mkdtempSync(join(tmpdir(), 'launch-serve-'));
   temporaryDirectories.push(dir);
   return dir;
-}
-
-function readLog(dir: string, name: string): string {
-  const path = join(dir, 'logs', name);
-  return existsSync(path) ? readFileSync(path, 'utf8') : '';
-}
-
-async function eventually(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('condition never became true');
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 function commandWithFlags(flags: Record<string, unknown>): Functions {
@@ -58,10 +46,10 @@ beforeEach(() => {
   originalParse = Functions.prototype['parse'];
   delete process.env.PORT;
   stdout = [];
-  jest.spyOn((console as unknown as { _stdout: NodeJS.WriteStream })._stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
-    stdout.push(String(chunk));
-    return true;
-  });
+  stderr = [];
+  originalStreams = { _stdout: consoleStreams._stdout, _stderr: consoleStreams._stderr };
+  consoleStreams._stdout = { write: (chunk: string | Uint8Array) => stdout.push(String(chunk)) > 0 };
+  consoleStreams._stderr = { write: (chunk: string | Uint8Array) => stderr.push(String(chunk)) > 0 };
 
   jest.spyOn(Functions.prototype, 'log').mockImplementation((message?: string) => {
     loggedMessages.push(message as string);
@@ -78,13 +66,11 @@ beforeEach(() => {
   });
 });
 
-afterEach(async () => {
+afterEach(() => {
+  consoleStreams._stdout = originalStreams._stdout;
+  consoleStreams._stderr = originalStreams._stderr;
   for (const dir of temporaryDirectories.splice(0)) {
     restoreWritable(dir);
-    if (existsSync(join(dir, 'logs'))) {
-      await eventually(() => readLog(dir, 'error.log') !== '');
-    }
-
     rmSync(dir, { recursive: true, force: true });
   }
 
@@ -176,9 +162,10 @@ describe('launch:functions:serve init', () => {
   });
 
   it.each(['-1', '65536', '3000.5', 'abc', 'NaN', '1e400', '', '   ', '0x10', '1e3', '+3000', ' 3000', '70000'])(
-    'rejects the invalid port %p, with it on disk in error.log before failing with it to stderr, exiting 1',
+    'rejects the invalid port %p with the message exiting 1, without recording it through the logger or writing anything',
     async (port) => {
       const dataDir = temporaryDirectory();
+      const record = jest.spyOn(Logger.prototype, 'log');
       const command = commandWithFlags({ 'data-dir': dataDir, port });
 
       const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
@@ -186,9 +173,10 @@ describe('launch:functions:serve init', () => {
       expect(failure).toBeInstanceOf(Errors.CLIError);
       expect(failure).toMatchObject({ message: INVALID_PORT_MESSAGE, oclif: { exit: EXIT_RUNTIME } });
       expect(command['sharedConfig']).toBeUndefined();
+      expect(record).not.toHaveBeenCalled();
       expect(stdout).toEqual([]);
-      expect(readLog(dataDir, 'error.log')).toBe(`{"level":"error","message":"${INVALID_PORT_MESSAGE}"}\n`);
-      expect(readLog(dataDir, 'info.log')).toBe('');
+      expect(stderr).toEqual([]);
+      expect(readdirSync(dataDir)).toEqual([]);
     },
   );
 
@@ -260,7 +248,7 @@ describe('launch:functions:serve init', () => {
     expect(readdirSync(dataDir)).toEqual(['functions']);
   });
 
-  itReadOnly('rejects an invalid port with the usual error, without hanging and without creating a logs folder', async () => {
+  itReadOnly('rejects an invalid port with the usual error and without creating a logs folder', async () => {
     const dataDir = temporaryDirectory();
     makeReadOnly(dataDir);
     const command = commandWithFlags({ type: 'cloud', 'data-dir': dataDir, port: '70000' });
