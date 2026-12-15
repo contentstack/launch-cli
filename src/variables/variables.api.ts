@@ -34,11 +34,6 @@ export interface SecretInput {
   value: string;
 }
 
-export interface PatchedSecret {
-  key: string;
-  updatedAt: string | undefined;
-}
-
 export interface PatchVariablesParams extends EnvironmentParams {
   set?: EnvironmentVariableInput[];
   unset?: string[];
@@ -59,20 +54,6 @@ function entryOf(value: unknown): StackTemplateEntry[] {
   return key === undefined ? [] : [{ key, value: textOf(value.value) }];
 }
 
-function patchedSecretOf(value: unknown): PatchedSecret[] {
-  if (!isRecord(value)) {
-    return [];
-  }
-
-  const key = textOf(value.key);
-
-  return key === undefined ? [] : [{ key, updatedAt: textOf(value.updatedAt) }];
-}
-
-function patchedSecretsOf(response: unknown): PatchedSecret[] {
-  return isRecord(response) && Array.isArray(response.secrets) ? response.secrets.flatMap(patchedSecretOf) : [];
-}
-
 export class VariablesApi {
   constructor(private readonly client: RestApiClient) {}
 
@@ -89,8 +70,8 @@ export class VariablesApi {
     return response.flatMap(entryOf);
   }
 
-  async patch({ org, project, environment, set, unset, secrets }: PatchVariablesParams): Promise<PatchedSecret[]> {
-    return this.client
+  async patch({ org, project, environment, set, unset, secrets }: PatchVariablesParams): Promise<void> {
+    await this.client
       .request<unknown>(
         {
           method: 'PATCH',
@@ -121,7 +102,6 @@ export class VariablesApi {
         throw error instanceof LaunchApiError && error.code === KEY_NOT_FOUND_CODE && unset?.length
           ? someNotSetError(unset)
           : error;
-      })
-      .then(patchedSecretsOf);
+      });
   }
 }
