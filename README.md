@@ -508,17 +508,21 @@ Serve cloud functions locally
 
 ```
 USAGE
-  $ csdx launch:functions:serve [--port <value>] [-d <value>]
+  $ csdx launch:functions:serve [--port <value>] [-d <value>] [--type cloud]
 
 FLAGS
   -d, --data-dir=<value>  Path to the project folder
       --port=<value>      [default: 3000, env: PORT] Port number
+      --type=<option>     Type of functions to serve
+                          <options: cloud>
 
 DESCRIPTION
   Serve cloud functions locally
 
 EXAMPLES
   $ csdx launch:functions:serve
+
+  $ csdx launch:functions:serve --type cloud
 
   $ csdx launch:functions:serve --port <port-number>
 

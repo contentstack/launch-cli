@@ -12,3 +12,13 @@ export function routeConsoleLogToStdout(): void {
     process.stdout.write(`${String(message)}\n`);
   });
 }
+
+export function routeConsoleErrorToStderr(): () => void {
+  const streams = console as unknown as { _stderr: unknown };
+  const original = streams._stderr;
+  streams._stderr = process.stderr;
+
+  return () => {
+    streams._stderr = original;
+  };
+}

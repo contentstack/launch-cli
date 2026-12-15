@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import fs, { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
 import { createServer } from 'http';
 import { Agent, request as httpRequest } from 'http';
@@ -12,6 +12,7 @@ import type { Readable } from 'stream';
 
 import express from 'express';
 
+import { itWithoutRoot as itReadOnly, makeTreeReadOnly, restoreWritable } from '../../test/support/read-only';
 import { answerRequestError, CloudFunctions, functionFilesImporting, isOutsideDirectory, listenFailure } from './cloud-functions';
 import { PortInUseError } from './function.errors';
 import * as loader from './load-data-url';
@@ -49,6 +50,15 @@ function writeProjectFile(relativePath: string, source: string): void {
 
 function writeFunctionFile(relativePath: string, source: string): void {
   writeProjectFile(join('functions', relativePath), source);
+}
+
+function snapshotOf(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      return `${path.slice(folder.length)} ${statSync(path).mtimeMs}`;
+    })
+    .sort();
 }
 
 function freePort(): Promise<number> {
@@ -126,6 +136,7 @@ afterEach(async () => {
         }),
     ),
   );
+  restoreWritable(workspace);
   rmSync(workspace, { recursive: true, force: true });
   jest.restoreAllMocks();
   delete (globalThis as Record<string, unknown>).openStream;
@@ -243,6 +254,37 @@ describe('CloudFunctions serve routing', () => {
       '',
       `Serving cloud functions at http://localhost:${port}`,
     ]);
+  });
+
+  itReadOnly('serves a function from a read-only project folder without changing it', async () => {
+    writeFunctionFile('hello.js', 'export default function hello(request, response) { response.json({ ok: true }); }');
+    makeTreeReadOnly(workspace);
+    const before = snapshotOf(workspace);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/hello');
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ ok: true });
+    expect(loggedLines).toContain(`Serving cloud functions at http://localhost:${port}`);
+    expect(snapshotOf(workspace)).toEqual(before);
+  });
+
+  itReadOnly('answers a throwing function with a 500 and the error on the console from a read-only project folder', async () => {
+    writeFunctionFile('boom.js', 'export default function boom() { throw new Error("boom"); }');
+    makeTreeReadOnly(workspace);
+    const before = snapshotOf(workspace);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/boom');
+
+    expect(response.status).toBe(500);
+    expect(response.cacheControl).toBe('no-store');
+    expect(loggedErrors).toHaveLength(1);
+    expect(loggedErrors[0]).toMatchObject({ message: 'boom' });
+    expect(snapshotOf(workspace)).toEqual(before);
   });
 
   it('prints the port the server actually listens on when asked for port zero', async () => {

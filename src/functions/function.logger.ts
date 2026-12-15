@@ -1,7 +1,6 @@
 import type { PrintOptions } from '@contentstack/cli-utilities';
 import { cliux as ux } from '@contentstack/cli-utilities';
 import { existsSync } from 'node:fs';
-import { normalize, resolve } from 'node:path';
 import winston from 'winston';
 
 export type LoggerType = 'info' | 'warn' | 'error' | 'debug';
@@ -38,25 +37,18 @@ function toText(value: unknown): string {
 
 export class Logger {
   private loggers: Partial<Record<'info' | 'error', winston.Logger>> = {};
-  private config!: LoggerConfig;
-
-  get loggerOptions(): winston.transports.FileTransportOptions {
-    return {
-      filename: '',
-      maxFiles: 20,
-      tailable: true,
-      maxsize: 1000000,
-    };
-  }
 
   constructor(config: LoggerConfig) {
-    this.config = config;
     if (!existsSync(config.projectBasePath)) {
       winston
-        .createLogger({ transports: [new winston.transports.Console({ format: this.consoleFormat, level: 'error' })] })
+        .createLogger({ transports: [this.errorConsole] })
         .error(`--data-dir "${config.projectBasePath}" does not exist.`);
       process.exit(1);
     }
+  }
+
+  private get errorConsole(): winston.transport {
+    return new winston.transports.Console({ format: this.consoleFormat, level: 'error', stderrLevels: ['error'] });
   }
 
   private get consoleFormat(): winston.Logform.Format {
@@ -74,36 +66,14 @@ export class Logger {
   }
 
   getLoggerInstance(logType: LoggerType): winston.Logger {
-    const filename = normalize(resolve(this.config.projectBasePath, 'logs', `${logType}.log`)).replace(
-      /^(\.\.(\/|\\|$))+/,
-      '',
-    );
-    const fileTransport = new winston.transports.File({
-      ...this.loggerOptions,
-      level: logType,
-      filename,
-    });
-
     if (logType === 'error') {
-      return winston.createLogger({ transports: [fileTransport], levels: { error: 0 } });
+      return winston.createLogger({ transports: [this.errorConsole], levels: { error: 0 } });
     }
 
     return winston.createLogger({
-      transports: [fileTransport, new winston.transports.Console({ format: this.consoleFormat })],
+      transports: [new winston.transports.Console({ format: this.consoleFormat })],
       levels: customLevels.levels,
     });
-  }
-
-  async flush(): Promise<void> {
-    const fileTransports = Object.values(this.loggers).flatMap((logger) => {
-      const transports = logger.transports.filter((transport) => transport instanceof winston.transports.File);
-      logger.end();
-      return transports;
-    });
-
-    await Promise.all(
-      fileTransports.map((transport) => new Promise<void>((resolve) => transport.once('finish', () => resolve()))),
-    );
   }
 
   log(message: unknown, logType?: LoggerType | PrintOptions | undefined): void {

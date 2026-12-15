@@ -518,19 +518,20 @@ The approved differences from V1 are these, and only these:
   out-of-range `PORT` is refused through the invalid-port path below. V1 read
   `process.env.PORT || flags.port`, so a `PORT` left in the shell silently overrode the flag.
 
-- **Errors go to stderr.** An invalid port is recorded in `logs/error.log`, and the command
-  awaits `logger.flush()` so the record is on disk before the process exits. It then calls
-  `this.error(message, { exit: EXIT_RUNTIME })`, so `Invalid port number. Use a port between 0
-  and 65535.` prints **once** on stderr through the shared failure
-  path, coloured only on a TTY. The project error logger (`src/functions/function.logger.ts`)
-  writes only to the file and has no `Console` transport. A `--data-dir` that does not exist
-  (`--data-dir "<path>" does not exist.`), or that is a file, fails the same way before the logger is built.
+- **Errors go to stderr.** An invalid port calls `this.error(message, { exit: EXIT_RUNTIME })`, so
+  `Invalid port number. Use a port between 0 and 65535.` prints **once** on stderr through the shared
+  failure path, coloured only on a TTY, and is not recorded anywhere else. A `--data-dir` that does not
+  exist (`--data-dir "<path>" does not exist.`), or that is a file, fails the same way before the logger
+  is built.
 - **A port is decimal digits only**, 0-65535. A `--port` that is hex, exponent, signed,
   space-padded, empty or whitespace, and a whitespace `PORT`, are rejected through that same
   exit-1 path; an empty `PORT` counts as unset and falls through to 3000. V1 read `0x10` as 16 and
   accepted `''` as 0, a random port.
-- **`logs/` appears only when something is written to it.** V1 created it, empty, on every
-  run.
+- **No log files.** V1 wrote `logs/info.log` and `logs/error.log` under `--data-dir`; V2 logs to the
+  console only and never creates `logs/` or writes under the project folder, whether it is writable or
+  read-only, and detects no environment. The project logger (`src/functions/function.logger.ts`) prints
+  `info` and `warn` lines to stdout and `error` lines to stderr, and drops `debug`. A V1 `logs/` folder
+  already in a project is left alone, and the upload archive still leaves a root `logs/` out.
 - **Requests match AWS deployed functions** (`lambda-node-bridge/cf-sv-with-helpers.ts` in
   `contentfly-deployment-agent`), as agreed with CL-8791's reporter. JSON and urlencoded
   bodies are parsed, `text/plain` arrives as the raw string, `application/octet-stream` as a
@@ -622,6 +623,8 @@ The approved differences from V1 are these, and only these:
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
   unhandled `error` event), and **filepath validation is linear-time** (V1's regex took 41
   seconds on a plausible 40-character filename).
+- **`--type` is new.** Its one option is `cloud` and it has no default, so `--type cloud` serves
+  exactly what no `--type` serves. Any other value is oclif's parse error and exits 2.
 
 `src/commands/launch/functions/serve.test.ts` pins the port precedence through oclif's own parser
 (flag over `PORT`, `PORT` without the flag, an empty `PORT` falling through to 3000), and
@@ -1029,8 +1032,8 @@ followed, `deployments:list` when no deployment was found - with its scope alrea
 
 **The FileUpload archive.** `src/uploads/upload.archive.ts` owns the exclusion list
 (`node_modules`, `.git`, `.env`, `.env.local`, `.next`, `logs`, `.vscode`, `.cs-launch.json`) and
-applies it at **every** depth, except `logs`, which is left out only at the root (the CLI's own log
-folder, as in V1) because a nested `logs/` is source such as a Next.js route. A `.zip` file at the root
+applies it at **every** depth, except `logs`, which is left out only at the root (the folder V1
+wrote its log files to, which the archive still leaves out) because a nested `logs/` is source such as a Next.js route. A `.zip` file at the root
 is also left out, as V1 did. Each file keeps its permissions, so an executable script stays
 executable. It also leaves out the file `--config` named when
 that file lives inside the data dir, compared after path resolution, so a config kept under another
