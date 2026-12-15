@@ -141,7 +141,7 @@ export class ProjectsApi {
   }
 
   async create(params: CreateProjectParams): Promise<IdentifiedProject> {
-    const secrets = params.input.environment.secrets ?? [];
+    const secrets = params.input.environment?.secrets ?? [];
     const messages = secrets.length > 0 ? PROJECT_CREATE_WITH_SECRETS_MESSAGES : PROJECT_ERROR_MESSAGES;
     const response = await this.request<ProjectResponse>(
       {

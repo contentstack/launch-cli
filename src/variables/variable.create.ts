@@ -12,7 +12,6 @@ import { parseAssignment } from './variable.parse';
 import { importFromStack, readSavedToken } from './variable.stack';
 import type { SavedToken, StackImporter } from './variable.stack';
 import { variablesSetLine } from './variable.summary';
-import { CHOOSE_SOURCES_MESSAGE } from './variable.set';
 import { completeSecrets } from './variable.values';
 
 export interface CreateVariablesRequest {
@@ -24,6 +23,8 @@ export interface CreateVariablesRequest {
   alias?: string;
   secrets?: string[];
 }
+
+const CHOOSE_MESSAGE = 'Add environment variables';
 
 export interface CreatedVariables {
   environmentVariables: EnvironmentVariableInput[];
@@ -37,7 +38,7 @@ function askForVariables(
   stack: StackImporter,
 ): Promise<ChosenSources | undefined> {
   return chooseSources(request.dataDir, services, io, stack, {
-    message: CHOOSE_SOURCES_MESSAGE,
+    message: CHOOSE_MESSAGE,
     skippable: true,
     secrets: true,
   });

@@ -81,7 +81,7 @@ describe('variable summary', () => {
       ],
     );
 
-    expect(line).toBe('✔ 1 variable (1 from --var) and 2 secrets (A, B) ready to set');
+    expect(line).toBe('✔ 1 variable (1 from --var) and 2 secrets (A, B) ready to set.');
     expect([variableValue, firstValue, secondValue].filter((value) => line.includes(value))).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ describe('variable summary', () => {
       [{ key: 'A', value: gluedValue() }],
     );
 
-    expect(line).toBe('✔ 2 variables (1 from a.env, 1 from --var, X overridden by --var) and 1 secret (A) ready to set');
+    expect(line).toBe('✔ 2 variables (1 from a.env, 1 from --var, X overridden by --var) and 1 secret (A) ready to set.');
   });
 
   it('keeps the dash after the state when there are no secrets', () => {
@@ -113,28 +113,28 @@ describe('variable summary', () => {
       overrides: [],
     };
 
-    expect(variablesSetLine(merged, false, 'ready to set')).toBe('✔ 1 variable ready to set — 1 from --var');
-    expect(variablesSetLine(merged, false, 'ready to set', [])).toBe('✔ 1 variable ready to set — 1 from --var');
+    expect(variablesSetLine(merged, false, 'ready to set')).toBe('✔ 1 variable ready to set: 1 from --var.');
+    expect(variablesSetLine(merged, false, 'ready to set', [])).toBe('✔ 1 variable ready to set: 1 from --var.');
   });
 
   it('counts only the secrets when there are no variables, and uses the singular for one', () => {
     const merged = { variables: [], added: [], overrides: [] };
 
     expect(variablesSetLine(merged, false, 'ready to set', [{ key: 'A', value: gluedValue() }])).toBe(
-      '✔ 1 secret (A) ready to set',
+      '✔ 1 secret (A) ready to set.',
     );
     expect(
       variablesSetLine(merged, false, 'ready to set', [
         { key: 'A', value: gluedValue() },
         { key: 'B', value: gluedValue() },
       ]),
-    ).toBe('✔ 2 secrets (A, B) ready to set');
+    ).toBe('✔ 2 secrets (A, B) ready to set.');
   });
 
   it('keeps the variables-only line when the secrets list is empty', () => {
     const merged = { variables: [], added: [], overrides: [] };
 
-    expect(variablesSetLine(merged, false, 'ready to set', [])).toBe('✔ 0 variables ready to set');
+    expect(variablesSetLine(merged, false, 'ready to set', [])).toBe('✔ 0 variables ready to set.');
   });
 });
 

@@ -434,7 +434,7 @@ describe('variable create', () => {
       { key: 'A', value: first },
       { key: 'B', value: second },
     ]);
-    expect(printed).toEqual(['✔ 2 secrets (A, B) ready to set']);
+    expect(printed).toEqual(['✔ 2 secrets (A, B) ready to set.']);
     expect(printed.join('\n')).not.toContain(first);
     expect(printed.join('\n')).not.toContain(second);
   });
@@ -444,7 +444,7 @@ describe('variable create', () => {
 
     await variablesForCreate({ ...NONE, vars: ['X=1'], secrets: ['A'] }, services, io);
 
-    expect(printed).toEqual(['✔ 1 variable (1 from --var) and 1 secret (A) ready to set']);
+    expect(printed).toEqual(['✔ 1 variable (1 from --var) and 1 secret (A) ready to set.']);
   });
 
   it.each([[undefined], [[]], [['', '   ']]])('treats secrets of %p as none and keeps the checklist', async (secrets) => {
@@ -504,7 +504,7 @@ describe('variable create', () => {
       { key: 'A', value: first },
       { key: 'B', value: second },
     ]);
-    expect(printed).toEqual(['✔ 2 secrets (A, B) ready to set']);
+    expect(printed).toEqual(['✔ 2 secrets (A, B) ready to set.']);
   });
 
   it('takes the secret keys of the prompt separated by commas as well as spaces', async () => {
@@ -545,7 +545,7 @@ describe('variable create', () => {
     const { services, io, asked } = fakes({ answers: { 'Add environment variables': [SECRETS, SKIP] } });
 
     await expect(variablesForCreate(NONE, services, io)).rejects.toThrow(
-      "'Skip adding environment variables' cannot be combined with the other options.",
+      '"Skip adding environment variables" can\'t be combined with other options.',
     );
     expect(asked.map((entry) => entry.message)).toEqual(['Add environment variables']);
   });
