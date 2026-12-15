@@ -1,10 +1,10 @@
-import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from '../core/secret-input';
 import { UsageError } from '../core/errors';
 import type { UxLike } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { Environment } from '../environments/types';
 import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
 import type { PatchVariablesParams } from './variables.api';
+import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from './variable.errors';
 import { VariableRemover } from './variable.unset';
 
 const SCOPE = { org: 'org1', project: 'proj1', environment: 'env1' };

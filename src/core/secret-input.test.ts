@@ -7,9 +7,7 @@ import {
   CLIENT_EXPOSED_PREFIXES,
   DEFAULT_SECRET_IO,
   STDIN_TIMEOUT_MS,
-  RemovalFailedError,
   SecretInputTimeoutError,
-  SecretsRemovalStoppedError,
   clientExposedPrefix,
   clientExposedWarning,
   emptyValueError,
@@ -200,34 +198,5 @@ describe('emptyValueError', () => {
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
     expect(error.message).toBe('The value for API_TOKEN is empty. A secret needs a non-empty value; nothing was changed.');
-  });
-});
-
-describe('removal errors', () => {
-  it('words a combined failure from the cause message, or from the text of a cause that is not an Error', () => {
-    const fromError = new RemovalFailedError(['A', 'B'], ['C'], new Error('refused'));
-    const fromText = new RemovalFailedError(['A'], ['C', 'D'], 'plain failure');
-
-    expect(fromError.exitCode).toBe(1);
-    expect(fromError.message).toBe(
-      'Some keys were not removed. Variables left in place: A, B (refused). Secrets left in place: C.',
-    );
-    expect(fromText.message).toBe(
-      'Some keys were not removed. Variables left in place: A (plain failure). Secrets left in place: C, D.',
-    );
-    expect(fromText.cause).toBe('plain failure');
-  });
-
-  it('words a stopped run from the text of a cause that is not an Error', () => {
-    const stopped = new SecretsRemovalStoppedError({
-      removed: [],
-      failed: ['A'],
-      notAttempted: ['B'],
-      cause: 'plain failure',
-    });
-
-    expect(stopped.message).toBe(
-      'Stopped at secret A: plain failure\nRemoved: none.\nFailed: A.\nNot attempted: B.',
-    );
   });
 });

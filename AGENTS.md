@@ -401,7 +401,7 @@ none) and each secret key as its own `DELETE .../secrets/<key>`, one result line
 is reported and the rest are still attempted (`SecretsNotRemovedError`, exit 1); when the variables PATCH was refused as well, one
 `RemovalFailedError` (exit 1) names the variables and the secrets left in place; a delete that fails without an API answer
 stops the run (`SecretsRemovalStoppedError`, which also lists the variables already removed). These error classes live in
-`src/core/secret-input.ts` because `variables` may not import `secrets`.
+`src/variables/variable.errors.ts`, beside the only code that throws them.
 
 `projects:create` and `env:create` take `--var` and `--dotenv` and reach the same resolver through
 `EnvironmentBuilder`, which asks last - after Contentstack Authentication, where V1 asked - with no auto-detection.

@@ -1,10 +1,9 @@
 import { UsageError } from '../core/errors';
-import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from '../core/secret-input';
 import type { ServiceContext } from '../core/service-context';
 import { styled } from '../core/style';
 import type { EnvironmentParams } from '../environments/environments.api';
 import { LaunchApiError } from '../transport/errors';
-import { notSetError } from './variable.errors';
+import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError, notSetError } from './variable.errors';
 import { kindsOf, unsetVariables } from './variable.writer';
 
 export interface RemoveVariablesRequest extends EnvironmentParams {
