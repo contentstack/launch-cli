@@ -11,6 +11,10 @@ export const serveFlags = {
     description: 'Port number',
   }),
   'data-dir': coreFlags['data-dir'],
+  type: Flags.string({
+    options: ['cloud'],
+    description: 'Type of functions to serve',
+  }),
 };
 
 export function isValidPort(input: string): boolean {
