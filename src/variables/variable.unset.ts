@@ -20,6 +20,15 @@ function described(noun: string, keys: string[]): string[] {
   return keys.length === 0 ? [] : [`the ${keys.length === 1 ? noun : `${noun}s`} ${keys.join(', ')}`];
 }
 
+function declinedLine(variables: string[], secrets: string[]): string {
+  const subject = [
+    ...(variables.length === 0 ? [] : [`${variables.length === 1 ? 'variable' : 'variables'} ${variables.join(', ')}`]),
+    ...(secrets.length === 0 ? [] : [`${secrets.length === 1 ? 'secret' : 'secrets'} ${secrets.join(', ')}`]),
+  ].join(' and ');
+
+  return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} not removed.`;
+}
+
 export class VariableRemover {
   constructor(
     private readonly services: ServiceContext,
@@ -55,11 +64,14 @@ export class VariableRemover {
 
     const requirement = `Removing ${subject} from the "${name}" environment needs confirmation.`;
 
+    const colour = this.services.outputIsTTY === true;
+
     if (!(await this.confirm(question, requirement))) {
+      ux.print(styled(declinedLine(variables, secrets), 'yellow', colour));
+
       return false;
     }
 
-    const colour = this.services.outputIsTTY === true;
     const removed: string[] = [];
     const failed: string[] = [];
 
@@ -80,9 +92,7 @@ export class VariableRemover {
       const { error } = patchFailure;
 
       if (answered(error)) {
-        variables.forEach((key) =>
-          ux.print(styled(`Variable ${key} was not removed: ${error.message}`, 'red', colour)),
-        );
+        variables.forEach((key) => ux.print(styled(`Variable ${key} was not removed.`, 'red', colour)));
       } else if (secrets.length > 0) {
         throw new SecretsRemovalStoppedError({
           removed,

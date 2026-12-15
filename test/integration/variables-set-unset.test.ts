@@ -529,11 +529,27 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toContain('Run the command again.');
-    expect(stdout).toContain(
-      'Variable key1 was not removed: The change was not saved because another update to this environment was in progress. ' +
-        'Run the command again.',
-    );
+    expect(stdout).toContain('Variable key1 was not removed.');
+    expect(stdout).not.toContain('Run the command again.');
     expect(stdout).not.toContain('\u2714');
+  });
+
+  it('says a permission refusal once when two variables are refused, not once per variable and again as the error', async () => {
+    const sent = wire();
+    unsetReads(sent, ['key1', 'key2'], [], false);
+    patchEndpoint(sent, 403, { errors: [], status: 403 });
+
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:variables:unset', ...SCOPE, '--key', 'key1', '--key', 'key2', '--yes'],
+      config,
+    );
+    const reason = 'Permission denied. Ask an organization admin for access.';
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(error?.message).toBe(reason);
+    expect(stdout).toContain('Variable key1 was not removed.');
+    expect(stdout).toContain('Variable key2 was not removed.');
+    expect(`${stdout}${stderr}`.split(reason)).toHaveLength(2);
   });
 
   it('exits 2 with the not-set wording when the key is gone by the time the PATCH lands', async () => {
@@ -547,7 +563,8 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(2);
     expect(error?.message).toBe('key1 is not set in this environment.');
-    expect(stdout).toContain('Variable key1 was not removed: key1 is not set in this environment.');
+    expect(stdout).toContain('Variable key1 was not removed.');
+    expect(stdout).not.toContain('is not set in this environment.');
     expect(stdout).not.toContain('\u2714');
   });
 
@@ -646,7 +663,8 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
     expect(error?.oclif?.exit).toBe(1);
     expect(error?.message).toContain('Run the command again.');
-    expect(stdout).toContain('Variable DEBUG was not removed: The change was not saved');
+    expect(stdout).toContain('Variable DEBUG was not removed.');
+    expect(stdout).not.toContain('The change was not saved');
     expect(stdout).toContain('\u2714 Secret DB_PASSWORD removed from the "production" environment.');
     expect(deletion.isDone()).toBe(true);
     expect(sent.order).toEqual(['get', 'secrets', 'patch', 'delete DB_PASSWORD']);
@@ -716,7 +734,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     );
 
     expect(error?.oclif?.exit).toBe(3);
-    expect(stdout).toContain('Variables DEBUG, DB_PASSWORD not removed.');
+    expect(stdout).toContain('Variable DEBUG and secret DB_PASSWORD not removed.');
     expect(sent.order).toEqual(['get', 'secrets']);
   });
 

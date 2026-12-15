@@ -159,6 +159,21 @@ describe('launch:variables:unset', () => {
     expect(lines).toEqual(['Variables API_KEY, DEBUG not removed.']);
   });
 
+  it('words a declined secret as a secret, not as a variable, and exits 3 without deleting it', async () => {
+    const { command, lines, updates, removals } = commandUnderTest({
+      answer: false,
+      key: ['DB_PASSWORD'],
+      secrets: ['DB_PASSWORD'],
+    });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
+
+    expect(error.oclif?.exit).toBe(3);
+    expect(updates).toEqual([]);
+    expect(removals).toEqual([]);
+    expect(lines).toEqual(['Secret DB_PASSWORD not removed.']);
+  });
+
   it('exits 2 naming --yes without asking or writing when there is no terminal', async () => {
     const { command, inquired, updates, lines } = commandUnderTest({ isTTY: false });
 

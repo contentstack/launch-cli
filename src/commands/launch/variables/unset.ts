@@ -2,7 +2,6 @@ import { EXIT_CANCELLED } from '../../../core/constants';
 import { MissingInputError } from '../../../core/errors';
 import { flagsFor, inputs } from '../../../core/inputs';
 import { LaunchCommand } from '../../../core/launch-command';
-import { styled } from '../../../core/style';
 import { VariableRemover } from '../../../variables/variable.unset';
 
 const unsetInputs = inputs({
@@ -46,12 +45,6 @@ export default class VariablesUnset extends LaunchCommand<typeof unsetInputs> {
     });
 
     if (!removed) {
-      const declined = [...new Set(keys)];
-      const noun = declined.length === 1 ? 'Variable' : 'Variables';
-
-      const line = `${noun} ${declined.join(', ')} not removed.`;
-
-      this.ux.print(styled(line, 'yellow', this.services.outputIsTTY === true));
       this.exit(EXIT_CANCELLED);
     }
   }

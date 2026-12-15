@@ -398,7 +398,8 @@ variable row is `variable`, masked, with the environment's `updatedAt`; a secret
 secret's own `updatedAt` (`-` when absent). `pageOfVariables` pages both lists in memory together, variables first, so
 `--limit`/`--skip` and the `Showing a-b of n` footer count both; a secrets read the API answers with an error (403, 404) still prints the
 variables table, then a yellow warning line with the read-failure wording and exit 0. `variables:unset --key` sends the variable keys in one `PATCH .../variables {unset}` (none when there are
-none) and each secret key as its own `DELETE .../secrets/<key>`, one result line per key. A secret delete the API refuses
+none) and each secret key as its own `DELETE .../secrets/<key>`, one result line per key. A declined unset names each key by kind (`Variable DEBUG and secret DB_PASSWORD not removed.`), and a refused variables PATCH
+names each variable (`Variable DEBUG was not removed.`) while the reason is said once, in the error. A secret delete the API refuses
 is reported and the rest are still attempted (`SecretsNotRemovedError`, exit 1); when the variables PATCH was refused as well, one
 `RemovalFailedError` (exit 1) names the variables and the secrets left in place; a delete that fails without an API answer
 stops the run (`SecretsRemovalStoppedError`, which also lists the variables already removed). These error classes live in
