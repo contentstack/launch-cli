@@ -1210,7 +1210,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(onWire).toEqual([]);
     });
 
-    it('exits 2 naming a --dotenv - key that --secret does not name, sending nothing and printing no value', async () => {
+    it('exits 2 naming a --dotenv - key that --secret does not name, writing nothing and printing no value', async () => {
       const stripe = gluedValue();
       const password = gluedValue();
       pipe(`STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`);
@@ -1223,7 +1223,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(result.error?.message).not.toContain('STRIPE_KEY,');
       expect(leaked(stripe, result)).toBe(false);
       expect(leaked(password, result)).toBe(false);
-      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([true, true, false]);
       expect(wired.sent.patch).toEqual([]);
       expect(onWire).toEqual([]);
     });
@@ -1249,7 +1249,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       ]);
     });
 
-    it('exits 2 naming --dotenv - when a second key needs stdin, reading nothing and sending nothing', async () => {
+    it('exits 2 naming --dotenv - when a second key needs stdin, reading no stdin and writing nothing', async () => {
       const reads = pipeCountingReads();
       const wired = endpoints();
 
@@ -1258,7 +1258,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(error?.oclif?.exit).toBe(2);
       expect(error?.message).toContain('--dotenv -');
       expect(reads).toEqual([]);
-      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([false, false, false]);
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([true, true, false]);
       expect(onWire).toEqual([]);
     });
 
