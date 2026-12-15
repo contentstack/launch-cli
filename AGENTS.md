@@ -377,7 +377,7 @@ for every secret with a value, so all of it is saved or none of it. `--secret` c
 chooser, no `.env` auto-detection, no `Using variables from` line. `VariableSetter.setWithSecrets` takes a key's value
 from `--dotenv <file>`, `--dotenv -` (the dotenv text on standard input, read only when `--secret` is given; without it `-`
 is a file named `-`) or `--from-stack`, else a masked `Value for KEY (1/2)` prompt on a terminal, else one piped value
-(`readWithin`, 30 s). Every check runs before the first write and, where possible, before the first prompt, in
+(`readWithin`: 30 s for the first byte to arrive, after which the producer may take as long as it likes to finish). Every check runs before the first write and, where possible, before the first prompt, in
 `src/variables/variable.secrets.ts`: a key twice, a key in both `--var` and `--secret`, a bare `--var KEY` or a second key that needs
 standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty or
 multi-line value, the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the

@@ -36,7 +36,7 @@ export class SecretInputTimeoutError extends LaunchError {
 }
 
 export interface SecretValueIo {
-  readStdin(): Promise<string>;
+  readStdin(onFirstChunk?: () => void): Promise<string>;
   closeStdin(): void;
   stdinTimeoutMs: number;
 }
@@ -46,7 +46,7 @@ function destroy(stream: { destroy(): unknown }): void {
 }
 
 export const DEFAULT_SECRET_IO: SecretValueIo = {
-  readStdin: () => readPipedInput(),
+  readStdin: (onFirstChunk) => readPipedInput(process.stdin, onFirstChunk),
   closeStdin: () => destroy(process.stdin),
   stdinTimeoutMs: STDIN_TIMEOUT_MS,
 };
@@ -60,7 +60,7 @@ export function readWithin(io: SecretValueIo, content: StdinContent = 'value'): 
       reject(new SecretInputTimeoutError(Math.ceil(io.stdinTimeoutMs / MS_PER_SECOND), content));
     }, io.stdinTimeoutMs);
 
-    io.readStdin().then(
+    io.readStdin(() => clearTimeout(timer)).then(
       (text) => {
         clearTimeout(timer);
         resolve(text);

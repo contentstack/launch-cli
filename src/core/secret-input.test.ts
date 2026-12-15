@@ -14,7 +14,7 @@ import {
   readWithin,
 } from './secret-input';
 
-function ioOf(read: () => Promise<string>, stdinTimeoutMs = 1000) {
+function ioOf(read: (onData?: () => void) => Promise<string>, stdinTimeoutMs = 1000) {
   const closed: string[] = [];
   const io: SecretValueIo = {
     readStdin: read,
@@ -71,6 +71,46 @@ describe('readWithin', () => {
     expect(error).toBeInstanceOf(SecretInputTimeoutError);
     expect((error as Error).message).toContain('within 3 seconds');
     expect(closed).toEqual(['closed']);
+  });
+
+  it('stops the timer on the first chunk, so a producer that writes the value and keeps the pipe open is not cut off', async () => {
+    let finish: (text: string) => void = () => undefined;
+    const { io, closed } = ioOf(
+      (onData) =>
+        new Promise<string>((resolve) => {
+          onData?.();
+          finish = resolve;
+        }),
+      2500,
+    );
+    const outcome = readWithin(io);
+
+    await jest.advanceTimersByTimeAsync(60_000);
+    finish('abc');
+
+    await expect(outcome).resolves.toBe('abc');
+    expect(closed).toEqual([]);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('keeps the timer running until the first chunk arrives', async () => {
+    let firstChunk: () => void = () => undefined;
+    const { io, closed } = ioOf(
+      (onData) =>
+        new Promise<string>(() => {
+          firstChunk = () => onData?.();
+        }),
+      2500,
+    );
+
+    readWithin(io).catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(2499);
+    expect(jest.getTimerCount()).toBe(1);
+    firstChunk();
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(jest.getTimerCount()).toBe(0);
+    expect(closed).toEqual([]);
   });
 
   it('names one second in the singular when the limit is one', async () => {

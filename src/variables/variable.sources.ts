@@ -24,7 +24,7 @@ export interface VariableContext {
   readFile(path: string): Promise<string>;
   labelOf?(path: string): string | undefined;
   exists(path: string): boolean;
-  readStdin(): Promise<string>;
+  readStdin(onFirstChunk?: () => void): Promise<string>;
 }
 
 const VAR_LABEL = '--var';
