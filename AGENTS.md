@@ -380,8 +380,8 @@ from `--dotenv <file>`, `--dotenv -` (the dotenv text on standard input, read on
 is a file named `-`) or `--from-stack`, else a masked `Value for KEY (1/2)` prompt on a terminal, else one piped value
 (`readWithin`: 30 s for the first byte to arrive, after which the producer may take as long as it likes to finish). Every check runs before the first write and, where possible, before the first prompt, in
 `src/variables/variable.secrets.ts`: a key twice, a key in both `--var` and `--secret`, a bare `--var KEY` or a second key that needs
-standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty or
-multi-line value, the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the
+standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty,
+multi-line or over-10000-character value (the server's per-value cap), the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the
 server stays the authority on the environment-wide size). With `--dotenv -`, any key of the stream that `--secret` does not name is a
 usage error naming the keys, since it would otherwise be saved as a readable variable; a `--dotenv <file>` or `--from-stack` keeps
 sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,

@@ -8,6 +8,8 @@ export const MAX_ENTRIES = 128;
 
 export const MAX_BYTES = 14 * 1024;
 
+export const MAX_VALUE_LENGTH = 10_000;
+
 export const STDIN_PATH = '-';
 
 function listed(keys: string[]): string {
@@ -117,6 +119,13 @@ export function assertSecretValue(key: string, value: string): void {
   if (/[\r\n]/.test(value)) {
     throw new UsageError(
       `The value for ${key} has more than one line. A secret value must be a single line; nothing was changed.`,
+    );
+  }
+
+  if (value.length > MAX_VALUE_LENGTH) {
+    throw new UsageError(
+      `The value for ${key} is ${value.length} characters, ` +
+        `and one value is limited to ${MAX_VALUE_LENGTH} characters; nothing was changed.`,
     );
   }
 }

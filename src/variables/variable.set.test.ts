@@ -890,6 +890,20 @@ describe('variable setter with --secret', () => {
     expect(patches).toEqual([]);
   });
 
+  it('refuses a piped value over the per-value limit and sends nothing', async () => {
+    const { setter, patches } = secretSetter({ keyStdin: `${'v'.repeat(10_001)}\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'The value for STRIPE_KEY is 10001 characters, and one value is limited to 10000 characters; nothing was changed.',
+    );
+    expect(patches).toEqual([]);
+  });
+
   it('refuses a piped lone newline as an empty value and sends nothing', async () => {
     const { setter, patches } = secretSetter({ keyStdin: '\n' });
 
@@ -1056,16 +1070,24 @@ describe('variable setter with --secret', () => {
   });
 
   it('allows keys and values of exactly 14 KB and refuses one byte more, naming no value', async () => {
-    const room = 14 * 1024 - Buffer.byteLength('STRIPE_KEY') - Buffer.byteLength('A') - Buffer.byteLength('1');
-    const exact = 'x'.repeat(room);
-    const over = 'x'.repeat(room + 1);
-    const allowed = secretSetter({ terminal: { 'Value for STRIPE_KEY': exact } });
-    const refused = secretSetter({ terminal: { 'Value for STRIPE_KEY': over } });
+    const first = 'x'.repeat(7000);
+    const room =
+      14 * 1024 -
+      Buffer.byteLength('A') -
+      Buffer.byteLength('1') -
+      Buffer.byteLength('STRIPE_KEY') -
+      Buffer.byteLength('DB_PASSWORD') -
+      first.length;
+    const answers = (second: string) => ({
+      'Value for STRIPE_KEY (1/2)': first,
+      'Value for DB_PASSWORD (2/2)': second,
+    });
+    const allowed = secretSetter({ terminal: answers('y'.repeat(room)) });
+    const refused = secretSetter({ terminal: answers('y'.repeat(room + 1)) });
+    const request = { ...SCOPE, ...NO_SOURCES, vars: ['A=1'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] };
 
-    await allowed.setter.set({ ...SCOPE, ...NO_SOURCES, vars: ['A=1'], secrets: ['STRIPE_KEY'] });
-    const failure = await refused.setter
-      .set({ ...SCOPE, ...NO_SOURCES, vars: ['A=1'], secrets: ['STRIPE_KEY'] })
-      .catch((error: unknown) => error);
+    await allowed.setter.set(request);
+    const failure = await refused.setter.set(request).catch((error: unknown) => error);
 
     expect(allowed.patches).toHaveLength(1);
     expect(failure).toBeInstanceOf(UsageError);
@@ -1074,6 +1096,7 @@ describe('variable setter with --secret', () => {
         'Nothing was changed.',
     );
     expect((failure as Error).message).not.toContain('xxxx');
+    expect((failure as Error).message).not.toContain('yyyy');
     expect(refused.patches).toEqual([]);
   });
 
