@@ -828,11 +828,8 @@ describe('variable setter with --secret', () => {
     expect(patches).toEqual([]);
   });
 
-  it.each([
-    ['an empty answer', ''],
-    ['a blank answer', '   '],
-  ])('refuses %s at the prompt as an empty value and sends nothing', async (_label, answer) => {
-    const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': answer } });
+  it('refuses a blank answer at the prompt as an empty value and sends nothing', async () => {
+    const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': '   ' } });
 
     const failure = await setter
       .set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })
@@ -1164,7 +1161,7 @@ describe('variable setter with --secret', () => {
     expect(patches).toEqual([]);
   });
 
-  it.each([[undefined], [null]])('cancels when the prompt answers %p and sends nothing', async (answer) => {
+  it.each([[undefined], [null], ['']])('cancels when the prompt answers %p and sends nothing', async (answer) => {
     const { setter, patches } = secretSetter({ terminal: { 'Value for STRIPE_KEY': answer } });
 
     await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY'] })).rejects.toBeInstanceOf(
