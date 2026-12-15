@@ -2,17 +2,15 @@ import AdmZip from 'adm-zip';
 import { randomUUID } from 'crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { fileUploadAdapter as cliUtilitiesJestMock } from '../test/mocks/cli-utilities';
 import FileUpload from './file-upload';
 import BaseClass from './base-class';
 import { cliux } from '@contentstack/cli-utilities';
 import { DeploymentStatus } from '../types/launch';
-import { getFileList } from '../util/fs';
 import config from '../config';
 
 jest.mock('@contentstack/cli-utilities', () => cliUtilitiesJestMock);
-jest.mock('../util/fs', () => ({ getFileList: jest.fn() }));
 
 // adm-zip defines its methods as own properties on each instance, not on the prototype,
 // so the constructor is mocked rather than spied on. esModuleInterop resolves the source's
@@ -22,7 +20,6 @@ jest.mock('adm-zip', () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({
     addLocalFile: jest.fn(),
-    addLocalFolder: jest.fn(),
     writeZipPromise: writeZipPromiseMock,
   })),
 }));
@@ -861,12 +858,10 @@ describe('FileUpload Adapter', () => {
       } as any);
 
     beforeEach(() => {
-      (getFileList as jest.Mock).mockResolvedValue([]);
       // the suite-wide afterEach calls jest.resetAllMocks(), which strips the
       // constructor implementation registered in the jest.mock factory above.
       (AdmZip as unknown as jest.Mock).mockImplementation(() => ({
         addLocalFile: jest.fn(),
-        addLocalFolder: jest.fn(),
         writeZipPromise: writeZipPromiseMock,
       }));
     });
@@ -895,7 +890,7 @@ describe('FileUpload Adapter', () => {
     });
 
     let projectDir: string;
-    let zipMock: { addLocalFile: jest.Mock; addLocalFolder: jest.Mock; writeZipPromise: jest.Mock };
+    let zipMock: { addLocalFile: jest.Mock; writeZipPromise: jest.Mock };
 
     const writeProjectFiles = (files: Record<string, string>) => {
       for (const [relativePath, contents] of Object.entries(files)) {
@@ -916,7 +911,7 @@ describe('FileUpload Adapter', () => {
       } as any);
 
     const addedFileNames = () => zipMock.addLocalFile.mock.calls.map(([path]) => path.slice(projectDir.length + 1));
-    const addedFolderNames = () => zipMock.addLocalFolder.mock.calls.map(([, zipPath]) => zipPath);
+    const addedZipFolders = () => zipMock.addLocalFile.mock.calls.map(([, zipFolder]) => zipFolder);
     const leftOutSummary = () => logMock.mock.calls.find(([message]) => String(message).includes('left out'))?.[0];
     const listedPackages = (summary: string) => summary.split('\n').filter((line) => line.startsWith('  pkg-'));
     const printedText = () =>
@@ -930,11 +925,9 @@ describe('FileUpload Adapter', () => {
       projectDir = mkdtempSync(join(tmpdir(), 'launch-cli-archive-'));
       zipMock = {
         addLocalFile: jest.fn(),
-        addLocalFolder: jest.fn(),
         writeZipPromise: jest.fn().mockResolvedValue(undefined),
       };
       (AdmZip as unknown as jest.Mock).mockImplementation(() => zipMock);
-      (getFileList as jest.Mock).mockImplementation(async () => readdirSync(projectDir));
     };
 
     afterEach(() => {
@@ -944,7 +937,7 @@ describe('FileUpload Adapter', () => {
       }
     });
 
-    it('should add only kept top-level entries and filter the files inside added folders', async () => {
+    it('should add only the kept files, each under its own folder inside the zip', async () => {
       useProjectOnDisk();
       writeProjectFiles({
         'package.json': '{}',
@@ -954,22 +947,45 @@ describe('FileUpload Adapter', () => {
         'logs/server.log': 'log',
         'node_modules/pkg/index.js': 'js',
         'src/index.ts': 'ts',
-        'functions/hello.js': 'js',
+        'src/logs/a.log': 'log',
+        'src/node_modules/a.js': 'js',
+        'src/.env': 'A=1',
+        'functions/api/hello.js': 'js',
       });
       const fileUploadInstance = createProjectInstance();
 
       await fileUploadInstance.archive();
 
-      expect(addedFileNames().sort()).toEqual(['launch.json', 'package.json']);
-      expect(addedFolderNames().sort()).toEqual(['functions', 'src']);
-      const srcCall = zipMock.addLocalFolder.mock.calls.find(([, zipPath]) => zipPath === 'src');
-      expect(typeof srcCall?.[2]).toBe('function');
-      const filter = srcCall?.[2] as (path: string) => boolean;
-      expect(filter('src/index.ts')).toBe(true);
-      expect(filter('src/logs/a.log')).toBe(true);
-      expect(filter('src/node_modules/a.js')).toBe(false);
-      expect(filter('src/.env')).toBe(false);
-      expect(filter('src\\.env')).toBe(false);
+      expect(addedFileNames()).toEqual([
+        'functions/api/hello.js',
+        'launch.json',
+        'package.json',
+        'src/index.ts',
+        'src/logs/a.log',
+      ]);
+      expect(addedZipFolders()).toEqual(['functions/api', '', '', 'src', 'src/logs']);
+    });
+
+    it('should not add a link that points outside the project and should report it', async () => {
+      useProjectOnDisk();
+      const outsideDir = mkdtempSync(join(tmpdir(), 'launch-cli-outside-'));
+      writeFileSync(join(outsideDir, 'credentials'), 'outside', 'utf8');
+      writeProjectFiles({ 'package.json': '{}', 'shared/theme.css': 'css' });
+      symlinkSync(join(outsideDir, 'credentials'), join(projectDir, 'credentials'));
+      symlinkSync(outsideDir, join(projectDir, 'shared/home'));
+      symlinkSync(join(projectDir, 'shared'), join(projectDir, 'shared/self'));
+      symlinkSync(join(projectDir, 'shared/theme.css'), join(projectDir, 'theme.css'));
+      const fileUploadInstance = createProjectInstance();
+
+      await fileUploadInstance.archive();
+      rmSync(outsideDir, { recursive: true, force: true });
+
+      expect(addedFileNames()).toEqual(['package.json', 'shared/theme.css', 'theme.css']);
+      expect(logMock.mock.calls).toEqual([
+        ['Skipping 2 symbolic link(s) that point outside the project folder: credentials, shared/home', 'info'],
+        ['Skipping 1 symbolic link(s) that point to a folder containing them: shared/self', 'info'],
+      ]);
+      expect(exitMock).not.toHaveBeenCalled();
     });
 
     it('should print the count and topmost left-out paths and keep returning the zip details', async () => {
@@ -1046,7 +1062,7 @@ describe('FileUpload Adapter', () => {
       await fileUploadInstance.archive();
 
       expect(logMock).not.toHaveBeenCalled();
-      expect(addedFileNames()).toEqual(['package.json']);
+      expect(addedFileNames()).toEqual(['package.json', 'src/index.ts']);
       expect(exitMock).not.toHaveBeenCalled();
     });
 
@@ -1079,8 +1095,8 @@ describe('FileUpload Adapter', () => {
 
       const result = await fileUploadInstance.archive();
 
-      expect(logMock).not.toHaveBeenCalled();
-      expect(addedFileNames()).toContain('package.json');
+      expect(logMock.mock.calls).toEqual([['Skipping 1 broken symbolic link(s): apps/web/.npmrc', 'info']]);
+      expect(addedFileNames()).toEqual(['.yarnrc.yml/readme.txt', 'apps/web/index.ts', 'package.json', 'target-folder/readme.txt']);
       expect(exitMock).not.toHaveBeenCalled();
       expect(result.projectName).toBe(projectDir.split('/').pop());
     });
