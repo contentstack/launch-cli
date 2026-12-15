@@ -3,16 +3,15 @@ import map from 'lodash/map';
 import omit from 'lodash/omit';
 import find from 'lodash/find';
 import FormData from 'form-data';
-import filter from 'lodash/filter';
 import isEmpty from 'lodash/isEmpty';
-import { basename, resolve } from 'path';
+import { basename, dirname, join, resolve } from 'path';
 import { cliux, configHandler, HttpClient } from '@contentstack/cli-utilities';
-import { createReadStream, existsSync, PathLike, statSync, readFileSync } from 'fs';
+import { createReadStream, existsSync, PathLike, readFileSync } from 'fs';
 
 import { print } from '../util';
 import BaseClass from './base-class';
-import { getFileList } from '../util/fs';
-import { findExcludedPaths, findLiteralTokenFiles, isExcludedFromUpload } from '../util/upload-exclusions';
+import { findUploadFiles, skippedLinkLines } from '../util/upload-files';
+import { findExcludedPaths, findLiteralTokenFiles } from '../util/upload-exclusions';
 import { createSignedUploadUrlMutation, importProjectMutation } from '../graphql';
 import { SignedUploadUrlData, FileUploadMethod, DeploymentStatus } from '../types/launch';
 import config from '../config';
@@ -322,23 +321,12 @@ export default class FileUpload extends BaseClass {
     const rules = this.config.fileUploadConfig;
     const leftOutPaths = findExcludedPaths(this.config.projectBasePath, rules);
     const literalTokenFiles = findLiteralTokenFiles(this.config.projectBasePath, rules);
-    const zipEntries = filter(
-      await getFileList(this.config.projectBasePath, true, true),
-      (entry) => !isExcludedFromUpload(entry, rules),
-    );
+    const { files, skippedLinks } = findUploadFiles(this.config.projectBasePath, rules);
 
-    for (const entry of zipEntries) {
-      const entryPath = `${this.config.projectBasePath}/${entry}`;
-      const state = statSync(entryPath);
+    for (const file of files) {
+      const zipFolder = dirname(file);
 
-      switch (true) {
-      case state.isDirectory(): // NOTE folder
-        zip.addLocalFolder(entryPath, entry, (zipPath: string) => !isExcludedFromUpload(zipPath, rules));
-        break;
-      case state.isFile(): // NOTE check is file
-        zip.addLocalFile(entryPath);
-        break;
-      }
+      zip.addLocalFile(join(this.config.projectBasePath, file), zipFolder === '.' ? '' : zipFolder);
     }
 
     try {
@@ -350,6 +338,9 @@ export default class FileUpload extends BaseClass {
 
     cliux.loader();
     this.reportLeftOutPaths(leftOutPaths);
+    for (const line of skippedLinkLines(skippedLinks)) {
+      this.log(line, 'info');
+    }
     this.warnAboutLiteralTokens(literalTokenFiles);
     return { zipName, zipPath, projectName };
   }
