@@ -291,8 +291,8 @@ FLAGS
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack authentication (enable | disable)
-      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On
-                             launch:variables:set with --secret, - reads the dotenv text from standard input
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On launch:variables:set
+                             with --secret, - reads the dotenv text from standard input
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
       --from-stack           Import the variables of a Contentstack stack. Asks for the stack and a delivery token on a
@@ -537,8 +537,8 @@ FLAGS
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack authentication (enable | disable)
       --description=<value>  Project description (255 characters or fewer)
-      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On
-                             launch:variables:set with --secret, - reads the dotenv text from standard input
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On launch:variables:set
+                             with --secret, - reads the dotenv text from standard input
       --env-name=<value>     Name of the environment created with the project (200 characters or fewer)
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
@@ -717,7 +717,8 @@ FLAGS
       --skip=<value>      Number of records to skip
 
 DESCRIPTION
-  List the variables and secrets of an environment in one table. Variable values are masked and a secret shows (write-only); a value is never printed
+  List the variables and secrets of an environment in one table. Variable values are masked and a secret shows
+  (write-only); a value is never printed
 
 EXAMPLES
   $ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid>
@@ -729,7 +730,7 @@ _See code: [src/commands/launch/variables/list.ts](https://github.com/contentsta
 
 ## `csdx launch:variables:set`
 
-Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a secret with --secret KEY: its value is write-only and is never a flag
+Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints a warning first
 
 ```
 USAGE
@@ -751,12 +752,14 @@ FLAGS
       --secret=<value>...  Secret KEY, repeatable or as A,B: write-only, the value can't be read back. Replaces the
                            value if KEY is already a secret. The value is never a flag: it comes from --dotenv or
                            --from-stack, else a hidden prompt, else standard input when piped
-      --var=<value>...     Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI.
-                           A KEY with no value is asked at a hidden prompt, or read from standard input when piped
+      --var=<value>...     Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI. A
+                           KEY with no value is asked at a hidden prompt, or read from standard input when piped
 
 DESCRIPTION
   Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a
-  secret with --secret KEY: its value is write-only and is never a flag
+  secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already
+  exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints
+  a warning first
 
 EXAMPLES
   $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_URL=https://example.test DEBUG=true
@@ -793,7 +796,8 @@ FLAGS
       --yes               Skip the confirmation prompt
 
 DESCRIPTION
-  Remove variables and secrets from an environment, after asking for confirmation. Each --key may name a variable or a secret; the command works out which
+  Remove variables and secrets from an environment, after asking for confirmation. Each --key may name a variable or a
+  secret; the command works out which
 
 EXAMPLES
   $ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key API_KEY
