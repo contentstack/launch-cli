@@ -6,6 +6,7 @@ import type { ServiceContext } from '../core/service-context';
 import type { EnvironmentParams } from '../environments/environments.api';
 import type { EnvironmentVariableInput } from '../environments/types';
 import { chooseSources } from './variable.chooser';
+import { STDIN_LABEL } from './variable.files';
 import { DEFAULT_VARIABLE_IO, given } from './variable.io';
 import type { VariableIo } from './variable.io';
 import type { MergedVariables } from './variable.merge';
@@ -160,6 +161,7 @@ export class VariableSetter {
 
           return stdinText;
         },
+        labelOf: (path) => (path === STDIN_PATH ? STDIN_LABEL : undefined),
         services: this.services,
         dataDir: request.dataDir,
         stack: this.stackOf(request),

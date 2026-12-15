@@ -8,8 +8,11 @@ export const MULTIPLE_DOTENV_PATHS = 'Multiple paths were passed to --dotenv. Pa
 
 export const AUTO_DETECTED_FILES = ['.env.local', '.env'] as const;
 
+export const STDIN_LABEL = 'standard input';
+
 export interface EnvFileReader {
   readFile(path: string): Promise<string>;
+  labelOf?(path: string): string | undefined;
 }
 
 export interface EnvFileSource extends ParsedDotenv {
@@ -24,7 +27,9 @@ function parseSource(label: string, text: string): EnvFileSource {
       throw error;
     }
 
-    throw new UsageError(`The dotenv file ${label} has an invalid format. Check that each line is KEY=value.`);
+    const where = label === STDIN_LABEL ? 'The dotenv text on standard input' : `The dotenv file ${label}`;
+
+    throw new UsageError(`${where} has an invalid format. Check that each line is KEY=value.`);
   }
 }
 
@@ -41,7 +46,7 @@ async function readText(path: string, reader: EnvFileReader): Promise<string> {
 }
 
 async function readOne(path: string, reader: EnvFileReader): Promise<EnvFileSource> {
-  return parseSource(path, await readText(path, reader));
+  return parseSource(reader.labelOf?.(path) ?? path, await readText(path, reader));
 }
 
 export async function readEnvFiles(paths: string[], reader: EnvFileReader): Promise<EnvFileSource[]> {

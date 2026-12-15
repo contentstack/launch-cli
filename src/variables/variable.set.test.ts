@@ -315,7 +315,6 @@ function secretSetter(run: SecretRun = {}) {
           if (run.fail?.patch) {
             throw run.fail.patch;
           }
-          return [];
         },
       },
     },
@@ -463,6 +462,31 @@ describe('variable setter with --secret', () => {
         ],
       },
     ]);
+  });
+
+  it('labels the dotenv text on standard input as standard input when it skips an empty value', async () => {
+    const { setter, events } = secretSetter({ dotenvStdin: `STRIPE_KEY=${gluedValue()}\nDB_PASSWORD=\n` });
+
+    await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY', 'DB_PASSWORD'] })
+      .catch((error: unknown) => error);
+
+    expect(events).toContain('print:Skipped 1 variable with an empty value in standard input: DB_PASSWORD.');
+    expect(events).not.toContain('print:Skipped 1 variable with an empty value in -: DB_PASSWORD.');
+  });
+
+  it('words a malformed line of the dotenv text on standard input without a file name', async () => {
+    const { setter, patches } = secretSetter({ dotenvStdin: `STRIPE_KEY=${gluedValue()}\nnot a dotenv line\n` });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'The dotenv text on standard input has an invalid format. Check that each line is KEY=value.',
+    );
+    expect(patches).toEqual([]);
   });
 
   it('still reads --dotenv - as a file named - when no --secret is given', async () => {
