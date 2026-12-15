@@ -131,6 +131,12 @@ export class VariableSetter {
     assertNoBareVariables(assignments, this.services);
     assertNoDotenvOnTerminal(request.envFiles, this.services);
 
+    const environment = await api.environments.get(scope);
+    const heldSecrets = keysOf(await api.secrets.list(scope));
+    const held = { variables: keysOf(environment.environmentVariables ?? []), secrets: heldSecrets };
+
+    assertNotVariables(keys, held.variables);
+
     keys.forEach((key) => {
       const warning = clientExposedWarning(key);
 
@@ -190,13 +196,8 @@ export class VariableSetter {
       assertStreamKeysNamed([...streamed.variables.map(({ key }) => key), ...streamed.skipped], keys);
     }
 
-    const environment = await api.environments.get(scope);
-    const heldSecrets = keysOf(await api.secrets.list(scope));
-    const held = { variables: keysOf(environment.environmentVariables ?? []), secrets: heldSecrets };
-
     const variableKeys = variables.map(({ key }) => key);
 
-    assertNotVariables(keys, held.variables);
     assertNotHeldSecrets(variableKeys, heldSecrets);
     assertEntryLimit(held, variableKeys, keys);
 
