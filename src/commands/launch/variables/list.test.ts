@@ -139,7 +139,7 @@ describe('launch:variables:list', () => {
     expect(lines.join('\n')).not.toContain('never-printed-abc');
   });
 
-  it('prints the warning without colour off a terminal and for any answered failure of the secrets read', async () => {
+  it('prints the warning without colour off a terminal and for a missing secrets route', async () => {
     const { command, lines } = commandUnderTest(
       { environmentVariables: [{ key: 'A', value: 'a1' }] },
       undefined,
@@ -163,6 +163,19 @@ describe('launch:variables:list', () => {
       'No records found.',
       FORBIDDEN,
     ]);
+  });
+
+  it('fails when the secrets read is answered with a status other than 403 or 404', async () => {
+    const failure = refused(500, 'The secrets read failed.');
+    const { command, lines } = commandUnderTest(
+      { environmentVariables: [{ key: 'A', value: 'a1' }] },
+      undefined,
+      undefined,
+      async () => Promise.reject(failure),
+    );
+
+    await expect(command.run()).rejects.toBe(failure);
+    expect(lines).toEqual([]);
   });
 
   it('fails when the secrets read fails without an API answer', async () => {
