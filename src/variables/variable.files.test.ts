@@ -1,0 +1,106 @@
+import { UsageError } from '../core/errors';
+import { detectEnvFile, readEnvFiles } from './variable.files';
+
+function deps(files: Record<string, string>, stdin = '') {
+  const read: string[] = [];
+  const stdinReads: number[] = [];
+
+  return {
+    read,
+    stdinReads,
+    reader: {
+      readFile: async (path: string) => {
+        read.push(path);
+
+        if (!(path in files)) {
+          throw Object.assign(new Error(`ENOENT: ${path}`), { code: 'ENOENT' });
+        }
+
+        return files[path];
+      },
+      readStdin: async () => {
+        stdinReads.push(1);
+        return stdin;
+      },
+    },
+  };
+}
+
+describe('variable files', () => {
+  it('reads the named file as one source labelled with the path it was given', async () => {
+    const { reader, read } = deps({ 'prod.env': 'B=2\nEMPTY=' });
+
+    const sources = await readEnvFiles(['prod.env'], reader);
+
+    expect(read).toEqual(['prod.env']);
+    expect(sources).toEqual([{ label: 'prod.env', variables: [{ key: 'B', value: '2' }], skipped: ['EMPTY'] }]);
+  });
+
+  it('refuses more than one file before reading any', async () => {
+    const { reader, read } = deps({ '.env': 'A=1', 'prod.env': 'B=2' });
+
+    await expect(readEnvFiles(['.env', 'prod.env'], reader)).rejects.toThrow(UsageError);
+    await expect(readEnvFiles(['.env', 'prod.env'], reader)).rejects.toThrow(
+      'Multiple paths were passed to --dotenv. Pass a single path.',
+    );
+    expect(read).toEqual([]);
+  });
+
+  it('treats a dash as a file path like any other, never reading stdin', async () => {
+    const { reader, stdinReads } = deps({}, 'A=1\nB=2');
+
+    await expect(readEnvFiles(['-'], reader)).rejects.toThrow('--dotenv - was not found.');
+    expect(stdinReads).toEqual([]);
+  });
+
+  it('names the path of a file that does not exist as a usage error', async () => {
+    const { reader } = deps({});
+
+    await expect(readEnvFiles(['missing.env'], reader)).rejects.toThrow(UsageError);
+    await expect(readEnvFiles(['missing.env'], reader)).rejects.toThrow('--dotenv missing.env was not found.');
+  });
+
+  it.each([[['bad.env'], 'The dotenv file bad.env has an invalid format. Check that each line is KEY=value.']])('refuses a malformed line as a usage error naming where it is (%p)', async (paths, message) => {
+    const { reader } = deps({ 'bad.env': 'A=1\nAPI_URL https://x' }, 'A=1\nAPI_URL https://x');
+
+    await expect(readEnvFiles(paths, reader)).rejects.toThrow(UsageError);
+    await expect(readEnvFiles(paths, reader)).rejects.toThrow(message);
+  });
+
+  it('lets a parse failure that is not a malformed line propagate unchanged', async () => {
+    const reader = { readFile: async () => undefined as unknown as string };
+
+    await expect(readEnvFiles(['.env'], reader)).rejects.toThrow(TypeError);
+  });
+
+  it('lets any other read failure propagate unchanged', async () => {
+    const failure = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+
+    await expect(
+      readEnvFiles(['.env'], { readFile: async () => Promise.reject(failure) }),
+    ).rejects.toBe(failure);
+  });
+
+  it('returns no sources for no paths', async () => {
+    expect(await readEnvFiles([], deps({}).reader)).toEqual([]);
+  });
+
+  it('detects .env.local before .env under the data directory', () => {
+    const asked: string[] = [];
+    const exists = (path: string) => {
+      asked.push(path);
+      return true;
+    };
+
+    expect(detectEnvFile('/work', exists)).toBe('/work/.env.local');
+    expect(asked).toEqual(['/work/.env.local']);
+  });
+
+  it('falls back to .env when there is no .env.local', () => {
+    expect(detectEnvFile('/work', (path) => path === '/work/.env')).toBe('/work/.env');
+  });
+
+  it('finds nothing when neither file is there', () => {
+    expect(detectEnvFile('/work', () => false)).toBeUndefined();
+  });
+});

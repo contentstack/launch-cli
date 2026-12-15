@@ -1,0 +1,60 @@
+import {
+  ExistingDynamicRouteAtSameLevelError,
+  FunctionsDirectoryNotFoundError,
+  IndistinctDynamicRouteNamesInPathError,
+  InvalidFilepathNamingError,
+  TopLevelDynamicRouteError,
+} from './function.errors';
+
+describe('cloud function errors', () => {
+  it('names and describes a top level dynamic route', () => {
+    const error = new TopLevelDynamicRouteError('/[id]');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('TopLevelDynamicRouteError');
+    expect(error.message).toBe(
+      'A [param] is not supported at the top level: /[id]. Move it into a sub-folder, for example /api/[id].',
+    );
+  });
+
+  it('names and describes an invalid filepath naming', () => {
+    const error = new InvalidFilepathNamingError('/api/we!rd');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('InvalidFilepathNamingError');
+    expect(error.message).toBe(
+      'The function path /api/we!rd has an invalid name. Use only letters, numbers, hyphens, underscores and [param].',
+    );
+  });
+
+  it('names and describes indistinct dynamic route names', () => {
+    const error = new IndistinctDynamicRouteNamesInPathError('/api/[id]/[id]');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('IndistinctDynamicRouteNamesInPathError');
+    expect(error.message).toBe('The function path /api/[id]/[id] uses the same parameter name more than once. Give each [param] a unique name.');
+  });
+
+  it('names and describes a conflicting dynamic route at the same level', () => {
+    const error = new ExistingDynamicRouteAtSameLevelError('/api/[slug]', '/api/[id]');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('ExistingDynamicRouteAtSameLevelError');
+    expect(error.message).toBe('The path "/api/[slug]" conflicts with "/api/[id]" on the same hierarchical level.');
+  });
+
+  it('names and describes a missing functions directory', () => {
+    const error = new FunctionsDirectoryNotFoundError('/tmp/project');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('FunctionsDirectoryNotFound');
+    expect(error.message).toBe('No functions directory found at "/tmp/project".');
+  });
+
+  it('keeps an empty filepath in the rendered message', () => {
+    expect(new TopLevelDynamicRouteError('').message).toBe(
+      'A [param] is not supported at the top level: . Move it into a sub-folder, for example /api.',
+    );
+    expect(new FunctionsDirectoryNotFoundError('').message).toBe('No functions directory found at "".');
+  });
+});
