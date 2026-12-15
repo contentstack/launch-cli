@@ -546,5 +546,5 @@ fileignoreconfig:
 - filename: src/variables/variable.page.ts
   checksum: 20bb11e438d6d94aae9f4e100f810dc4dfed772685e29cc2c8e9364b5df4cb29
 - filename: src/variables/variable.errors.test.ts
-  checksum: 11b500c853f2c91cedf5023bcf75e5a2cfeb1fc5bdfc48f206d54c70dcdc983b
+  checksum: 835fbbd470beb5753fbe13d2c7f17904bfb94039de8e1a547f59c174c7643318
 version: "1.0"
