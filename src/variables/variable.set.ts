@@ -206,11 +206,7 @@ export class VariableSetter {
 
     assertByteLimit([...variables, ...secrets]);
 
-    await setVariables(api.variables, scope, variables, {
-      secrets,
-      lister: api.secrets,
-      environments: api.environments,
-    });
+    await setVariables(api.variables, scope, variables, { secrets, lister: api.secrets });
 
     secretRunLines(
       {

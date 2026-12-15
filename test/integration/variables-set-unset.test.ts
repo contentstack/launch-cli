@@ -984,25 +984,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
     });
 
-    it('says a --secret key is a variable when it became one between the first read and the refused PATCH', async () => {
-      const value = gluedValue();
-      const sent = wire();
-      pipe(`${value}\n`);
-      envEndpoint([]);
-      secretsEndpoint([]);
-      const patch = patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
-      const reread = envEndpoint(['STRIPE_KEY']);
-
-      const result = await runCommand(setArgs('--secret', 'STRIPE_KEY'), config);
-
-      expect(result.error?.oclif?.exit).toBe(2);
-      expect(result.error?.message).toBe('STRIPE_KEY is a variable.');
-      expect(patch.isDone()).toBe(true);
-      expect(reread.isDone()).toBe(true);
-      expect(leaked(value, result)).toBe(false);
-    });
-
-    it('keeps the API message for a conflict that no key of the run explains', async () => {
+    it('keeps the API message for a conflict that no set key explains, without reading the environment again', async () => {
       const value = gluedValue();
       const sent = wire();
       pipe(`${value}\n`);
@@ -1018,14 +1000,17 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
 
       expect(result.error?.oclif?.exit).toBe(1);
       expect(result.error?.message).toBe('That key already exists.');
-      expect(reread.isDone()).toBe(true);
+      expect(reread.isDone()).toBe(false);
       expect(leaked(value, result)).toBe(false);
     });
 
-    it('says generically that a key is a secret when the secrets cannot be read after the conflict', async () => {
+    it('shows the API message when the secrets cannot be read after the conflict', async () => {
       const value = gluedValue();
       const sent = wire();
-      patchEndpoint(sent, 409, SECRET_KEY_CONFLICT);
+      patchEndpoint(sent, 409, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT', message: 'That key is held as a secret.' }],
+        status: 409,
+      });
       const secrets = secretsEndpoint([], 403);
 
       const { error, stdout, stderr } = await runCommand(
@@ -1034,7 +1019,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       );
 
       expect(error?.oclif?.exit).toBe(1);
-      expect(error?.message).toBe('A key you passed is a secret. Use --secret <KEY> to replace its value.');
+      expect(error?.message).toBe('That key is held as a secret.');
       expect(secrets.isDone()).toBe(true);
       expect(`${error?.message}${error?.stack ?? ''}${stdout}${stderr}`).not.toContain(value);
     });
