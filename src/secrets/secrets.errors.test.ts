@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { EXIT_RUNTIME } from '../core/constants';
 import { SessionExpiredError } from '../core/errors';
 import { SecretInputTimeoutError } from '../core/secret-input';
-import { LaunchApiError, LaunchNetworkError, parseErrorEnvelope } from '../transport/errors';
+import { LaunchApiError, LaunchNetworkError, SESSION_TIMED_OUT_MESSAGE, parseErrorEnvelope, refusalError } from '../transport/errors';
 import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure } from './secrets.errors';
 
 const PREFIX = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
@@ -80,6 +80,30 @@ describe('asReadFailure', () => {
     expect(error.exitCode).toBe(EXIT_RUNTIME);
   });
 
+  it('returns a session-expired 403 unchanged, so the user is told to log in', () => {
+    const error = refusalError(403, { error_message: 'The access token is invalid or expired' }, SECRETS_ERROR_MESSAGES);
+
+    const failed = asReadFailure(error);
+
+    expect(failed).toBe(error);
+    expect((failed as LaunchApiError).message).toBe(SESSION_TIMED_OUT_MESSAGE);
+  });
+
+  it.each([
+    [403, 'launch.UNKNOWN_403'],
+    [404, 'launch.SOMETHING.NOT_FOUND'],
+    [400, 'launch.ENVIRONMENT.UID.INVALID'],
+  ])('keeps the raw entries and the envelope of the %i it rewords', (status, code) => {
+    const sent = [{ code, message: 'text', detail: 'kept' }];
+    const enveloped = asReadFailure(failure(status, { errors: sent })) as LaunchApiError;
+    const bare = asReadFailure(failure(status, {})) as LaunchApiError;
+
+    expect(enveloped.rawErrors).toEqual(sent);
+    expect(enveloped.enveloped).toBe(true);
+    expect(bare.rawErrors).toEqual([]);
+    expect(bare.enveloped).toBe(false);
+  });
+
   it.each([
     ['an empty body', {}],
     ['a validation entry', { errors: [{ code: 'launch.ENVIRONMENT.UID.INVALID', message: 'uid echo 123' }] }],
@@ -140,6 +164,48 @@ describe('asWriteFailure', () => {
 
     expect(error.status).toBe(404);
     expect(error.message).toBe('The project, the environment or the secret was not found.');
+  });
+
+  it('returns a session-expired 403 unchanged, so the user is told to log in', () => {
+    const error = refusalError(403, { error_message: 'The access token is invalid or expired' }, SECRETS_ERROR_MESSAGES);
+
+    const failed = asWriteFailure(error, randomUUID());
+
+    expect(failed).toBe(error);
+    expect((failed as LaunchApiError).message).toBe(SESSION_TIMED_OUT_MESSAGE);
+  });
+
+  it.each([
+    [403, 'launch.UNKNOWN_403'],
+    [404, 'launch.SOMETHING.NOT_FOUND'],
+    [400, 'launch.X.INVALID'],
+  ])('keeps the envelope and the raw entries, with the value stripped, of the %i it rewords', (status, code) => {
+    const secret = randomUUID();
+    const sent = [{ code, message: `text ${secret}`, detail: [`kept ${secret}`] }];
+    const enveloped = asWriteFailure(failure(status, { errors: sent }), secret) as LaunchApiError;
+    const bare = asWriteFailure(failure(status, {}), secret) as LaunchApiError;
+
+    expect(enveloped.enveloped).toBe(true);
+    expect(enveloped.rawErrors).toEqual([{ code, message: 'text ••••••', detail: ['kept ••••••'] }]);
+    expect(bare.enveloped).toBe(false);
+    expect(bare.rawErrors).toEqual([]);
+  });
+
+  it('treats a 404 whose code is an inherited object key as having no catalog code', () => {
+    const error = asWriteFailure(failure(404, { errors: [{ code: 'toString', message: 'Not found.' }] }), randomUUID());
+
+    expect((error as LaunchApiError).message).toBe('The project, the environment or the secret was not found.');
+  });
+
+  it('returns a plain error as it is when the value is empty, keeping its name, code, cause and stack', () => {
+    const cause = new Error('inner');
+    const original = Object.assign(new TypeError('boom'), { code: 'ECUSTOM', cause });
+    const error = asWriteFailure(original, '');
+
+    expect(error).toBe(original);
+    expect((error as TypeError).name).toBe('TypeError');
+    expect((error as TypeError & { code?: string }).code).toBe('ECUSTOM');
+    expect((error as Error & { cause?: unknown }).cause).toBe(cause);
   });
 
   it('shows the API wording of a 400 validation entry that is not in the catalog', () => {

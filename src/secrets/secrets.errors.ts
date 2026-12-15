@@ -1,6 +1,6 @@
 import { LaunchError } from '../core/errors';
-import { REDACTED } from '../core/redact';
-import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
+import { REDACTED, withEveryString } from '../core/redact';
+import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError, LaunchNetworkError } from '../transport/errors';
 import type { ApiErrorEntry, ErrorMessages } from '../transport/errors';
 
 const ERROR_CODE_NAMESPACE = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
@@ -27,27 +27,29 @@ export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
   [READ_REJECTED_CODE]: 'The secrets of this environment could not be listed. Try again.',
 };
 
+function recoded(error: LaunchApiError, code: string, messages: ErrorMessages): LaunchApiError {
+  return new LaunchApiError(error.status, [{ code }], messages, error.rawErrors, error.enveloped);
+}
+
 export function asReadFailure(error: unknown): unknown {
   if (!(error instanceof LaunchApiError)) {
     return error;
   }
 
   if (error.status === 403) {
-    return new LaunchApiError(403, [{ code: READ_FORBIDDEN_CODE }], SECRETS_ERROR_MESSAGES);
+    return error.message === SESSION_TIMED_OUT_MESSAGE
+      ? error
+      : recoded(error, READ_FORBIDDEN_CODE, SECRETS_ERROR_MESSAGES);
   }
 
   if (error.status === 404) {
     const scopeMissing = error.code === SCOPE_NOT_FOUND_CODE || error.code === PROJECT_NOT_FOUND_CODE;
 
-    return new LaunchApiError(
-      404,
-      [{ code: scopeMissing ? SCOPE_NOT_FOUND_CODE : READ_NOT_AVAILABLE_CODE }],
-      SECRETS_ERROR_MESSAGES,
-    );
+    return recoded(error, scopeMissing ? SCOPE_NOT_FOUND_CODE : READ_NOT_AVAILABLE_CODE, SECRETS_ERROR_MESSAGES);
   }
 
   if (error.status === 400) {
-    return new LaunchApiError(400, [{ code: READ_REJECTED_CODE }], SECRETS_ERROR_MESSAGES);
+    return recoded(error, READ_REJECTED_CODE, SECRETS_ERROR_MESSAGES);
   }
 
   return error;
@@ -74,11 +76,11 @@ function redactedEntry(entry: ApiErrorEntry, value: string): ApiErrorEntry {
 
 function reworded(error: LaunchApiError): LaunchApiError {
   if (error.status === 403) {
-    return new LaunchApiError(403, [{ code: WRITE_FORBIDDEN_CODE }], WRITE_MESSAGES);
+    return error.message === SESSION_TIMED_OUT_MESSAGE ? error : recoded(error, WRITE_FORBIDDEN_CODE, WRITE_MESSAGES);
   }
 
-  if (error.status === 404 && !(error.code in WRITE_MESSAGES)) {
-    return new LaunchApiError(404, [{ code: WRITE_NOT_FOUND_CODE }], WRITE_MESSAGES);
+  if (error.status === 404 && !Object.prototype.hasOwnProperty.call(WRITE_MESSAGES, error.code)) {
+    return recoded(error, WRITE_NOT_FOUND_CODE, WRITE_MESSAGES);
   }
 
   return error;
@@ -86,12 +88,18 @@ function reworded(error: LaunchApiError): LaunchApiError {
 
 export function asWriteFailure(error: unknown, value: string): unknown {
   if (error instanceof LaunchApiError) {
-    const { status, errors } = reworded(error);
+    const { status, errors, rawErrors, enveloped, message } = reworded(error);
+
+    if (message === SESSION_TIMED_OUT_MESSAGE) {
+      return error;
+    }
 
     return new LaunchApiError(
       status,
       errors.map((entry) => redactedEntry(entry, value)),
       WRITE_MESSAGES,
+      rawErrors.map((raw) => withEveryString(raw, (text) => withoutValue(text, value))),
+      enveloped,
     );
   }
 
@@ -99,9 +107,11 @@ export function asWriteFailure(error: unknown, value: string): unknown {
     return new LaunchNetworkError(withoutValue(error.message, value), undefined, error.retryable);
   }
 
-  if (error instanceof LaunchError) {
+  if (error instanceof LaunchError || !(error instanceof Error)) {
     return error;
   }
 
-  return error instanceof Error ? new Error(withoutValue(error.message, value)) : error;
+  const redacted = withoutValue(error.message, value);
+
+  return redacted === error.message ? error : new Error(redacted);
 }
