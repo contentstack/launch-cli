@@ -1,5 +1,6 @@
 import { FlagInput, loadChalk } from '@contentstack/cli-utilities';
 import Contentfly from '../../util/cloud-function';
+import { isValidServingHost } from '../../util/cloud-function/serving-host';
 import { Flags, Command } from '@oclif/core';
 import { Logger } from '../../util';
 
@@ -53,9 +54,10 @@ export default class Functions extends Command {
     }
 
     const host = flags.host?.trim();
-    if (host === '') {
+    if (host !== undefined && !isValidServingHost(host)) {
       this.log(
-        'Invalid host. Please provide the network interface to listen on, for example 127.0.0.1 or 0.0.0.0.',
+        'Invalid host. Please provide an IP address or a hostname to listen on, '
+        + 'for example 127.0.0.1, 0.0.0.0 or localhost.',
         'error',
       );
       this.exit(1);

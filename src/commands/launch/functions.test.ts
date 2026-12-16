@@ -71,8 +71,13 @@ describe('Functions Command', () => {
       );
     });
 
-    it.each([{ hostFlagInput: '' }, { hostFlagInput: '   ' }])(
-      'should log an error and exit if the "host" flag input is empty -> "$hostFlagInput"',
+    it.each([
+      { hostFlagInput: '' },
+      { hostFlagInput: '   ' },
+      { hostFlagInput: 'http://localhost' },
+      { hostFlagInput: '999.1.1.1' },
+    ])(
+      'should log an error and exit if the "host" flag input is empty or invalid -> "$hostFlagInput"',
       async ({ hostFlagInput }) => {
         Functions.prototype['parse'] = jest
           .fn()
@@ -84,9 +89,10 @@ describe('Functions Command', () => {
 
         expect(Functions.prototype['parse']).toHaveBeenCalledWith(Functions);
         expect(logMock).toHaveBeenCalledWith(
-          'Invalid host. Please provide the network interface to listen on, for example 127.0.0.1 or 0.0.0.0.',
+          'Invalid host. Please provide an IP address or a hostname to listen on, for example 127.0.0.1, 0.0.0.0 or localhost.',
           'error',
         );
+        expect(logMock).not.toHaveBeenCalledWith(expect.stringContaining('999.1.1.1'), 'error');
         expect(exitMock).toHaveBeenCalledWith(1);
       },
     );
