@@ -205,5 +205,89 @@ describe('Functions Command', () => {
       expect(Contentfly).toHaveBeenCalledWith('/path/to/data/dir');
       expect(serveCloudFunctionsMock).toHaveBeenCalledWith(4000, '0.0.0.0');
     });
+
+    it('should print a one-line error and exit with code 1 when the port is already in use on the given host', async () => {
+      const addressInUseError = Object.assign(new Error('listen EADDRINUSE: address already in use 0.0.0.0:4000'), {
+        code: 'EADDRINUSE',
+      });
+      serveCloudFunctionsMock.mockRejectedValue(addressInUseError);
+      const logToStderrMock = jest.spyOn(Functions.prototype, 'logToStderr').mockImplementation();
+      const exitMock = jest.spyOn(Functions.prototype, 'exit').mockImplementation();
+      const functionsCommand = new Functions([], {} as any);
+      functionsCommand['sharedConfig'] = {
+        projectBasePath: '/path/to/data/dir',
+        port: 4000,
+        host: '0.0.0.0',
+      };
+
+      await functionsCommand.run();
+
+      expect(logToStderrMock).toHaveBeenCalledTimes(1);
+      expect(logToStderrMock).toHaveBeenCalledWith('Port 4000 is already in use on 0.0.0.0 (EADDRINUSE)');
+      expect(exitMock).toHaveBeenCalledWith(1);
+    });
+
+    it('should omit the host from the error when the port is already in use and no host was given', async () => {
+      const addressInUseError = Object.assign(new Error('listen EADDRINUSE: address already in use 127.0.0.1:3000'), {
+        code: 'EADDRINUSE',
+      });
+      serveCloudFunctionsMock.mockRejectedValue(addressInUseError);
+      const logToStderrMock = jest.spyOn(Functions.prototype, 'logToStderr').mockImplementation();
+      const exitMock = jest.spyOn(Functions.prototype, 'exit').mockImplementation();
+      const functionsCommand = new Functions([], {} as any);
+      functionsCommand['sharedConfig'] = {
+        projectBasePath: '/path/to/data/dir',
+        port: 3000,
+        host: undefined,
+      };
+
+      await functionsCommand.run();
+
+      expect(logToStderrMock).toHaveBeenCalledTimes(1);
+      expect(logToStderrMock).toHaveBeenCalledWith('Port 3000 is already in use (EADDRINUSE)');
+      expect(exitMock).toHaveBeenCalledWith(1);
+    });
+
+    it('should print the whole error on a single unwrapped line when the host is long', async () => {
+      const longHost = 'devbox-01.eng.internal.example.com';
+      const addressInUseError = Object.assign(new Error(`listen EADDRINUSE: address already in use ${longHost}:4000`), {
+        code: 'EADDRINUSE',
+      });
+      serveCloudFunctionsMock.mockRejectedValue(addressInUseError);
+      const logToStderrMock = jest.spyOn(Functions.prototype, 'logToStderr').mockImplementation();
+      const exitMock = jest.spyOn(Functions.prototype, 'exit').mockImplementation();
+      const functionsCommand = new Functions([], {} as any);
+      functionsCommand['sharedConfig'] = {
+        projectBasePath: '/path/to/data/dir',
+        port: 4000,
+        host: longHost,
+      };
+
+      await functionsCommand.run();
+
+      expect(logToStderrMock).toHaveBeenCalledTimes(1);
+      expect(logToStderrMock).toHaveBeenCalledWith(`Port 4000 is already in use on ${longHost} (EADDRINUSE)`);
+      expect(exitMock).toHaveBeenCalledWith(1);
+    });
+
+    it('should rethrow an error that is not EADDRINUSE unchanged', async () => {
+      const otherError = Object.assign(new Error('listen EACCES: permission denied 127.0.0.1:80'), {
+        code: 'EACCES',
+      });
+      serveCloudFunctionsMock.mockRejectedValue(otherError);
+      const logToStderrMock = jest.spyOn(Functions.prototype, 'logToStderr').mockImplementation();
+      const exitMock = jest.spyOn(Functions.prototype, 'exit').mockImplementation();
+      const functionsCommand = new Functions([], {} as any);
+      functionsCommand['sharedConfig'] = {
+        projectBasePath: '/path/to/data/dir',
+        port: 80,
+        host: undefined,
+      };
+
+      await expect(functionsCommand.run()).rejects.toBe(otherError);
+
+      expect(logToStderrMock).not.toHaveBeenCalled();
+      expect(exitMock).not.toHaveBeenCalled();
+    });
   });
 });

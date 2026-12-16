@@ -71,9 +71,16 @@ export default class Functions extends Command {
   }
 
   async run(): Promise<void> {
-    await new Contentfly(this.sharedConfig.projectBasePath).serveCloudFunctions(
-      this.sharedConfig.port,
-      this.sharedConfig.host,
-    );
+    const { projectBasePath, port, host } = this.sharedConfig;
+    try {
+      await new Contentfly(projectBasePath).serveCloudFunctions(port, host);
+    } catch (error: any) {
+      if (error?.code !== 'EADDRINUSE') {
+        throw error;
+      }
+      const hostSuffix = host ? ` on ${host}` : '';
+      this.logToStderr(`Port ${port} is already in use${hostSuffix} (EADDRINUSE)`);
+      this.exit(1);
+    }
   }
 }

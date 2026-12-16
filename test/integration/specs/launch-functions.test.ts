@@ -1,12 +1,11 @@
 import { ChildProcess, execSync, spawn } from 'child_process';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import http from 'http';
 import net from 'net';
 import { networkInterfaces, tmpdir } from 'os';
 import { join, resolve } from 'path';
 
 const REPO_ROOT = resolve(__dirname, '../../..');
-const BUILT_COMMAND = join(REPO_ROOT, 'dist/commands/launch/functions.js');
 const STARTUP_TIMEOUT_MS = 20_000;
 const CHILD_ENV = { ...process.env, NODE_ENV: 'production', PORT: '' };
 
@@ -87,9 +86,7 @@ describe('launch:functions (real server)', () => {
     });
 
   beforeAll(() => {
-    if (!existsSync(BUILT_COMMAND)) {
-      execSync('npm run build', { cwd: REPO_ROOT, stdio: 'ignore' });
-    }
+    execSync('npm run build', { cwd: REPO_ROOT, stdio: 'inherit' });
   }, 240_000);
 
   beforeEach(() => {
@@ -171,7 +168,7 @@ describe('launch:functions (real server)', () => {
     await expect(get('127.0.0.1', port)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
   });
 
-  it.failing('CL-9644: prints a one-line error and exits 1 when the port is busy', async () => {
+  it('CL-9644: prints a one-line error and exits 1 when the port is busy', async () => {
     const port = await freePort();
     const blocker = net.createServer();
     await new Promise<void>((resolveListen) => blocker.listen(port, '127.0.0.1', resolveListen));
@@ -184,6 +181,29 @@ describe('launch:functions (real server)', () => {
       expect(result.stdout).not.toContain('Serving on port');
       expect(errorLines).toHaveLength(1);
       expect(errorLines[0]).toContain('EADDRINUSE');
+    } finally {
+      await new Promise((resolveClose) => blocker.close(resolveClose));
+    }
+  });
+
+  it('CL-9644: keeps the busy-port error on one stderr line when the --host value is long', async () => {
+    if (!hasIPv6Loopback()) {
+      return;
+    }
+    const longHost = '0000:0000:0000:0000:0000:0000:0000:0001';
+    const port = await freePort();
+    const blocker = net.createServer();
+    await new Promise<void>((resolveListen) => blocker.listen(port, '::1', resolveListen));
+
+    try {
+      const result = await finish(['--port', String(port), '--host', longHost]);
+
+      const errorLines = result.stderr.split('\n').filter((line) => line.trim() !== '');
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).not.toContain('Serving on port');
+      expect(errorLines).toHaveLength(1);
+      expect(errorLines[0]).toContain('EADDRINUSE');
+      expect(errorLines[0]).toContain(longHost);
     } finally {
       await new Promise((resolveClose) => blocker.close(resolveClose));
     }
