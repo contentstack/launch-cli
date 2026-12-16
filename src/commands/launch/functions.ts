@@ -1,17 +1,19 @@
 import { FlagInput, loadChalk } from '@contentstack/cli-utilities';
 import Contentfly from '../../util/cloud-function';
+import { isValidServingHost } from '../../util/cloud-function/serving-host';
 import { Flags, Command } from '@oclif/core';
 import { Logger } from '../../util';
 
 export default class Functions extends Command {
   static description = 'Serve cloud functions';
-  private sharedConfig!: { projectBasePath: string; port: number };
+  private sharedConfig!: { projectBasePath: string; port: number; host?: string };
 
   static examples = [
     '$ csdx launch:functions',
     '$ csdx launch:functions --port=port',
     '$ csdx launch:functions --data-dir <path/of/current/working/dir>',
     '$ csdx launch:functions --data-dir <path/of/current/working/dir> -p "port number"',
+    '$ csdx launch:functions --host 0.0.0.0',
   ];
 
   static flags: FlagInput = {
@@ -19,6 +21,11 @@ export default class Functions extends Command {
       char: 'p',
       default: '3000',
       description: 'Port number',
+    }),
+    host: Flags.string({
+      description:
+        'Network interface to listen on. By default the server accepts connections from this machine only '
+        + '(127.0.0.1 and ::1). Use 0.0.0.0 to expose the server to the network.',
     }),
     'data-dir': Flags.string({
       char: 'd',
@@ -46,13 +53,27 @@ export default class Functions extends Command {
       this.exit(1);
     }
 
+    const host = flags.host?.trim();
+    if (host !== undefined && !isValidServingHost(host)) {
+      this.log(
+        'Invalid host. Please provide an IP address or a hostname to listen on, '
+        + 'for example 127.0.0.1, 0.0.0.0 or localhost.',
+        'error',
+      );
+      this.exit(1);
+    }
+
     this.sharedConfig = {
       projectBasePath,
       port: Number(port),
+      host,
     };
   }
 
   async run(): Promise<void> {
-    await new Contentfly(this.sharedConfig.projectBasePath).serveCloudFunctions(this.sharedConfig.port);
+    await new Contentfly(this.sharedConfig.projectBasePath).serveCloudFunctions(
+      this.sharedConfig.port,
+      this.sharedConfig.host,
+    );
   }
 }

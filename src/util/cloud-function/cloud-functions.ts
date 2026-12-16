@@ -4,6 +4,7 @@ import express, {
   Response,
 } from 'express';
 import { Express } from 'express-serve-static-core';
+import { Server } from 'http';
 import path from 'path';
 
 import { CloudFunctionsValidator } from './cloud-functions-validator';
@@ -11,6 +12,8 @@ import {
   CLOUD_FUNCTIONS_DIRECTORY,
   CLOUD_FUNCTIONS_SUPPORTED_EXTENSION,
   ENV_FILE_NAME,
+  IPV6_UNAVAILABLE_ERROR_CODES,
+  LOOPBACK_HOSTS,
 } from './constants';
 import { FunctionsDirectoryNotFoundError } from './errors/cloud-function.errors';
 import { walkFileSystem, checkIfDirectoryExists } from './os-helper';
@@ -34,7 +37,7 @@ export class CloudFunctions {
     this.pathToSourceCode = pathToSourceCode;
   }
 
-  async serve(servingPort: number): Promise<void> {
+  async serve(servingPort: number, servingHost?: string): Promise<void> {
     const directoryExists = checkIfDirectoryExists(
       this.cloudFunctionsDirectoryPath
     );
@@ -67,8 +70,33 @@ export class CloudFunctions {
 
     dotenv.config({ path: path.join(this.pathToSourceCode, ENV_FILE_NAME) });
 
-    app.listen(servingPort, () => {
+    if (servingHost === undefined) {
+      await this.listenOnLoopback(app, servingPort);
       console.log(`Serving on port ${servingPort}`);
+      return;
+    }
+
+    await this.listen(app, servingPort, servingHost);
+    console.log(`Serving on port ${servingPort} (host ${servingHost})`);
+  }
+
+  private async listenOnLoopback(app: Express, servingPort: number): Promise<void> {
+    const [ipv4Host, ipv6Host] = LOOPBACK_HOSTS;
+    const ipv4Server = await this.listen(app, servingPort, ipv4Host);
+    try {
+      await this.listen(app, servingPort, ipv6Host);
+    } catch (error: any) {
+      if (!IPV6_UNAVAILABLE_ERROR_CODES.includes(error?.code)) {
+        ipv4Server.close();
+        throw error;
+      }
+    }
+  }
+
+  private listen(app: Express, servingPort: number, servingHost: string): Promise<Server> {
+    return new Promise<Server>((resolve, reject) => {
+      const server = app.listen(servingPort, servingHost, () => resolve(server));
+      server.once('error', reject);
     });
   }
 

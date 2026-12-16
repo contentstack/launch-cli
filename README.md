@@ -8,6 +8,7 @@ With Launch CLI, you can interact with the Contentstack Launch platform using th
 * [Launch CLI plugin](#launch-cli-plugin)
 * [Installation steps](#installation-steps)
 * [Commands](#commands)
+* [Who can reach the local function server](#who-can-reach-the-local-function-server)
 * [What a file-upload deployment leaves out of the zip](#what-a-file-upload-deployment-leaves-out-of-the-zip)
 * [How to do development Locally?](#how-to-do-development-locally)
 * [How to run tests Locally?](#how-to-run-tests-locally)
@@ -41,6 +42,16 @@ Run cloud functions locally
 ```
 
 <!-- commandsstop -->
+
+# Who can reach the local function server
+
+`csdx launch:functions` accepts connections from the same machine only. To reach it from another machine, through a container port-forward or from a VM, start it with `--host 0.0.0.0`:
+
+```sh
+csdx launch:functions --host 0.0.0.0
+```
+
+That exposes your functions, which run with the project's `.env` loaded, to anyone who can reach the port. Use it only on networks you trust.
 
 # What a file-upload deployment leaves out of the zip
 

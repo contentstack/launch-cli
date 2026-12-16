@@ -40,8 +40,62 @@ describe('Functions Command', () => {
       expect(functionsCommand['sharedConfig']).toEqual({
         projectBasePath: '/path/to/data/dir',
         port: 4000,
+        host: undefined,
       });
     });
+
+    it('should set the host from the "host" flag', async () => {
+      Functions.prototype['parse'] = jest
+        .fn()
+        .mockResolvedValueOnce({ flags: { 'data-dir': '/path/to/data/dir', port: '4000', host: ' 0.0.0.0 ' } });
+      const functionsCommand = new Functions([], {} as any);
+
+      await functionsCommand.init();
+
+      expect(Functions.prototype['parse']).toHaveBeenCalledWith(Functions);
+      expect(functionsCommand['sharedConfig']).toEqual({
+        projectBasePath: '/path/to/data/dir',
+        port: 4000,
+        host: '0.0.0.0',
+      });
+    });
+
+    it('should give the "host" flag no default value and no short character', () => {
+      const hostFlag = (Functions.flags as any).host;
+
+      expect(hostFlag.default).toBeUndefined();
+      expect(hostFlag.char).toBeUndefined();
+      expect(hostFlag.description).toBe(
+        'Network interface to listen on. By default the server accepts connections from this machine only '
+          + '(127.0.0.1 and ::1). Use 0.0.0.0 to expose the server to the network.',
+      );
+    });
+
+    it.each([
+      { hostFlagInput: '' },
+      { hostFlagInput: '   ' },
+      { hostFlagInput: 'http://localhost' },
+      { hostFlagInput: '999.1.1.1' },
+    ])(
+      'should log an error and exit if the "host" flag input is empty or invalid -> "$hostFlagInput"',
+      async ({ hostFlagInput }) => {
+        Functions.prototype['parse'] = jest
+          .fn()
+          .mockResolvedValueOnce({ flags: { 'data-dir': '/path/to/data/dir', port: '4000', host: hostFlagInput } });
+        const exitMock = jest.spyOn(Functions.prototype, 'exit').mockImplementation();
+        const functionsCommand = new Functions([], {} as any);
+
+        await functionsCommand.init();
+
+        expect(Functions.prototype['parse']).toHaveBeenCalledWith(Functions);
+        expect(logMock).toHaveBeenCalledWith(
+          'Invalid host. Please provide an IP address or a hostname to listen on, for example 127.0.0.1, 0.0.0.0 or localhost.',
+          'error',
+        );
+        expect(logMock).not.toHaveBeenCalledWith(expect.stringContaining('999.1.1.1'), 'error');
+        expect(exitMock).toHaveBeenCalledWith(1);
+      },
+    );
 
     it('should fall back to process.cwd() when data-dir flag is not provided', async () => {
       Functions.prototype['parse'] = jest
@@ -55,6 +109,7 @@ describe('Functions Command', () => {
       expect(functionsCommand['sharedConfig']).toEqual({
         projectBasePath: process.cwd(),
         port: 3000,
+        host: undefined,
       });
     });
 
@@ -95,6 +150,7 @@ describe('Functions Command', () => {
         expect(functionsCommand['sharedConfig']).toEqual({
           projectBasePath: '/path/to/data/dir',
           port: 5000,
+          host: undefined,
         });
       });
 
@@ -136,17 +192,18 @@ describe('Functions Command', () => {
       jest.resetAllMocks();
     });
 
-    it('should call serveCloudFunctions with the correct port', async () => {
+    it('should call serveCloudFunctions with the correct port and host', async () => {
       const functionsCommand = new Functions([], {} as any);
       functionsCommand['sharedConfig'] = {
         projectBasePath: '/path/to/data/dir',
         port: 4000,
+        host: '0.0.0.0',
       };
 
       await functionsCommand.run();
 
       expect(Contentfly).toHaveBeenCalledWith('/path/to/data/dir');
-      expect(serveCloudFunctionsMock).toHaveBeenCalledWith(4000);
+      expect(serveCloudFunctionsMock).toHaveBeenCalledWith(4000, '0.0.0.0');
     });
   });
 });
