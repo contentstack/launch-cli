@@ -1,7 +1,13 @@
-npm run prepack && npm run lint-staged
+if [ -z "${CI:-}" ]; then
+  if ! command -v ggshield >/dev/null 2>&1; then
+    echo "ggshield is not installed - secret scanning is skipped. Setup: https://contentstack.atlassian.net/wiki/x/FIDVEwE" >&2
+  else
+    ggshield secret scan pre-commit || exit 1
+  fi
+fi
 
-echo "\n\n Running Talisman secret scan..."
-talisman --githook pre-commit
-
-echo "\n\n Running Snyk vulnerability scan..."
+npm run prepack && npm run lint-staged && \
+echo "\n\n Running secrets scan (Talisman + trufflehog)..." && \
+sh .husky/secrets-scan.sh pre-commit && \
+echo "\n\n Running Snyk vulnerability scan..." && \
 snyk test --all-projects --fail-on=all
