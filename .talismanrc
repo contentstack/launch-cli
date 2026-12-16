@@ -54,5 +54,5 @@ fileignoreconfig:
 - filename: src/util/upload-exclusions.test.ts
   checksum: b934205ccfe1ab005c87b4a29d32506b124b2483b30cbd9604a33b73173aac23
 - filename: README.md
-  checksum: e0d13f3f4de5f37cb6fd328fc98eb745ddcf6cb5f573db4097651b78e9996dcd
+  checksum: a7d01c854370d0f2de6e32d46cd574c5e214f45599d182de0ace4c2342ac9208
 version: "1.0"
