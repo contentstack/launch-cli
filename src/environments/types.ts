@@ -93,6 +93,7 @@ export interface CreateEnvironmentInput {
   serverCommand?: string;
   frameworkPreset: FrameworkPreset;
   environmentVariables: EnvironmentVariableInput[];
+  secrets?: EnvironmentVariableInput[];
   isStreamingEnabled?: boolean;
   autoDeployOnPush?: boolean;
   isContentstackAuthenticationEnabled?: boolean;
@@ -110,6 +111,7 @@ export interface EnvironmentRequest {
   dataDir?: string;
   vars?: string[];
   envFiles?: string[];
+  secrets?: string[];
   fromStack?: boolean;
   alias?: string;
   framework?: FrameworkPreset;

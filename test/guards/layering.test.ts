@@ -18,7 +18,7 @@ const RESOURCE_EDGES: Record<string, string[]> = {
   organizations: [],
   uploads: [],
   stacks: [],
-  variables: ['environments', 'stacks'],
+  variables: ['environments', 'stacks', 'secrets'],
   secrets: ['environments'],
   cache: [],
   logs: ['deployments'],
@@ -144,6 +144,7 @@ describe('layering between resources', () => {
       'environments',
       'git',
       'uploads',
+      'variables',
     ]);
 
     const commandFiles = filesUnder('commands/launch/projects', true).filter((path) => !path.endsWith('.test.ts'));

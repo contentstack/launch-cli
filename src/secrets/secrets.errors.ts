@@ -115,3 +115,7 @@ export function asWriteFailure(error: unknown, value: string): unknown {
 
   return redacted === error.message ? error : new Error(redacted);
 }
+
+export function createPipeExample(command: string): string {
+  return `${command} <same flags> --secret <KEY>`;
+}
