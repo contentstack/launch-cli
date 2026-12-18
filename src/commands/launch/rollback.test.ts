@@ -368,4 +368,51 @@ describe('Rollback Command', () => {
       expect(environment.uid).toBe('env-uid');
     });
   });
+
+  describe('truncation of commit messages', () => {
+    const longVisible = 'a'.repeat(80);
+    const live = { ...targetDeployment, uid: 'live-uid', status: 'LIVE', deploymentNumber: 3 };
+    const environmentWith = (commitMessage: string) => ({
+      data: {
+        Environments: {
+          edges: [
+            {
+              node: {
+                uid: 'env-uid',
+                name: 'Default',
+                deployments: { edges: [{ node: live }, { node: { ...targetDeployment, commitMessage } }] },
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    async function pickerChoices(commitMessage: string) {
+      const query = jest.fn().mockResolvedValueOnce(environmentWith(commitMessage));
+      const cmd = buildCommand({ environment: 'env-uid', reason: 'audit' }, query);
+      jest.spyOn(cmd as any, 'fetchCurrentLiveDeployment').mockResolvedValueOnce(live);
+      (cliux.inquire as jest.Mock).mockResolvedValueOnce('target-uid').mockResolvedValueOnce(false);
+
+      await (cmd as any).rollbackDeployment();
+
+      return (cliux.inquire as jest.Mock).mock.calls[0][0].choices;
+    }
+
+    it('should truncate a long ordinary commit message in the picker to 60 characters', async () => {
+      const choices = await pickerChoices(longVisible);
+
+      expect(choices[0].name).toContain(` | ${'a'.repeat(57)}… | `);
+      expect(choices[0].name).not.toContain('a'.repeat(58));
+    });
+
+    it('should truncate on the visible text when the commit message holds escape sequences', async () => {
+      const choices = await pickerChoices(`\u001b[2K\u001b[1A${longVisible}\u001b]8;;https://evil.example\u0007`);
+
+      expect(choices[0].name).toContain(` | ${'a'.repeat(57)}… | `);
+      expect(choices[0].name).not.toContain('a'.repeat(58));
+      // eslint-disable-next-line no-control-regex
+      expect(choices[0].name).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    });
+  });
 });
