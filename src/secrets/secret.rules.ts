@@ -2,7 +2,12 @@ import { UsageError } from '../core/errors';
 import { isOclifError } from '../core/failure';
 import { isAbsent } from '../core/values';
 
-export { CLIENT_EXPOSED_PREFIXES, clientExposedPrefix, clientExposedWarning, emptyValueError } from '../core/secret-input';
+export {
+  CLIENT_EXPOSED_PREFIXES,
+  clientExposedPrefix,
+  clientExposedWarning,
+  emptyValueError,
+} from '../core/secret-input';
 
 export function invalidKeyError(key: string): UsageError {
   return new UsageError(

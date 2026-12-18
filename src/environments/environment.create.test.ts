@@ -1,8 +1,8 @@
 import { MissingInputError, UsageError } from '../core/errors';
 import { gluedValue } from '../../test/support/glued-value';
 import { emptyValueError, secretOverlapError, SECRETS_WITHOUT_TERMINAL_MESSAGE } from '../secrets/secret.rules';
-import { SecretInputTimeoutError } from '../secrets/secrets.errors';
-import type { SecretIntakeIo } from '../variables/variable.secrets';
+import { SecretInputTimeoutError } from '../core/secret-input';
+import type { SecretIntakeIo } from '../variables/variable.secret-intake';
 import type { ServiceContext } from '../core/service-context';
 import { DeploymentUnsuccessfulError } from '../deployments/deployment.errors';
 import { DeploymentFollower } from '../deployments/deployment.follower';

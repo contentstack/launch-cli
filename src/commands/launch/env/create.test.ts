@@ -132,8 +132,8 @@ describe('launch:env:create', () => {
     expect(flag.multiple).toBe(true);
     expect(flag.required).toBeFalsy();
     expect(flag.type).toBe('option');
-    expect(flag.description).toContain('key only');
-    expect(flag.description).toContain('masked prompt');
+    expect(flag.description).toContain('Secret KEY');
+    expect(flag.description).toContain('hidden prompt');
     expect(flag.description).toContain('standard input');
   });
 

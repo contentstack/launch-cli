@@ -27,7 +27,9 @@ export class SecretInputTimeoutError extends LaunchError {
   constructor(seconds: number, content: StdinContent = 'value', pipeExample?: string) {
     const { arrived, hint: defaultHint } = TIMEOUT_WORDING[content];
     const hint =
-      pipeExample === undefined ? defaultHint : `Pipe the value in, for example: printf '%s' "$TOKEN" | csdx ${pipeExample}`;
+      pipeExample === undefined
+        ? defaultHint
+        : `Pipe the value in, for example: printf '%s' "$TOKEN" | csdx ${pipeExample}`;
 
     super(
       `${arrived} on standard input within ${seconds} ${seconds === 1 ? 'second' : 'seconds'}, ` +

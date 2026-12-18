@@ -189,7 +189,7 @@ describe('launch:projects:create', () => {
     expect(flag.multiple).toBe(true);
     expect(flag.required).toBeFalsy();
     expect(flag.type).toBe('option');
-    expect(flag.description).toContain('key only');
+    expect(flag.description).toContain('Secret KEY');
   });
 
   it('shows --secret in the examples, with a prompt and with a piped value that carries what a GitHub project needs without a terminal', () => {
