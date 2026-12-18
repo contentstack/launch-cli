@@ -32,7 +32,7 @@ fileignoreconfig:
 - filename: src/projects/types.ts
   checksum: b46fce58c6a73c041ebdb567346c8ba7ee70e1d7f19113a2e1d4217413c53f03
 - filename: src/projects/projects.api.ts
-  checksum: 254d4e13e6692f8578d31ab37a65e3d7246fd896952163c34681850eecef236a
+  checksum: 05567dddcc260b4a20c70da5a64eb3dfeadcc0e2594bfe8f21b2eb5b63baedc7
 - filename: src/core/service-context.test.ts
   checksum: b9d5a3f355966cefceed66885634100a6657967bb087f60ac23bd98681b188fa
 - filename: src/core/rules.test.ts
@@ -92,7 +92,7 @@ fileignoreconfig:
     - "b2c3d4e5f60718293a4b5c6d"
     - "c3d4e5f60718293a4b5c6d7e"
 - filename: src/projects/projects.api.test.ts
-  checksum: 87416ee6ca0562a44873eba873baf60de9fa24369dfd389085956841e26c17dd
+  checksum: f35859cffe838ae23f63bf92aef2864abfdb0aa48a9e0dcfa0ccfe3328b38250
   allowed_patterns:
     - "the caller passes neither"
     - "the caller must pass a uid instead"
@@ -100,12 +100,12 @@ fileignoreconfig:
   allowed_patterns:
     - "formFieldKey"
 - filename: src/projects/project.create.test.ts
-  checksum: f6b1b7e67866ecd97a6ea842fc0bc1c150fd2786f4c2ad6cb6b863b8d9cc4587
+  checksum: 9a725df8397cafaff280ac4e604e5f668aa861e6643c07fb25888b0919abe3a1
   allowed_patterns:
     - "'SECRET=hunter2'"
     - "formFieldKey"
 - filename: test/integration/projects-create.test.ts
-  checksum: 9853e7353cd3db9ea9e87dbb9172fb993b96d3154f18fdf8acc909f214c9ba77
+  checksum: f2682b734885882e0f9c263c463aa8a78dc8e13d2345b8b705b979a46dd230e1
 - filename: test/fixtures/README.md
   checksum: d801c84c8b7d7f38f967573e9a3a70da4405b7cbcbf10d2a6e5be3d65fb3daa1
   allowed_patterns:
@@ -134,13 +134,13 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.builder.ts
-  checksum: 3869abe9d25b9eae9a50db2e6e8529832d65343df6e2db2e1c69d3c6b1514b59
+  checksum: 4e26fa3436629fa676aba7c47feea0e0ffa43a9d95f4c193a8153c11520375ee
   ignore_detectors:
     - filename
 - filename: src/environments/environment.builder.test.ts
   ignore_detectors:
     - filename
-  checksum: 33d329cc7d6f3a78a8e498128b5d583e872ed7cd1c3ef66c0edd58a2711d57f8
+  checksum: 4b1dcbf3a7bf37c6de955b126fa7bb91e34d3bb300f5040d8a4e5896c4fb1c13
 - filename: src/environments/environment.update.ts
   checksum: d83c7f1a8bf5d0e1857b3c51cace8113040e24c1b09b8316017dc4e50fe63e7a
   ignore_detectors:
@@ -150,11 +150,11 @@ fileignoreconfig:
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.ts
-  checksum: 6d88e67c59a006ed90b21ce41a4d717085c94d9e9088c2031863f6f3ba31441b
+  checksum: 8ff92f80b669c6c071f1fc13b10c4839b3b41379586912477c04e3f878041983
   ignore_detectors:
     - filename
 - filename: src/environments/environment.create.test.ts
-  checksum: fe0028f764e5dbb4857b8e7da456ecddc2e028c2a82fe1de88bb3cd48be82fa2
+  checksum: f93f564c2f55764a674d592b082224dd978953263c66260bdfe6aff4ba186ab2
   ignore_detectors:
     - filename
 - filename: src/environments/environment.rules.ts
@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 8ae54d6dcb6526e94b72c25ef1096a418911ecff6ab8db0ea422521712a73dd0
+  checksum: 5af7fdf776901193237f94b32c42f5a35b789f91ddddd533bf10f59c86b5f143
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -274,9 +274,9 @@ fileignoreconfig:
 - filename: src/git/local-repository.ts
   checksum: b9091ed135dfebdf590a5412bbfba2b2f96d4a177cf944a20909b93405268e9f
 - filename: test/guards/layering.test.ts
-  checksum: 7bac022f4db5bd85e05cc8949bd60a90ff53edeee9cc9246fe7bf9124d8356cf
+  checksum: 776f6f72c7731577a5233d22f5e701961cad75f95c85877d97711e8c387817e5
 - filename: src/commands/launch/projects/create.test.ts
-  checksum: f82bcd0d443bb3b640c79c24c8409934d731de443e7337517705c2129f8addcf
+  checksum: 0d145a6972ecaa42f1d3238ea08c776d41686b2dc8ea0337b99c040228ffe03f
 - filename: src/commands/launch/projects/delete.test.ts
   checksum: 1328e5de0e004ed57bc61832ebe23442e6948051e2e020c62d0be02b89778791
 - filename: test/integration/projects-delete.test.ts
@@ -290,7 +290,7 @@ fileignoreconfig:
 - filename: test/integration/projects-command-flows.test.ts
   checksum: f46e72fcf73fb637ed4e08fbd1760efa207c71677e8627c55aee7fc24bf0bf46
 - filename: src/core/redact.test.ts
-  checksum: ed4f8b1fd810e05703e26dd3ba45ae4142c0faee786b31027ad006af613b4b92
+  checksum: 9c0e52834d17ddbabbc02eb8efcd215b4c657fb1766ef34ca9166352278412d4
 - filename: src/commands/launch/projects/list.test.ts
   checksum: 1cdfe79d415f4136cb7ea5b9a3a731fdc6b27fe4d348067aa46950fe7574d01b
 - filename: src/commands/launch/env/list.test.ts
@@ -300,7 +300,7 @@ fileignoreconfig:
 - filename: test/integration/projects-list-command.test.ts
   checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
-  checksum: dd47bf728e50c1cd0f4f22b20510548e554d7294c4500e9d85a29511a00a0c92
+  checksum: c3cfa80e31943ef307277f235f2577d7eba01f48e61fe5d22cf862900ad9dd7c
 - filename: src/functions/function.errors.ts
   checksum: 7ce0432a86b5996bd0180e68a10fc7f7e87f9da7ff0137bf2208eca24b0e1a90
 - filename: src/transport/proxy.test.ts
@@ -338,7 +338,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/delete.test.ts
   checksum: 9127922adfaf6bb168f7af14d9ee0e183d43d2320b1cc1a2da0976975176a8f7
 - filename: src/environments/environment.errors.ts
-  checksum: 00e60badd2edbb66c3c9057c8722770cd08396f8795bc1d456712fc4f7256ed8
+  checksum: 474978bd9db13c6a8ee0f8d1417c9a0622c50e7f92242586252faeda2f6414ba
 - filename: src/core/prompt.ts
   checksum: 8d971fb8c2866ce84cfc4d313e5e9788386559a7c6fb4c540d5978cbda874f46
 - filename: src/core/prompt.test.ts
@@ -350,13 +350,13 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: efae166c53d75390fdfdefaac68b27d1fd861ee715321ba82f70262a24b41102
+  checksum: 0e99092e652d17841e9b7afee454c5cfbb195f4120917c87900ec4564488ee1d
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
     - "-u, --username"
 - filename: test/integration/environments-create.test.ts
-  checksum: 9f4605af6c8d57ad36bb7707f67e6f704e78529a4819097e22d02fcc96323f5d
+  checksum: 82ebe42bed42df160c4ad54b4346edad9cef3b32dae2ad40defe61f6d5da47ef
 - filename: src/commands/launch/variables/list.test.ts
   checksum: 7f9d9c0b3d2cde7a4fd8d6d5531031f2270fc1227e91440c68b752963742d66c
 - filename: src/commands/launch/variables/set.test.ts
@@ -366,21 +366,21 @@ fileignoreconfig:
 - filename: src/commands/launch/variables/unset.ts
   checksum: 2b6002d73a46122a8f49a1363799b5be1d499cb6a82a71f2e99d420822d33400
 - filename: src/environments/environment.errors.test.ts
-  checksum: 79bb3c738e6169354f95fbcd72711fe7f35d8e05723d439c04dbe335800fcea2
+  checksum: e58c55f78b8ff5dc28b15d477488bbce85d8e4f49bebfea049a69e71fff39b65
 - filename: src/stacks/stacks.api.test.ts
   checksum: 8366a24de9871db79249ff8163ce8d07437053f2eb7d3a2744e6fac09429999a
 - filename: src/stacks/stacks.api.ts
   checksum: e03dbc26c3b49fce67cc40c4c2963da863d292ed9c40b81d51e016215947ad40
 - filename: src/variables/variable.chooser.ts
-  checksum: 2cd7ffe57ea81c3c37b633fb554188f39260bc45cc530e73a8f115cd1f67d51b
+  checksum: a2e5bf11de110143a33d5a770dfae73b1aab45cd8abb98acd62f1ca1b334c2a8
 - filename: src/variables/variable.create.test.ts
-  checksum: ffddc8f24f69d91746e06d4fd9c654d76f69fb976fe7f3e05cba2d9d8459cc49
+  checksum: 84dae8bfdb619e82e82819ce6a4d4d0c40e75a361529391326659fbb07e3a54d
 - filename: src/variables/variable.dotenv.test.ts
   checksum: f90a4f1fa2ececb5c09669336119545d9ad9e9bcc07fac0af9ee363203f69dd0
 - filename: src/variables/variable.dotenv.ts
   checksum: 6f5c1557d332820862ff4c83d9a25e6f26bd7d1c1debf2c2c0e63a11482aa5ca
 - filename: src/variables/variable.errors.ts
-  checksum: c9e9b29b0615e8d90daff6bcbd28405887a70e99c2b2ad9a2656df8de47c5f41
+  checksum: 6fb61e8c9161b63d4cb66864b4ff1f798d35d89b8ee54de01c1130ce274c0f21
 - filename: src/variables/variable.files.test.ts
   checksum: 2ca8a08a0c2895a2026fd87386a2669394cfef901b631876e5da40d8e3c8129f
 - filename: src/variables/variable.inputs.test.ts
@@ -412,9 +412,9 @@ fileignoreconfig:
 - filename: src/variables/variable.stack.ts
   checksum: 04d4701abbecff173cd4e7b9d2a5410aa269da23c4b17ba9eb8232309529f14a
 - filename: src/variables/variable.summary.test.ts
-  checksum: df85b32203ef450674d7f5d00f68732dfffe5c2f5272741108437c05d77f4b72
+  checksum: 490004c856906227c7253e4560e5e65425a906318a0b840cff30ad5073c24fa1
 - filename: src/variables/variable.summary.ts
-  checksum: 7cce5ddc0fc45da27ed94ef29af9660253d8e666cf806285081b01a7be6914f1
+  checksum: 6f9d0be67c59182d84a85c12ce066d4e781d24761b7b00bf7d5f75067a7351e9
 - filename: src/variables/variable.unset.test.ts
   checksum: 8bce52dd64a39e084dea76d4872db8d9f7924b99e72f099470a6b2389cf622e7
 - filename: src/variables/variable.unset.ts
@@ -422,7 +422,7 @@ fileignoreconfig:
 - filename: src/variables/variable.values.test.ts
   checksum: 59c8429a2e7c75fb22be2c1303606f85fb396e1ef8c250e8dd1febbddb922e0a
 - filename: src/variables/variable.values.ts
-  checksum: a79563b50ab061e446550ddb673624678c29407d0ecf504ec506d4795dd10912
+  checksum: d9cdbcec6a0fb921ca13793cb9da6adef163774e1d22f0f6a3bd578755944eb6
 - filename: src/variables/variable.writer.test.ts
   checksum: 1a320835dbf7741a379764eb5e39d54ed1007a8c51072ab19f4200ca37602a52
 - filename: src/variables/variable.writer.ts
@@ -494,7 +494,7 @@ fileignoreconfig:
 - filename: test/integration/usage-errors.test.ts
   checksum: 6cbb2c552e3c9a08a91474ffe907c67926343c2f2cb9297125163b765ec53e60
 - filename: src/projects/project.create.ts
-  checksum: e654293ce3d852bf417b90c4255e89a1e4668f026088259ac036e6cfa14b5d96
+  checksum: c82f15dfacd3ec18f16cc008dbbcd1adcafe84ab2bedaadee46efeac08740eec
 - filename: src/core/errors.ts
   checksum: ec67a9ca16e3ff36d7afb0b626dc2c57e38c9077158e8412ab479d8e93e0b085
 - filename: src/organizations/organization.errors.ts
@@ -520,31 +520,31 @@ fileignoreconfig:
 - filename: src/secrets/secrets.api.ts
   checksum: 97726c06d37466fc18eddf8581e814ca9f981af507cb31b8065a4fe6e89ffc6d
 - filename: src/secrets/secret.rules.test.ts
-  checksum: 97684adae48270c9b8d06292d622c654138351d5db7c76e6a033da70a9b0e0be
+  checksum: b781dfd03ca0197696178648356b114ac1dcd8c6679bc7e9d2008a268f8d5af2
 - filename: src/secrets/secret.rules.ts
-  checksum: 1b80dd54bd4ace1b312175c0a461e0c9faf6bbb4bc6963b2b41cf1b82b64236b
+  checksum: 912040a0bcfd297e8ffe58f3bceb07399d2dab6aa3696f7831d6b8be3b9dd1aa
 - filename: src/secrets/types.ts
   checksum: 4d146539c1e02afb6d1bd6eb5ccd04a53c387802daeac6d6e2eafe7dbb43a322
 - filename: src/secrets/secrets.errors.ts
-  checksum: 115859f856bd84eca02087c74285a3a92e3949d9f682c40e23be2978ac63c0a0
+  checksum: 87e4752d7074c54cac090198291b50d67d9b4d3a813ca76f697be2156265cb96
 - filename: src/core/secret-input.ts
-  checksum: d77c1e5cd73de40e2ba9b079e07b80d54e630c9b1b504e8c233478853a676dec
+  checksum: db0279f60146aebecb2201e2e7f5ecaf1991ed786e39ea1a25ed8a7f5be0ecdd
 - filename: src/secrets/secrets.api.test.ts
   checksum: 6abf6566413c121a3cefed0911206e31405cb0b248dd647a9ac3c3e5e0243dc2
 - filename: src/core/secret-input.test.ts
   checksum: 009c487fe70cb4bdb2e24fd236252de4c84681e2c38aab46aef32fa7bfd3a9ea
 - filename: src/secrets/secrets.errors.test.ts
-  checksum: 498723c136b4c860ff9c36c82dbda372b7fd67ede0c607c5e49a87737f4c6b8f
+  checksum: 53a8e1138b4a0b14506f563a9d94df28b94611fac2c484239a386d81ef998014
 - filename: src/commands/launch/variables/set.ts
   checksum: 7331290d4f4fa94f4d24f7399a33f0dbf715ee90efa061bdf7c39bae3e9db042
 - filename: src/variables/variable.rules.test.ts
-  checksum: 65c5a9f71762deb96fc1bb1f974a8d3df8448eea65d96cedf4345d5ee3c34113
+  checksum: ea807098c8fa9d669aec953e737b177e36571e36d4437924a1e034acef71bf8c
 - filename: src/variables/variable.rules.ts
-  checksum: f87e18ed22a3eef31c997e0b3daf49547a56cea35dc3e278c000e7d5f6402cf0
+  checksum: 55286480c2c61d8c7ca88003f786f7a20b4a8dc99d0044cce74dbf89f842e427
 - filename: src/variables/variable.secrets.ts
   checksum: eb0b269701b51753853fcc07f85c10b54a2f1ef32fa16d770af5c68104c2b844
 - filename: src/variables/variable.set.ts
-  checksum: 3cd26f5da974dc898dec250610f72cffb5227c481fc1b9ebca91c467f6dbb5e1
+  checksum: f6a10855b5d1ef19227d917f9318ae35ddd206aa1391451e1d47055fc4765d53
 - filename: src/commands/launch/variables/list.ts
   checksum: 6c5b1cce0e842d44e19d0f4db7479bcbbf7a9a261892183113cc3b324e5417a7
 - filename: src/variables/variable.page.ts
@@ -553,4 +553,24 @@ fileignoreconfig:
   checksum: 835fbbd470beb5753fbe13d2c7f17904bfb94039de8e1a547f59c174c7643318
 - filename: src/variables/variable.secrets.test.ts
   checksum: 38c77b8ab08dc5a93a9a95dfb03dcae4dfd3c52b649eba10ede0726b79257deb
+- filename: src/commands/launch/env/create.test.ts
+  checksum: 58abcd054c609072742569c68145228d4ef19d5a320e4a55fd974c1e7d597062
+- filename: src/commands/launch/env/create.ts
+  checksum: 742ab7c2a2c0e725828e6bc875a6b5c6611004b21d3a652d311d54b88f36cb11
+- filename: src/commands/launch/projects/create.ts
+  checksum: d9b3d42a9012e63a143ae6aacf5cf17ff2b1b97fc7de07fe4714cc03c8a86c7f
+- filename: src/projects/project.errors.ts
+  checksum: c148d42cf68efa3d275001f9bec013f5544d3a0f12784854e6453ad7b7dd2b05
+- filename: src/secrets/secret.value.test.ts
+  checksum: da4693ab2962dc9473301e10fd46164588d9276f1bf92b296e008cd0c6ad56a2
+- filename: src/secrets/secret.value.ts
+  checksum: 1c3ac5089f8560008ba0a72c531b1603a72d5f21f107bfc684389dd35f22cbd2
+- filename: src/variables/variable.create.ts
+  checksum: c833b7b184e35d1e3f95e91c2c84cb4c7d08eb70e47461d46a61d522df7a2941
+- filename: src/variables/variable.secret-intake.test.ts
+  checksum: a0b79afaaeb68ba34b07b2188dae42465d695c1ba60f78209a62a57710f4b33e
+- filename: src/variables/variable.secret-intake.ts
+  checksum: e56af34be030b39b4c0529d35c4d081e41cd17009cb889ef3c03d97ad1d49b4f
+- filename: test/support/key-value.ts
+  checksum: 032885867d121de097336a3eb651f6f50ad1dbb4a4604198eec6c6346c02301e
 version: "1.0"
