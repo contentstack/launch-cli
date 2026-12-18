@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 2a2d7af02e204369818360a04b40b65b36cddbf61a25cf7047ca2583b0fb26aa
+  checksum: 7771d953d2c63f5fb91a4e71b0188bd68bca283159316545f16a3481d773cc7d
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -576,9 +576,9 @@ fileignoreconfig:
 - filename: test/support/key-value.ts
   checksum: 032885867d121de097336a3eb651f6f50ad1dbb4a4604198eec6c6346c02301e
 - filename: src/functions/edge/launch-json-schema.ts
-  checksum: c9481f56431f041bc6215f096832ee2c4b0c32a6e25472e168c81a86120c7893
+  checksum: d22737b54f985bbd9000ed6d84247822e91957b92e86c03b8858cde6e6e06990
 - filename: src/functions/edge/launch-json.ts
-  checksum: f1a5d8a7bb0fe00f0cdbd31b6c2579fa7947f50b7290523cefcee749b1d10bc3
+  checksum: 7204fd6957e509045e4570a646f80839ab541bffa2b7444530f036353691944a
 - filename: src/functions/edge/launch-json.test.ts
-  checksum: 49f8e38463984bfb32ee4ee7d6aba36dff5b72deeb468f6d84c2f8ea812e0fb0
+  checksum: 79e4c6bcdd6288e79bdc38aa88144ba777a75918d5f2853d6a0c64a8577ac07e
 version: "1.0"

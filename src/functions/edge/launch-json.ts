@@ -2,13 +2,10 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { pathToRegexp } from 'path-to-regexp';
 
+import { DEFAULT_REDIRECT_STATUS_CODE, LAUNCH_JSON_FILE_NAME, LAUNCH_JSON_MAX_BYTES } from '../constants';
 import { LaunchJsonError } from '../function.errors';
 import type { JsonRecord, JsonValue } from './launch-json-schema';
 import { describeSchemaFailure, isRecord } from './launch-json-schema';
-
-export const LAUNCH_JSON_FILE_NAME = 'launch.json';
-export const LAUNCH_JSON_MAX_BYTES = 5 * 1024 * 1024;
-export const DEFAULT_REDIRECT_STATUS_CODE = 308;
 
 const READ_FAILURE = 'Error while opening and reading launch.json';
 const PARSE_FAILURE = 'Error while parsing launch.json data';
@@ -297,7 +294,7 @@ export function loadLaunchJson(dataDir: string): LaunchJsonRules {
 
   const outOfRange = firstOutOfRangeNumber(content);
   if (outOfRange !== undefined) {
-    throw new LaunchJsonError(`launch.json: json: cannot unmarshal number ${outOfRange} into Go value of type float64`);
+    throw new LaunchJsonError(`the number ${outOfRange} is out of range`);
   }
 
   const schemaFailure = describeSchemaFailure(root);

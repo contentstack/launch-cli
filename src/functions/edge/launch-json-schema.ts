@@ -1,3 +1,4 @@
+import { isRecord as isPlainRecord } from '../../core/values';
 import schemaDocument from './launch-json.schema.json';
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -7,10 +8,10 @@ export interface JsonRecord {
 }
 
 export function isRecord(value: JsonValue | undefined): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isPlainRecord(value);
 }
 
-export interface SchemaNode {
+interface SchemaNode {
   type?: string;
   enum?: number[];
   properties?: Record<string, SchemaNode>;
@@ -23,10 +24,9 @@ export interface SchemaNode {
   definitions?: Record<string, SchemaNode>;
 }
 
-export interface SchemaError {
+interface SchemaFailure {
   message: string;
   location: string;
-  causes: SchemaError[];
 }
 
 const LAUNCH_JSON_SCHEMA = schemaDocument as SchemaNode;
@@ -65,11 +65,11 @@ function quoteCharacter(character: string): string {
   return code < 0x10000 ? `\\u${hex(code, 4)}` : `\\U${hex(code, 8)}`;
 }
 
-export function goQuote(text: string): string {
+function quoteName(text: string): string {
   return `'${Array.from(text, quoteCharacter).join('')}'`;
 }
 
-export function escapeLocationToken(token: string): string {
+function escapeLocationToken(token: string): string {
   const replaced = token.replace(/~/g, '~0').replace(/\//g, '~1');
   return Array.from(Buffer.from(replaced, 'utf8'), (byte) => {
     const character = String.fromCharCode(byte);
@@ -82,13 +82,6 @@ function resolveReference(reference: string): SchemaNode {
   return (LAUNCH_JSON_SCHEMA.definitions as Record<string, SchemaNode>)[name];
 }
 
-function combine(errors: SchemaError[], location: string): SchemaError | undefined {
-  if (errors.length < 2) {
-    return errors[0];
-  }
-  return { message: '', location, causes: errors };
-}
-
 function jsonType(value: JsonValue): string {
   if (value === null) {
     return 'null';
@@ -99,83 +92,74 @@ function jsonType(value: JsonValue): string {
   return typeof value === 'object' ? 'object' : typeof value;
 }
 
-export function validateNode(schema: SchemaNode, node: JsonValue, location: string): SchemaError | undefined {
-  const failure = (message: string): SchemaError => ({ message, location, causes: [] });
-  const kind = jsonType(node);
-  if (schema.type !== undefined && schema.type !== kind) {
-    return failure(`expected ${schema.type}, but got ${kind}`);
+function firstObjectFailure(schema: SchemaNode, node: JsonRecord, location: string): SchemaFailure | undefined {
+  const values = new Map(Object.entries(node));
+  const unevaluated = new Set(values.keys());
+  const missing = (schema.required ?? []).filter((name) => !values.has(name));
+  if (missing.length > 0) {
+    return { message: `missing properties: ${missing.map(quoteName).join(', ')}`, location };
   }
-  const errors: SchemaError[] = [];
-  const collect = (error: SchemaError | undefined) => {
-    if (error !== undefined) {
-      errors.push(error);
-    }
-  };
-
-  if (schema.enum !== undefined && !schema.enum.includes(node as number)) {
-    errors.push(failure(`value must be one of ${schema.enum.map((item) => `"${item}"`).join(', ')}`));
-  }
-
-  if (isRecord(node)) {
-    const values = new Map(Object.entries(node));
-    const unevaluated = new Set(values.keys());
-    const missing = (schema.required ?? []).filter((name) => !values.has(name));
-    if (missing.length > 0) {
-      errors.push(failure(`missing properties: ${missing.map(goQuote).join(', ')}`));
-    }
-    for (const [name, propertySchema] of Object.entries(schema.properties ?? {})) {
-      const value = values.get(name);
-      if (value !== undefined) {
-        unevaluated.delete(name);
-        collect(validateNode(propertySchema, value, `${location}/${escapeLocationToken(name)}`));
+  for (const [name, propertySchema] of Object.entries(schema.properties ?? {})) {
+    const value = values.get(name);
+    if (value !== undefined) {
+      unevaluated.delete(name);
+      const failure = firstFailure(propertySchema, value, `${location}/${escapeLocationToken(name)}`);
+      if (failure !== undefined) {
+        return failure;
       }
     }
-    for (const [pattern, propertySchema] of Object.entries(schema.patternProperties ?? {})) {
-      const matcher = new RegExp(pattern, 'u');
-      for (const [name, value] of values) {
-        if (matcher.test(name)) {
-          unevaluated.delete(name);
-          collect(validateNode(propertySchema, value, `${location}/${escapeLocationToken(name)}`));
+  }
+  for (const [pattern, propertySchema] of Object.entries(schema.patternProperties ?? {})) {
+    const matcher = new RegExp(pattern, 'u');
+    for (const [name, value] of values) {
+      if (matcher.test(name)) {
+        unevaluated.delete(name);
+        const failure = firstFailure(propertySchema, value, `${location}/${escapeLocationToken(name)}`);
+        if (failure !== undefined) {
+          return failure;
         }
       }
     }
-    if (schema.additionalProperties === false && unevaluated.size > 0) {
-      errors.push(failure(`additionalProperties ${Array.from(unevaluated, goQuote).join(', ')} not allowed`));
+  }
+  if (schema.additionalProperties === false && unevaluated.size > 0) {
+    return { message: `additionalProperties ${Array.from(unevaluated, quoteName).join(', ')} not allowed`, location };
+  }
+  return undefined;
+}
+
+function firstFailure(schema: SchemaNode, node: JsonValue, location: string): SchemaFailure | undefined {
+  const kind = jsonType(node);
+  if (schema.type !== undefined && schema.type !== kind) {
+    return { message: `expected ${schema.type}, but got ${kind}`, location };
+  }
+  if (schema.enum !== undefined && !schema.enum.includes(node as number)) {
+    return { message: `value must be one of ${schema.enum.map((item) => `"${item}"`).join(', ')}`, location };
+  }
+  if (isRecord(node)) {
+    const failure = firstObjectFailure(schema, node, location);
+    if (failure !== undefined) {
+      return failure;
     }
   }
-
-  if (schema.items !== undefined && Array.isArray(node)) {
+  if (schema.items !== undefined) {
     const itemSchema = schema.items;
-    node.forEach((item, index) => collect(validateNode(itemSchema, item, `${location}/${index}`)));
+    for (const [index, item] of (node as JsonValue[]).entries()) {
+      const failure = firstFailure(itemSchema, item, `${location}/${index}`);
+      if (failure !== undefined) {
+        return failure;
+      }
+    }
   }
-
-  if (schema.maxLength !== undefined && typeof node === 'string') {
-    const length = Array.from(node).length;
+  if (schema.maxLength !== undefined) {
+    const length = Array.from(node as string).length;
     if (length > schema.maxLength) {
-      errors.push(failure(`length must be <= ${schema.maxLength}, but got ${length}`));
+      return { message: `length must be <= ${schema.maxLength}, but got ${length}`, location };
     }
   }
-
-  if (schema.$ref !== undefined) {
-    const cause = validateNode(resolveReference(schema.$ref), node, location);
-    if (cause !== undefined) {
-      errors.push({
-        message: `doesn't validate with ${goQuote(schema.$ref.slice(1))}`,
-        location,
-        causes: cause.message === '' ? cause.causes : [cause],
-      });
-    }
-  }
-
-  return combine(errors, location);
+  return schema.$ref === undefined ? undefined : firstFailure(resolveReference(schema.$ref), node, location);
 }
 
 export function describeSchemaFailure(root: JsonValue): string | undefined {
-  const error = validateNode(LAUNCH_JSON_SCHEMA, root, '');
-  if (error === undefined) {
-    return undefined;
-  }
-  const [first] = error.message === '' ? error.causes : [error];
-  const reported = first.causes.length > 0 ? first.causes[0] : first;
-  return `${reported.message} at ${reported.location}`;
+  const failure = firstFailure(LAUNCH_JSON_SCHEMA, root, '');
+  return failure === undefined ? undefined : `${failure.message} at ${failure.location}`;
 }
