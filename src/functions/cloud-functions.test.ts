@@ -12,8 +12,25 @@ import type { Readable } from 'stream';
 
 import express from 'express';
 
+import {
+  connectionOutcome,
+  externalIPv4,
+  freePort,
+  httpGet,
+  itWithExternalIPv4,
+  itWithIPv6,
+  loopbackAddresses,
+  spyOnListen,
+} from '../../test/support/network';
 import { itWithoutRoot as itReadOnly, makeTreeReadOnly, restoreWritable } from '../../test/support/read-only';
-import { answerRequestError, CloudFunctions, functionFilesImporting, isOutsideDirectory, listenFailure } from './cloud-functions';
+import {
+  answerRequestError,
+  CloudFunctions,
+  functionFilesImporting,
+  isOutsideDirectory,
+  listenFailure,
+  servingUrlOf,
+} from './cloud-functions';
 import { PortInUseError } from './function.errors';
 import * as loader from './load-data-url';
 import { loadDataURL } from './load-data-url';
@@ -28,7 +45,7 @@ interface HttpResponse {
 
 const originalStartServer = (CloudFunctions.prototype as never as Record<string, unknown>).startServer as (
   ...args: unknown[]
-) => Promise<Server>;
+) => Promise<Server[]>;
 
 let workspace: string;
 let startedServers: Server[];
@@ -61,25 +78,16 @@ function snapshotOf(folder: string): string[] {
     .sort();
 }
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const probe = createServer();
-    probe.listen(0, () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
 interface RequestOptions {
+  host?: string;
   method?: string;
   headers?: Record<string, string>;
   body?: string;
 }
 
-function sendRequest(port: number, path: string, { method = 'GET', headers = {}, body }: RequestOptions = {}): Promise<HttpResponse> {
+function sendRequest(port: number, path: string, { host = '127.0.0.1', method = 'GET', headers = {}, body }: RequestOptions = {}): Promise<HttpResponse> {
   return new Promise((resolve, reject) => {
-    const clientRequest = httpRequest({ host: '127.0.0.1', port, path, method, headers }, (response) => {
+    const clientRequest = httpRequest({ host, port, path, method, headers }, (response) => {
       let body = '';
       response.setEncoding('utf8');
       response.on('data', (chunk) => {
@@ -121,9 +129,9 @@ beforeEach(() => {
   jest
     .spyOn(CloudFunctions.prototype as never as Record<string, unknown>, 'startServer' as never)
     .mockImplementation(async function (this: CloudFunctions, ...args: unknown[]) {
-      const server = await originalStartServer.apply(this, args);
-      startedServers.push(server);
-      return server;
+      const servers = await originalStartServer.apply(this, args);
+      startedServers.push(...servers);
+      return servers;
     } as never);
 });
 
@@ -290,7 +298,7 @@ describe('CloudFunctions serve routing', () => {
   it('prints the port the server actually listens on when asked for port zero', async () => {
     writeFunctionFile('hello.js', 'export default function hello(request, response) { response.send("hi"); }');
 
-    const server = (await new CloudFunctions(workspace).serve(0)) as Server;
+    const [server] = (await new CloudFunctions(workspace).serve(0)) as Server[];
     const { port } = server.address() as AddressInfo;
 
     expect(port).not.toBe(0);
@@ -2394,7 +2402,7 @@ describe('CloudFunctions serve failures', () => {
   it('leaves an error raised after the server is listening unhandled, exactly as V1 did, so the process exits 1', async () => {
     writeFunctionFile('hello.js', 'export default function hello(request, response) { response.send("hi"); }');
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const server = (await new CloudFunctions(workspace).serve(await freePort())) as Server;
+    const [server] = (await new CloudFunctions(workspace).serve(await freePort())) as Server[];
     const late = new Error('late failure');
 
     expect(server.listenerCount('error')).toBe(0);
@@ -2412,5 +2420,443 @@ describe('CloudFunctions serve failures', () => {
 
     expect((failure as Error).name).toBe('RangeError');
     expect(failure).not.toBeInstanceOf(PortInUseError);
+  });
+});
+
+const HELLO_FUNCTION = 'export default function hello(request, response) { response.json({ ok: true }); }';
+
+function listenError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`listen ${code}`), { code });
+}
+
+function listenersOf(servers: Server[]): string[] {
+  return servers.map((server) => {
+    const { address, port } = server.address() as AddressInfo;
+    return `${address}:${port}`;
+  });
+}
+
+function loopbackListenersOn(port: number): string[] {
+  return loopbackAddresses.map((address) => `${address}:${port}`);
+}
+
+function occupy(port: number, host: string): Promise<Server> {
+  return new Promise((resolve) => {
+    const blocker = createServer();
+    blocker.listen(port, host, () => resolve(blocker));
+  });
+}
+
+function release(server: Server): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+  });
+}
+
+function servingLinesOf(lines: string[]): string[] {
+  return lines.filter((line) => line.startsWith('Serving cloud functions at'));
+}
+
+describe('CloudFunctions serve listening addresses', () => {
+  it('listens on the loopback addresses only and answers on 127.0.0.1 and localhost', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+    const viaLoopback = await sendRequest(port, '/hello');
+    const viaName = await sendRequest(port, '/hello', { host: 'localhost' });
+
+    expect(listenersOf(servers)).toEqual(loopbackListenersOn(port));
+    expect(viaLoopback.status).toBe(200);
+    expect(JSON.parse(viaLoopback.body)).toEqual({ ok: true });
+    expect(viaName.status).toBe(200);
+    expect(JSON.parse(viaName.body)).toEqual({ ok: true });
+    expect(loggedLines).toEqual([
+      'Cloud functions found:',
+      '  λ /hello',
+      '',
+      `Serving cloud functions at http://localhost:${port}`,
+    ]);
+  });
+
+  itWithIPv6('answers on ::1 by default', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+    const response = await sendRequest(port, '/hello', { host: '::1' });
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ ok: true });
+  });
+
+  itWithExternalIPv4('refuses a connection to the machine non-loopback IPv4 address by default', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port);
+
+    expect(await connectionOutcome(externalIPv4 as string, port)).toBe('ECONNREFUSED');
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('connected');
+  });
+
+  it.each(['EAFNOSUPPORT', 'EADDRNOTAVAIL'])(
+    'serves on 127.0.0.1 alone, silently, when binding ::1 fails with %s',
+    async (code) => {
+      writeFunctionFile('hello.js', HELLO_FUNCTION);
+      const port = await freePort();
+      const { calls } = spyOnListen({ '::1': listenError(code) });
+
+      const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+      const response = await sendRequest(port, '/hello');
+
+      expect(calls.filter(({ host }) => host === '::1')).toHaveLength(1);
+      expect(listenersOf(servers)).toEqual([`127.0.0.1:${port}`]);
+      expect(response.status).toBe(200);
+      expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+      expect(loggedErrors).toEqual([]);
+    },
+  );
+
+  it('keeps both listeners, one startup line and no error handlers when the second loopback address binds', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen({}, { '::1': '127.0.0.1' });
+
+    const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+
+    expect(servers).toEqual(created.filter((server) => server.listening));
+    expect(servers).toHaveLength(2);
+    expect(calls.map(({ host }) => host).filter((host) => host === '127.0.0.1' || host === '::1')).toEqual([
+      '127.0.0.1',
+      '::1',
+    ]);
+    expect(servers.map((server) => server.listening)).toEqual([true, true]);
+    expect(servers.map((server) => server.listenerCount('error'))).toEqual([0, 0]);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+  });
+
+  it('rejects with a port-in-use error, binding nothing on loopback, when the wildcard probe reports the port taken', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen({ '::': listenError('EADDRINUSE') });
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(`Port ${port} is already in use`);
+    expect(calls.map(({ host }) => host)).toEqual(['::']);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('probes the IPv4 wildcard when the IPv6 wildcard is unavailable, and rejects with a port-in-use error when that is taken', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen({ '::': listenError('EAFNOSUPPORT'), '0.0.0.0': listenError('EADDRINUSE') });
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect(calls.map(({ host }) => host)).toEqual(['::', '0.0.0.0']);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('serves after the wildcard probe falls back to the IPv4 wildcard and leaves no probe listening', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen({ '::': listenError('EADDRNOTAVAIL') });
+
+    const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+
+    expect(calls.slice(0, 3).map(({ host }) => host)).toEqual(['::', '0.0.0.0', '127.0.0.1']);
+    expect(created.filter((server) => server.listening)).toEqual(servers);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+  });
+
+  it('closes the wildcard probe once it has bound, before the loopback listeners', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen();
+
+    const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+
+    expect(calls.map(({ port: boundPort }) => boundPort).slice(0, 1)).toEqual([port]);
+    expect(['::', '0.0.0.0']).toContain(calls[0].host);
+    expect(servers).not.toContain(created[0]);
+    expect(created[0].listening).toBe(false);
+    expect(created.filter((server) => server.listening)).toEqual(servers);
+  });
+
+  it('rejects with the very same error when the wildcard probe fails for any other reason', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const denied = listenError('EACCES');
+    const { created, calls } = spyOnListen({ '::': denied });
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+
+    expect(failure).toBe(denied);
+    expect(calls.map(({ host }) => host)).toEqual(['::']);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('runs no wildcard probe when given a host', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { calls } = spyOnListen();
+
+    await new CloudFunctions(workspace).serve(port, '127.0.0.1');
+
+    expect(calls).toEqual([{ port, host: '127.0.0.1' }]);
+  });
+
+  it('rejects with the very same error and closes the 127.0.0.1 listener when binding ::1 fails with anything else', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const denied = listenError('EACCES');
+    const { created } = spyOnListen({ '::1': denied });
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+
+    expect(failure).toBe(denied);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('rejects with a port-in-use error when 127.0.0.1 is taken, leaving nothing of its own listening', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const blocker = await occupy(port, '127.0.0.1');
+    const { created } = spyOnListen();
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+    await release(blocker);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(String(port));
+    expect((failure as Error).message).toContain('--port');
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('rejects with a port-in-use error naming the port and closes the 127.0.0.1 listener when ::1 reports the port taken', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created } = spyOnListen({ '::1': listenError('EADDRINUSE') });
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(`Port ${port} is already in use`);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+    expect(loggedLines).toEqual([]);
+  });
+
+  itWithIPv6('rejects with a port-in-use error and closes the 127.0.0.1 listener when something holds ::1 on the port', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const blocker = await occupy(port, '::1');
+    const { created } = spyOnListen();
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+    await release(blocker);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(String(port));
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('binds ::1 on the port 127.0.0.1 was given and prints that port when asked for port zero', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const { calls } = spyOnListen({ '::1': listenError('EAFNOSUPPORT') });
+
+    const servers = (await new CloudFunctions(workspace).serve(0)) as Server[];
+    const { port } = servers[0].address() as AddressInfo;
+
+    expect(port).not.toBe(0);
+    expect(calls).toEqual([
+      { port: 0, host: '127.0.0.1' },
+      { port, host: '::1' },
+    ]);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+  });
+
+  it('shares one port between the loopback addresses when asked for port zero', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+
+    const servers = (await new CloudFunctions(workspace).serve(0)) as Server[];
+    const { port } = servers[0].address() as AddressInfo;
+
+    expect(port).not.toBe(0);
+    expect(listenersOf(servers)).toEqual(loopbackListenersOn(port));
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+  });
+
+  it('prints the port the server actually listens on when given a host and asked for port zero', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+
+    const servers = (await new CloudFunctions(workspace).serve(0, '127.0.0.1')) as Server[];
+    const { port } = servers[0].address() as AddressInfo;
+
+    expect(port).not.toBe(0);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://127.0.0.1:${port}`]);
+  });
+
+  it('listens on exactly 0.0.0.0 and answers on 127.0.0.1 when given host 0.0.0.0', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    const servers = (await new CloudFunctions(workspace).serve(port, '0.0.0.0')) as Server[];
+    const response = await sendRequest(port, '/hello');
+
+    expect(servers.map((server) => server.address())).toEqual([{ address: '0.0.0.0', family: 'IPv4', port }]);
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ ok: true });
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://0.0.0.0:${port}`]);
+    expect(servers.map((server) => server.listenerCount('error'))).toEqual([0]);
+  });
+
+  itWithExternalIPv4('answers on the machine non-loopback IPv4 address when given host 0.0.0.0', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port, '0.0.0.0');
+    const response = await httpGet(externalIPv4 as string, port, '/hello');
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ ok: true });
+  });
+
+  it('listens on exactly 127.0.0.1 when given host 127.0.0.1', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    const servers = (await new CloudFunctions(workspace).serve(port, '127.0.0.1')) as Server[];
+    const response = await sendRequest(port, '/hello');
+
+    expect(listenersOf(servers)).toEqual([`127.0.0.1:${port}`]);
+    expect(response.status).toBe(200);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://127.0.0.1:${port}`]);
+  });
+
+  itWithExternalIPv4('refuses the machine non-loopback IPv4 address when given host 127.0.0.1', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port, '127.0.0.1');
+
+    expect(await connectionOutcome(externalIPv4 as string, port)).toBe('ECONNREFUSED');
+  });
+
+  itWithIPv6('refuses ::1 when given host 127.0.0.1', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    await new CloudFunctions(workspace).serve(port, '127.0.0.1');
+
+    expect(await connectionOutcome('::1', port)).toBe('ECONNREFUSED');
+  });
+
+  itWithIPv6('listens on exactly ::1 and refuses 127.0.0.1 when given host ::1', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    const servers = (await new CloudFunctions(workspace).serve(port, '::1')) as Server[];
+    const response = await sendRequest(port, '/hello', { host: '::1' });
+
+    expect(servers.map((server) => server.address())).toEqual([{ address: '::1', family: 'IPv6', port }]);
+    expect(response.status).toBe(200);
+    expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://[::1]:${port}`]);
+  });
+
+  it('rejects with the listen error rather than falling back when an explicit ::1 is unavailable', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const unsupported = listenError('EAFNOSUPPORT');
+    const { created } = spyOnListen({ '::1': unsupported });
+
+    const failure = await new CloudFunctions(workspace).serve(port, '::1').catch((error: Error) => error);
+
+    expect(failure).toBe(unsupported);
+    expect(created).toHaveLength(1);
+    expect(created.map((server) => server.listening)).toEqual([false]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('listens on one loopback address and answers when given host localhost', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+
+    const servers = (await new CloudFunctions(workspace).serve(port, 'localhost')) as Server[];
+    const response = await sendRequest(port, '/hello', { host: 'localhost' });
+
+    expect(servers).toHaveLength(1);
+    expect(['127.0.0.1', '::1']).toContain((servers[0].address() as AddressInfo).address);
+    expect(response.status).toBe(200);
+    expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
+  });
+
+  it.each(['203.0.113.7', 'no-such-host.invalid'])(
+    'rejects with the raw listen error, not a port-in-use error, when %s cannot be bound',
+    async (host) => {
+      writeFunctionFile('hello.js', HELLO_FUNCTION);
+      const port = await freePort();
+      const { created } = spyOnListen();
+
+      const failure = await new CloudFunctions(workspace).serve(port, host).catch((error: Error) => error);
+
+      expect(failure).not.toBeInstanceOf(PortInUseError);
+      expect(failure).toMatchObject({ code: expect.any(String), message: expect.stringContaining(host) });
+      expect((failure as NodeJS.ErrnoException).code).not.toBe('EADDRINUSE');
+      expect(created.map((server) => server.listening)).toEqual([false]);
+      expect(loggedLines).toEqual([]);
+    },
+  );
+
+  it('rejects with a port-in-use error naming the port and the --port flag when 0.0.0.0 is taken', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const blocker = await occupy(port, '0.0.0.0');
+    const { created } = spyOnListen();
+
+    const failure = await new CloudFunctions(workspace).serve(port, '0.0.0.0').catch((error: Error) => error);
+    await release(blocker);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(String(port));
+    expect((failure as Error).message).toContain('--port');
+    expect(created.map((server) => server.listening)).toEqual([false]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('leaves no error handler on any listener once serving, so a late error stays unhandled', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+
+    const servers = (await new CloudFunctions(workspace).serve(await freePort())) as Server[];
+
+    expect(servers.map((server) => server.listenerCount('error'))).toEqual(servers.map(() => 0));
+  });
+});
+
+describe('servingUrlOf', () => {
+  it.each([
+    [undefined, 'http://localhost:4000'],
+    ['0.0.0.0', 'http://0.0.0.0:4000'],
+    ['127.0.0.1', 'http://127.0.0.1:4000'],
+    ['::1', 'http://[::1]:4000'],
+    ['::', 'http://[::]:4000'],
+    ['localhost', 'http://localhost:4000'],
+    ['my-laptop.local', 'http://my-laptop.local:4000'],
+  ])('prints host %p as %s', (host, expected) => {
+    expect(servingUrlOf(4000, host)).toBe(expected);
   });
 });

@@ -11,7 +11,7 @@ export class Contentfly {
     this.cloudFunctions = new CloudFunctions(this.pathToSourceCode);
   }
 
-  async serveCloudFunctions(servingPort: number): Promise<void> {
-    await this.cloudFunctions.serve(servingPort);
+  async serveCloudFunctions(servingPort: number, host?: string): Promise<void> {
+    await this.cloudFunctions.serve(servingPort, host);
   }
 }

@@ -448,10 +448,12 @@ Serve cloud functions locally
 
 ```
 USAGE
-  $ csdx launch:functions:serve [--port <value>] [-d <value>] [--type cloud]
+  $ csdx launch:functions:serve [--port <value>] [--host <value>] [-d <value>] [--type cloud]
 
 FLAGS
   -d, --data-dir=<value>  Path to the project folder
+      --host=<value>      Address to listen on, an IP address or a hostname. Defaults to the loopback addresses
+                          127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.
       --port=<value>      [default: 3000, env: PORT] Port number
       --type=<option>     Type of functions to serve
                           <options: cloud>
@@ -469,6 +471,10 @@ EXAMPLES
   $ csdx launch:functions:serve --data-dir <project-folder>
 
   $ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>
+
+  $ csdx launch:functions:serve --host 0.0.0.0
+
+  $ csdx launch:functions:serve --host 0.0.0.0 --port <port-number>
 ```
 
 _See code: [src/commands/launch/functions/serve.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/functions/serve.ts)_
