@@ -11,6 +11,7 @@ Contentstack's CLI plugin for [Contentstack Launch](https://www.contentstack.com
 * [Installation](#installation)
 * [Upgrading from V1](#upgrading-from-v1)
 * [Commands](#commands)
+* [What a file upload leaves out of the zip](#what-a-file-upload-leaves-out-of-the-zip)
 * [Development](#development)
 * [Tests](#tests)
 * [License](#license)
@@ -788,6 +789,46 @@ EXAMPLES
 
 _See code: [src/commands/launch/variables/unset.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/unset.ts)_
 <!-- commandsstop -->
+
+# What a file upload leaves out of the zip
+
+When a project or environment uses the FileUpload type, the CLI zips the folder you pass with `--data-dir` and uploads it. The entries below are left out so version control data, tooling state and secrets do not leave your machine.
+
+## Left out at any depth
+
+An entry is left out wherever it sits in the folder, for example `node_modules` and `apps/web/node_modules`, or `.env` and `apps/web/.env`. A name matches a whole path segment, `*` stands for any run of characters inside one segment, and a name with a `/` matches consecutive segments. Names are case-sensitive.
+
+- Version control: `.git`, `.gitmodules`, `.hg`, `.svn`, `CVS`
+- Dependencies and caches: `node_modules`, `.cache`, `.next`, `.now`, `.vercel`, `.yarn/cache`, `.pnp.*` (for example `.pnp.cjs`; `.pnpmfile.cjs` is kept), `__pycache__`, `.venv`, `venv`, `npm-debug.log`, `config.gypi`, `.lock-wscript`, `.wafpicke-*`, `.wafpickle-*`
+- Ignore files, editor and OS files: `.npmignore`, `.dockerignore`, `.DS_Store`, `.*.swp`, `.idea`, `.vscode`
+- Environment files: `.env` and every `.env.*` file (for example `.env.production`, `.env.development`, `.env.local` and `.env.example`), `.dev.vars`, `cypress.env.json`
+- Platform and cloud tooling state: `.wrangler`, `.netlify`, `.firebase`, `.firebaserc`, `.amplify`, `.serverless`, `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.terraform`
+- Credentials and keys: `.ssh`, `id_rsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `.git-credentials`, `.htpasswd`, `.pgpass`
+- Terraform state and variables: `*.tfstate`, `*.tfstate.backup`, `*.tfvars`
+- The Launch config file `.cs-launch.json`, and the file you pass with `--config` when it is inside the folder
+
+A path that only contains one of these names is kept, for example `venv-setup/`, `node_modules-explained.html`, `environment.html` and `.envrc`. A symbolic link to a left-out file or folder is left out too, and so is a link whose own name is on the list.
+
+## Left out at the project root only
+
+- `logs`, the folder the V1 CLI wrote its log files to. A `logs` folder deeper in the project, such as `app/logs`, is kept.
+- `*.zip`, any zip file at the root, such as an earlier archive. A zip deeper in the project, such as `assets/fonts.zip`, is kept.
+
+## Always kept
+
+- Package-manager config the build reads: `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml` and `.pnpmfile.cjs`
+- `.gitignore`
+- `launch.json` at the project root and the `functions/` folder
+
+## What the CLI prints
+
+After it prepares the zip, the CLI prints `Leaving out <N> blocked path(s): <paths>`, where `<N>` counts every left-out path and `<paths>` lists their top-level folders or files once each, sorted. Nothing is printed when nothing was left out.
+
+If a `.npmrc` or `.yarnrc.yml` that goes into the zip holds a literal token (`_authToken`, `_auth`, `_password`, `npmAuthToken` or `npmAuthIdent` set to a real value, including a literal used as the fallback of a `${VAR:-...}` reference), the CLI prints `Warning: <path> holds a literal token ...` once for each such file. The token itself is never printed. The file is still uploaded: replace the value with a `${VAR}` reference and set the token as a Launch environment variable.
+
+## Values you kept in `.env.*` files
+
+`.env` and every `.env.*` file are no longer uploaded, so a value your build or app reads from one is not available to Launch. Move those values to Launch environment variables, with `csdx launch:variables:set` or the `--var` and `--dotenv` flags of `csdx launch:env:create`.
 
 # Development
 

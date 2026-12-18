@@ -1,4 +1,5 @@
 import AdmZip from 'adm-zip';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { chmodSync, mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { UsageError } from '../core/errors';
-import { UPLOAD_EXCLUDED_NAMES, archiveDirectory, isExcludedName } from './upload.archive';
+import { ROOT_ONLY_EXCLUDED_NAMES, UPLOAD_EXCLUDED_NAMES, archiveDirectory, isExcludedName } from './upload.archive';
 import { NoUploadDirectoryError } from './upload.errors';
 
 let root: string;
@@ -57,6 +58,140 @@ function thrownBy(run: () => unknown): unknown {
   }
 }
 
+const EXACT_NAME_SAMPLES = [
+  '.hg/x',
+  '.git/HEAD',
+  '.gitmodules',
+  '.svn/x',
+  'CVS/x',
+  '.cache/x',
+  '.next/x',
+  '.now/x',
+  '.vercel/project.json',
+  '.npmignore',
+  '.dockerignore',
+  '.DS_Store',
+  '.lock-wscript',
+  '.env',
+  '.env.local',
+  '.venv/bin/python',
+  'venv/bin/python',
+  '__pycache__/m.pyc',
+  'npm-debug.log',
+  'config.gypi',
+  'node_modules/a/index.js',
+  '.dev.vars',
+  '.wrangler/x',
+  '.netlify/x',
+  '.firebase/x',
+  '.firebaserc',
+  '.amplify/x',
+  '.serverless/x',
+  '.aws/credentials',
+  '.azure/x',
+  '.ssh/known_hosts',
+  'id_rsa',
+  'id_ecdsa',
+  'id_ed25519',
+  '.pgpass',
+  '.netrc',
+  '.git-credentials',
+  '.terraform/x',
+  'cypress.env.json',
+  '.idea/x',
+  '.vscode/settings.json',
+  '.cs-launch.json',
+  '.htpasswd',
+];
+
+const EXACT_NAME_EXCLUSIONS = [
+  '.hg',
+  '.git',
+  '.gitmodules',
+  '.svn',
+  'CVS',
+  '.cache',
+  '.next',
+  '.now',
+  '.vercel',
+  '.npmignore',
+  '.dockerignore',
+  '.DS_Store',
+  '.lock-wscript',
+  '.env',
+  '.env.local',
+  '.venv',
+  'venv',
+  '__pycache__',
+  'npm-debug.log',
+  'config.gypi',
+  'node_modules',
+  '.dev.vars',
+  '.wrangler',
+  '.netlify',
+  '.firebase',
+  '.firebaserc',
+  '.amplify',
+  '.serverless',
+  '.aws',
+  '.azure',
+  '.ssh',
+  'id_rsa',
+  'id_ecdsa',
+  'id_ed25519',
+  '.pgpass',
+  '.netrc',
+  '.git-credentials',
+  '.terraform',
+  'cypress.env.json',
+  '.idea',
+  '.vscode',
+  '.cs-launch.json',
+  '.htpasswd',
+];
+
+const GLOB_SAMPLES = [
+  '.env.production',
+  '.env.development',
+  '.env.example',
+  '.env.staging.local',
+  '.index.html.swp',
+  '.pnp.cjs',
+  '.pnp.loader.mjs',
+  '.wafpicke-1',
+  '.wafpickle-2',
+  'prod.tfstate',
+  'prod.tfstate.backup',
+  'prod.tfvars',
+];
+
+const KEPT_BUILD_FILES = ['.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', '.gitignore', '.pnpmfile.cjs'];
+
+const LOOK_ALIKES = [
+  '.envrc',
+  'my.env',
+  'environment.html',
+  'venv-setup/install.sh',
+  'node_modules-explained.html',
+  '.pnpmfile.cjs',
+  '.yarn/releases/yarn.cjs',
+  '.docker/daemon.json',
+];
+
+function under(folder: string, names: readonly string[]): string[] {
+  return names.map((name) => `${folder}/${name}`);
+}
+
+function sorted(paths: readonly string[]): string[] {
+  return [...paths].sort();
+}
+
+function files(paths: readonly string[]): void {
+  for (const path of paths) {
+    file(path);
+  }
+}
+
 describe('project archive', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'launch-archive-'));
@@ -78,17 +213,6 @@ describe('project archive', () => {
     expect(archived.entries).toEqual(['index.html', 'src/app.js']);
     expect(namesIn(archived.buffer)).toEqual(['index.html', 'src/app.js']);
     expect(new AdmZip(archived.buffer).readAsText('index.html')).toBe('<h1>site</h1>');
-  });
-
-  it('excludes every named path at the top level', () => {
-    file('index.html');
-    for (const excluded of UPLOAD_EXCLUDED_NAMES) {
-      file(`${excluded}/nested.txt`);
-    }
-
-    const archived = archiveDirectory(root);
-
-    expect(archived.entries).toEqual(['index.html']);
   });
 
   it('excludes a named path nested deep in the tree, not only at the root', () => {
@@ -680,23 +804,417 @@ describe('project archive', () => {
     );
   });
 
-  it('names every path the story requires it to exclude', () => {
-    expect(UPLOAD_EXCLUDED_NAMES).toEqual([
-      'node_modules',
-      '.git',
-      '.env',
-      '.env.local',
-      '.next',
-      'logs',
-      '.vscode',
-      '.cs-launch.json',
+  it('leaves every exact-name entry of the leave-out list out of the zip at the root and at depth, listing a folder by its path', () => {
+    file('index.html');
+    files(EXACT_NAME_SAMPLES);
+    files(under('apps/web', EXACT_NAME_SAMPLES));
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['index.html']);
+    expect(namesIn(archived.buffer)).toEqual(['index.html']);
+    expect(archived.excluded).toEqual(sorted([...EXACT_NAME_EXCLUSIONS, ...under('apps/web', EXACT_NAME_EXCLUSIONS)]));
+  });
+
+  it('leaves every glob match of the leave-out list out of the zip at the root and at depth, .env.production and .env.example included', () => {
+    file('index.html');
+    files(GLOB_SAMPLES);
+    files(under('packages/site', GLOB_SAMPLES));
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['index.html']);
+    expect(archived.excluded).toEqual(sorted([...GLOB_SAMPLES, ...under('packages/site', GLOB_SAMPLES)]));
+    expect(archived.excluded).toHaveLength(24);
+  });
+
+  it('leaves the multi-segment entries out at the root and at depth and keeps their siblings', () => {
+    file('index.html');
+    files(['.yarn/cache/left-pad.zip', '.config/gcloud/credentials.db', '.docker/config.json']);
+    files(under('apps/web', ['.yarn/cache/left-pad.zip', '.config/gcloud/credentials.db', '.docker/config.json']));
+    files(['.yarn/releases/yarn.cjs', '.docker/daemon.json', '.config/other.json']);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['.config/other.json', '.docker/daemon.json', '.yarn/releases/yarn.cjs', 'index.html']);
+    expect(archived.excluded).toEqual([
+      '.config/gcloud',
+      '.docker/config.json',
+      '.yarn/cache',
+      'apps/web/.config/gcloud',
+      'apps/web/.docker/config.json',
+      'apps/web/.yarn/cache',
     ]);
-    expect(isExcludedName('node_modules', true)).toBe(true);
-    expect(isExcludedName('node_modules', false)).toBe(true);
-    expect(isExcludedName('logs', true)).toBe(true);
-    expect(isExcludedName('logs', false)).toBe(false);
-    expect(isExcludedName('site.zip', true)).toBe(true);
-    expect(isExcludedName('site.zip', false)).toBe(false);
-    expect(isExcludedName('src', true)).toBe(false);
+  });
+
+  it('keeps the package-manager files the build reads, at the root and at depth, beside the entries it leaves out', () => {
+    files(['.git/HEAD', '.gitmodules', '.pnp.cjs']);
+    files(KEPT_BUILD_FILES);
+    files(under('apps/web', KEPT_BUILD_FILES));
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(sorted([...KEPT_BUILD_FILES, ...under('apps/web', KEPT_BUILD_FILES)]));
+    expect(namesIn(archived.buffer)).toEqual(archived.entries);
+    expect(archived.excluded).toEqual(['.git', '.gitmodules', '.pnp.cjs']);
+  });
+
+  it('lists the root logs folder and the root zip as left out and not the nested ones', () => {
+    files(['index.html', 'logs/run.log', 'previous-upload.zip', 'app/logs/page.tsx', 'assets/fonts.zip']);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['app/logs/page.tsx', 'assets/fonts.zip', 'index.html']);
+    expect(archived.excluded).toEqual(['logs', 'previous-upload.zip']);
+  });
+
+  it('zips the root launch.json and functions folder and counts the --config file and .cs-launch.json as left out', () => {
+    files(['index.html', 'launch.json', 'functions/api.js', '.cs-launch.json', 'custom-config.json']);
+
+    const archived = archiveDirectory(root, [join(root, 'custom-config.json')]);
+
+    expect(archived.entries).toEqual(['functions/api.js', 'index.html', 'launch.json']);
+    expect(archived.excluded).toEqual(['.cs-launch.json', 'custom-config.json']);
+  });
+
+  it('leaves out a link to a blocked file or folder, listing each link once and reporting none as skipped', () => {
+    files(['index.html', '.env.production', '.docker/config.json', 'apps/.venv/bin/activate', '.aws/credentials', '.yarn/cache/a.zip']);
+    link('.env.production', 'prod.txt', 'file');
+    link('.docker/config.json', 'docker.json', 'file');
+    link('apps/.venv/bin/activate', 'activate', 'file');
+    link('.aws', 'cloud', 'dir');
+    link('.yarn/cache', 'yarncache', 'dir');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['index.html']);
+    expect(archived.skippedLinks).toEqual([]);
+    expect(archived.excluded).toEqual(
+      sorted(['.aws', '.docker/config.json', '.env.production', '.yarn/cache', 'activate', 'apps/.venv', 'cloud', 'docker.json', 'prod.txt', 'yarncache']),
+    );
+  });
+
+  it('leaves out a multi-segment match reached through a folder link by the target path or by the link path', () => {
+    files(['.docker/config.json', '.docker/daemon.json', 'settings/config.json', 'settings/daemon.json']);
+    link('.docker', 'dockercfg', 'dir');
+    link('../settings', 'deploy/.docker', 'dir');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual([
+      '.docker/daemon.json',
+      'deploy/.docker/daemon.json',
+      'dockercfg/daemon.json',
+      'settings/config.json',
+      'settings/daemon.json',
+    ]);
+    expect(archived.excluded).toEqual(['.docker/config.json', 'deploy/.docker/config.json', 'dockercfg/config.json']);
+  });
+
+  it('leaves out a link whose own name is blocked and keeps a look-alike link, reporting none as skipped', () => {
+    files(['public/env.txt', 'public/env.html', '.yarn/releases/yarn.cjs']);
+    link('public/env.txt', '.env.staging', 'file');
+    link('../public/env.txt', 'src/id_rsa', 'file');
+    link('public/env.html', 'environment.html', 'file');
+    link('.yarn/releases/yarn.cjs', 'yarn.cjs', 'file');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['.yarn/releases/yarn.cjs', 'environment.html', 'public/env.html', 'public/env.txt', 'yarn.cjs']);
+    expect(archived.skippedLinks).toEqual([]);
+    expect(archived.excluded).toEqual(['.env.staging', 'src/id_rsa']);
+  });
+
+  it('keeps every path whose segments only contain a blocked name, at the root and at depth', () => {
+    files(LOOK_ALIKES);
+    files(under('docs', LOOK_ALIKES));
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(sorted([...LOOK_ALIKES, ...under('docs', LOOK_ALIKES)]));
+    expect(archived.entries).toHaveLength(16);
+    expect(archived.excluded).toEqual([]);
+    expect(namesIn(archived.buffer)).toEqual(archived.entries);
+  });
+
+  it('matches a glob against the whole segment, a multi-segment entry on consecutive segments, and names case-sensitively', () => {
+    const boundaries = [
+      'prod.tfstate.bak',
+      'prod.tfvars.json',
+      'index.swp',
+      '.ENV',
+      'Node_Modules/a.js',
+      '.ds_store',
+      '.yarn/x/cache/a.js',
+      '.config/x/gcloud/a.json',
+      'cache/a.js',
+      'gcloud/a.json',
+      'config.json',
+      'docker/config.json',
+    ];
+    files(boundaries);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(sorted(boundaries));
+    expect(archived.excluded).toEqual([]);
+  });
+
+  it('lists each folder once by its path and sorts by code unit, so an upper-case name comes before a lower-case one', () => {
+    files(['index.html', '.env', 'Docs/.env', 'apps/.env', 'apps/web/node_modules/a/index.js', 'apps/web/node_modules/b/index.js', 'apps/web/node_modules/c/index.js']);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.entries).toEqual(['index.html']);
+    expect(archived.excluded).toEqual(['.env', 'Docs/.env', 'apps/.env', 'apps/web/node_modules']);
+  });
+
+  it('sorts the excluded paths as whole paths, not in the order the folders were walked', () => {
+    files(['index.html', 'a/.env', 'a-b/.env', 'a.b/.env']);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.excluded).toEqual(['a-b/.env', 'a.b/.env', 'a/.env']);
+  });
+
+  it('refuses a folder that holds nothing once the leave-out list applies', () => {
+    files(['.env.production', '.venv/bin/python', '.yarn/cache/a.zip', '.DS_Store', 'prod.tfvars']);
+
+    const failure = thrownBy(() => archiveDirectory(root));
+
+    expect(failure).toBeInstanceOf(NoUploadDirectoryError);
+    expect((failure as UsageError).message).toBe(`No files to upload were found in "${root}". Pass the project folder with --data-dir.`);
+  });
+
+  it('names every path the story requires it to exclude, and no file the build needs', () => {
+    expect(UPLOAD_EXCLUDED_NAMES).toEqual([
+      '.hg',
+      '.git',
+      '.gitmodules',
+      '.svn',
+      'CVS',
+      '.cache',
+      '.next',
+      '.now',
+      '.vercel',
+      '.npmignore',
+      '.dockerignore',
+      '.*.swp',
+      '.DS_Store',
+      '.wafpicke-*',
+      '.wafpickle-*',
+      '.lock-wscript',
+      '.env',
+      '.env.*',
+      '.venv',
+      'venv',
+      '__pycache__',
+      '.yarn/cache',
+      'npm-debug.log',
+      'config.gypi',
+      'node_modules',
+      '.pnp.*',
+      '.cs-launch.json',
+      '.dev.vars',
+      '.wrangler',
+      '.netlify',
+      '.firebase',
+      '.firebaserc',
+      '.amplify',
+      '.serverless',
+      '.aws',
+      '.azure',
+      '.config/gcloud',
+      '.docker/config.json',
+      '.ssh',
+      'id_rsa',
+      'id_ecdsa',
+      'id_ed25519',
+      '.pgpass',
+      '.netrc',
+      '.git-credentials',
+      '*.tfstate',
+      '*.tfstate.backup',
+      '*.tfvars',
+      '.terraform',
+      'cypress.env.json',
+      '.idea',
+      '.vscode',
+      '.htpasswd',
+    ]);
+    expect(ROOT_ONLY_EXCLUDED_NAMES).toEqual(['logs', '*.zip']);
+    for (const kept of ['.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', '.gitignore', '.pnpmfile.cjs']) {
+      expect(UPLOAD_EXCLUDED_NAMES).not.toContain(kept);
+    }
+  });
+
+  it('matches a path by exact name, glob and multi-segment path at any depth, and the root-only names at the root only', () => {
+    expect(isExcludedName('a/node_modules')).toBe(true);
+    expect(isExcludedName('a/.env.production')).toBe(true);
+    expect(isExcludedName('a/.docker/config.json')).toBe(true);
+    expect(isExcludedName('logs')).toBe(true);
+    expect(isExcludedName('site.zip')).toBe(true);
+    expect(isExcludedName('a/.docker')).toBe(false);
+    expect(isExcludedName('.docker/daemon.json')).toBe(false);
+    expect(isExcludedName('a/logs')).toBe(false);
+    expect(isExcludedName('a/site.zip')).toBe(false);
+    expect(isExcludedName('.envrc')).toBe(false);
+    expect(isExcludedName('src')).toBe(false);
+  });
+
+  it('warns about a zipped .npmrc and .yarnrc.yml that hold a literal token, keeps both files and never carries the token', () => {
+    const npmToken = randomUUID();
+    const yarnToken = randomUUID();
+    file('index.html');
+    file('.npmrc', `//registry.npmjs.org/:_authToken=${npmToken}\n`);
+    file('apps/web/.yarnrc.yml', `npmAuthToken: ${yarnToken}\n`);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual(['.npmrc', 'apps/web/.yarnrc.yml']);
+    expect(archived.entries).toEqual(['.npmrc', 'apps/web/.yarnrc.yml', 'index.html']);
+    expect(namesIn(archived.buffer)).toEqual(archived.entries);
+    const reported = JSON.stringify([archived.tokenWarnings, archived.excluded, archived.skippedLinks]);
+    expect(reported).not.toContain(npmToken);
+    expect(reported).not.toContain(yarnToken);
+  });
+
+  it('does not warn about comment lines, empty values or ${} references in .npmrc and .yarnrc.yml, and keeps both files', () => {
+    file(
+      '.npmrc',
+      [
+        '//registry.npmjs.org/:_authToken=${NPM_TOKEN}',
+        `# _authToken=${randomUUID()}`,
+        `; _auth=${randomUUID()}`,
+        `  # _password=${randomUUID()}`,
+        '_password=',
+      ].join('\n'),
+    );
+    file('.yarnrc.yml', ['npmAuthToken: "${NPM_TOKEN}"', 'npmAuthIdent:'].join('\n'));
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['.npmrc', '.yarnrc.yml']);
+  });
+
+  it('does not warn about a quoted empty value in .yarnrc.yml, at the top level or nested, and keeps the files', () => {
+    file('a/.yarnrc.yml', 'npmAuthToken: ""');
+    file('b/.yarnrc.yml', "npmAuthIdent: ''");
+    file('c/.yarnrc.yml', 'npmScopes:\n  acme:\n    npmAuthToken: ""');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['a/.yarnrc.yml', 'b/.yarnrc.yml', 'c/.yarnrc.yml']);
+  });
+
+  it('warns about a literal used as the colon-dash fallback of a ${} reference in .yarnrc.yml and never carries it', () => {
+    const token = randomUUID();
+    file('.yarnrc.yml', 'npmAuthToken: "${NPM_TOKEN:-' + token + '}"');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual(['.yarnrc.yml']);
+    expect(archived.entries).toEqual(['.yarnrc.yml']);
+    expect(JSON.stringify(archived.tokenWarnings)).not.toContain(token);
+  });
+
+  it('warns about a literal used as the dash fallback of a ${} reference in .npmrc', () => {
+    const token = randomUUID();
+    file('.npmrc', '//registry.npmjs.org/:_authToken=${NPM_TOKEN-' + token + '}');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual(['.npmrc']);
+    expect(archived.entries).toEqual(['.npmrc']);
+  });
+
+  it('does not warn about a ${} reference whose fallback is empty or absent', () => {
+    file('a/.npmrc', '_authToken=${NPM_TOKEN:-}');
+    file('b/.npmrc', '_authToken=${NPM_TOKEN}');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['a/.npmrc', 'b/.npmrc']);
+  });
+
+  it('does not warn about a quoted empty value followed by a trailing comment in .yarnrc.yml', () => {
+    file('.yarnrc.yml', 'npmAuthToken: "" # set in CI');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['.yarnrc.yml']);
+  });
+
+  it('does not warn about a YAML tilde value in .yarnrc.yml', () => {
+    file('.yarnrc.yml', 'npmAuthToken: ~');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['.yarnrc.yml']);
+  });
+
+  it('does not warn about a YAML null value in .yarnrc.yml', () => {
+    file('.yarnrc.yml', 'npmAuthIdent: null');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.entries).toEqual(['.yarnrc.yml']);
+  });
+
+  it('still warns about a literal token that is followed by a trailing comment', () => {
+    file('.yarnrc.yml', `npmAuthToken: ${randomUUID()} # rotate monthly`);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual(['.yarnrc.yml']);
+  });
+
+  it('warns for every token key and form, spaced or indented or a bare $ reference, one entry per file', () => {
+    file('a/.npmrc', `_auth=${randomUUID()}`);
+    file('b/.npmrc', `_password=${randomUUID()}`);
+    file('c/.npmrc', `//npm.pkg.github.com/:_authToken = ${randomUUID()}`);
+    file('d/.yarnrc.yml', `npmAuthIdent: ${randomUUID()}`);
+    file('e/.yarnrc.yml', `npmScopes:\n  acme:\n    npmAuthToken: ${randomUUID()}`);
+    file('f/.npmrc', '_authToken=$NPM_TOKEN');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([
+      'a/.npmrc',
+      'b/.npmrc',
+      'c/.npmrc',
+      'd/.yarnrc.yml',
+      'e/.yarnrc.yml',
+      'f/.npmrc',
+    ]);
+  });
+
+  it('does not warn about other settings, a classic .yarnrc, or a token file that is not zipped', () => {
+    file('index.html');
+    file('.npmrc', 'always-auth=true\nemail=dev@example.test\nregistry=https://registry.npmjs.org/');
+    file('.yarnrc.yml', 'npmAlwaysAuth: true');
+    file('.yarnrc', `_authToken=${randomUUID()}`);
+    file('node_modules/pkg/.npmrc', `_authToken=${randomUUID()}`);
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual([]);
+    expect(archived.excluded).toEqual(['node_modules']);
+  });
+
+  it('warns once, under the zipped name, for a .npmrc link whose target holds two token lines, and not for the target', () => {
+    file('config/npmrc.txt', `_authToken=${randomUUID()}\n//r.example.test/:_auth=${randomUUID()}`);
+    link('config/npmrc.txt', '.npmrc', 'file');
+
+    const archived = archiveDirectory(root);
+
+    expect(archived.tokenWarnings).toEqual(['.npmrc']);
+    expect(archived.entries).toEqual(['.npmrc', 'config/npmrc.txt']);
   });
 });

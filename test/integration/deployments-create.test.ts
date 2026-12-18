@@ -1,4 +1,5 @@
-import { randomBytes } from 'node:crypto';
+import AdmZip from 'adm-zip';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -254,6 +255,38 @@ describe('integration: launch:deployments:create on the wire', () => {
     expect(signed.scope.isDone()).toBe(true);
     expect(put.isDone()).toBe(true);
     expect(create.body()).toEqual({ uploadUid: signed.uploadUid });
+    expect(onWire).toEqual([]);
+  });
+
+  it('T25: prints what it left out and a token warning for the zipped .npmrc, never the token, and zips neither .env file', async () => {
+    const token = randomUUID();
+    writeFileSync(join(dataDir, '.env.production'), 'x');
+    writeFileSync(join(dataDir, '.env.example'), 'x');
+    writeFileSync(join(dataDir, '.npmrc'), `//registry.npmjs.org/:_authToken=${token}\n`);
+    fileProject();
+    signedUpload();
+    let uploaded = '';
+    const put = nock(UPLOAD_HOST)
+      .put('/bucket')
+      .reply(201, function (_uri: string, received: unknown) {
+        uploaded = String(received);
+        return '';
+      });
+    captureCreate();
+    followUp(['LIVE']);
+
+    const { error, stdout, stderr } = await runCommand(createArgs('--data-dir', dataDir), config);
+
+    expect(error).toBeUndefined();
+    expect(put.isDone()).toBe(true);
+    expect(stdout).toMatch(/Preparing zip file\.\.\.\n(?:.*\n)*?Leaving out 2 blocked path\(s\): \.env\.example, \.env\.production\n/);
+    expect(stdout).toContain(
+      'Warning: .npmrc holds a literal token and will be uploaded. Remove it and set the value as a Launch environment variable, then reference it as ${VAR} in the file.',
+    );
+    expect(stdout).not.toContain(token);
+    expect(stderr).not.toContain(token);
+    const names = new AdmZip(Buffer.from(uploaded, 'hex')).getEntries().map((entry) => entry.entryName).sort();
+    expect(names).toEqual(['.npmrc', 'index.html']);
     expect(onWire).toEqual([]);
   });
 

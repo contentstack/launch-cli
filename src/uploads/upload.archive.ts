@@ -7,20 +7,67 @@ import { UsageError } from '../core/errors';
 import { NoUploadDirectoryError } from './upload.errors';
 
 export const UPLOAD_EXCLUDED_NAMES: readonly string[] = [
-  'node_modules',
+  '.hg',
   '.git',
-  '.env',
-  '.env.local',
+  '.gitmodules',
+  '.svn',
+  'CVS',
+  '.cache',
   '.next',
-  'logs',
-  '.vscode',
+  '.now',
+  '.vercel',
+  '.npmignore',
+  '.dockerignore',
+  '.*.swp',
+  '.DS_Store',
+  '.wafpicke-*',
+  '.wafpickle-*',
+  '.lock-wscript',
+  '.env',
+  '.env.*',
+  '.venv',
+  'venv',
+  '__pycache__',
+  '.yarn/cache',
+  'npm-debug.log',
+  'config.gypi',
+  'node_modules',
+  '.pnp.*',
   '.cs-launch.json',
+  '.dev.vars',
+  '.wrangler',
+  '.netlify',
+  '.firebase',
+  '.firebaserc',
+  '.amplify',
+  '.serverless',
+  '.aws',
+  '.azure',
+  '.config/gcloud',
+  '.docker/config.json',
+  '.ssh',
+  'id_rsa',
+  'id_ecdsa',
+  'id_ed25519',
+  '.pgpass',
+  '.netrc',
+  '.git-credentials',
+  '*.tfstate',
+  '*.tfstate.backup',
+  '*.tfvars',
+  '.terraform',
+  'cypress.env.json',
+  '.idea',
+  '.vscode',
+  '.htpasswd',
 ];
 
 export interface ArchivedDirectory {
   buffer: Buffer;
   entries: string[];
   skippedLinks: SkippedLink[];
+  excluded: string[];
+  tokenWarnings: string[];
 }
 
 export type SkippedLinkReason = 'outside' | 'loop' | 'broken';
@@ -30,19 +77,73 @@ export interface SkippedLink {
   reason: SkippedLinkReason;
 }
 
-export const ROOT_ONLY_EXCLUDED_NAMES: readonly string[] = ['logs'];
+export const ROOT_ONLY_EXCLUDED_NAMES: readonly string[] = ['logs', '*.zip'];
 
-export function isExcludedName(name: string, atRoot: boolean): boolean {
-  if (ROOT_ONLY_EXCLUDED_NAMES.includes(name) || name.endsWith('.zip')) {
-    return atRoot;
+type SegmentMatcher = (segment: string) => boolean;
+
+function segmentMatcher(pattern: string): SegmentMatcher {
+  if (!pattern.includes('*')) {
+    return (segment) => segment === pattern;
   }
 
-  return UPLOAD_EXCLUDED_NAMES.includes(name);
+  const expression = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+
+  return (segment) => expression.test(segment);
+}
+
+function pathMatcher(entry: string): SegmentMatcher[] {
+  return entry.split('/').map(segmentMatcher);
+}
+
+const excludedAnywhere = UPLOAD_EXCLUDED_NAMES.map(pathMatcher);
+const excludedAtRoot = ROOT_ONLY_EXCLUDED_NAMES.map(pathMatcher);
+
+function startsWith(segments: readonly string[], start: number, matchers: readonly SegmentMatcher[]): boolean {
+  return matchers.every((matches, offset) => matches(segments[start + offset]));
+}
+
+export function isExcludedName(relative: string): boolean {
+  const segments = relative.split(/[\\/]+/).filter((segment) => segment !== '' && segment !== '.');
+
+  return (
+    excludedAtRoot.some((matchers) => startsWith(segments, 0, matchers)) ||
+    segments.some((_, start) => excludedAnywhere.some((matchers) => startsWith(segments, start, matchers)))
+  );
+}
+
+const TOKEN_FILE_NAMES: readonly string[] = ['.npmrc', '.yarnrc.yml'];
+
+const ENVIRONMENT_REFERENCE = '${';
+const FALLBACK_REFERENCE = /\$\{[^}:-]*:?-[^}]+\}/;
+const TRAILING_COMMENT = /\s+#.*$/;
+const EMPTY_VALUES: readonly string[] = ['', '~', 'null'];
+
+const TOKEN_ASSIGNMENT =
+  /^\s*(?:[^\s#;]*:)?["']?(_authToken|_auth|_password|npmAuthToken|npmAuthIdent)["']?\s*[:=]\s*(.*)$/;
+
+function holdsLiteralToken(contents: string): boolean {
+  return contents.split(/\r?\n/).some((line) => {
+    const assignment = TOKEN_ASSIGNMENT.exec(line);
+
+    if (!assignment) {
+      return false;
+    }
+
+    const raw = assignment[2].replace(TRAILING_COMMENT, '').trim();
+    const value = EMPTY_VALUES.includes(raw) ? '' : raw.replace(/^["']|["']$/g, '');
+
+    if (value === '') {
+      return false;
+    }
+
+    return !value.includes(ENVIRONMENT_REFERENCE) || FALLBACK_REFERENCE.test(value);
+  });
 }
 
 interface Collected {
   files: Map<string, Stats>;
   links: SkippedLink[];
+  excluded: string[];
 }
 
 interface Scan {
@@ -95,9 +196,7 @@ function isInside(realRoot: string, real: string): boolean {
 }
 
 function reachesExcludedName(realRoot: string, real: string): boolean {
-  return relativePath(realRoot, real)
-    .split(sep)
-    .some((segment, index) => isExcludedName(segment, index === 0));
+  return isExcludedName(relativePath(realRoot, real));
 }
 
 function skip(scan: Scan, path: string, reason: SkippedLinkReason): void {
@@ -118,6 +217,7 @@ function collectLink(scan: Scan, relative: string, ancestors: ReadonlySet<string
   }
 
   if (reachesExcludedName(scan.realRoot, followed.real) || scan.excluded.has(followed.real)) {
+    scan.found.excluded.push(relative);
     return;
   }
 
@@ -143,14 +243,11 @@ function collect(scan: Scan, prefix: string, realDirectory: string, ancestors: R
   const listing = readable(prefix === '' ? root : prefix, () => readdirSync(join(root, prefix)));
 
   for (const entry of listing) {
-    if (isExcludedName(entry, prefix === '')) {
-      continue;
-    }
-
     const relative = prefix === '' ? entry : `${prefix}/${entry}`;
     const realEntry = join(realDirectory, entry);
 
-    if (scan.excluded.has(realEntry)) {
+    if (isExcludedName(relative) || reachesExcludedName(scan.realRoot, realEntry) || scan.excluded.has(realEntry)) {
+      found.excluded.push(relative);
       continue;
     }
 
@@ -185,7 +282,7 @@ export function archiveDirectory(root: string, excludedFiles: readonly string[] 
     throw new NoUploadDirectoryError(noFilesToUpload(root));
   }
 
-  const found: Collected = { files: new Map(), links: [] };
+  const found: Collected = { files: new Map(), links: [], excluded: [] };
   const realRoot = realpathSync.native(root);
   collect(
     { root, realRoot, excluded: new Set(excludedFiles.flatMap(excludedLocations)), found },
@@ -200,12 +297,18 @@ export function archiveDirectory(root: string, excludedFiles: readonly string[] 
   }
 
   const zip = new AdmZip();
+  const tokenWarnings: string[] = [];
 
   for (const entry of entries) {
-    zip.addFile(entry, readable(entry, () => readFileSync(join(root, entry))), '', found.files.get(entry));
+    const contents = readable(entry, () => readFileSync(join(root, entry)));
+    zip.addFile(entry, contents, '', found.files.get(entry));
+
+    if (TOKEN_FILE_NAMES.includes(basename(entry)) && holdsLiteralToken(contents.toString('utf8'))) {
+      tokenWarnings.push(entry);
+    }
   }
 
   const skippedLinks = found.links.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path));
 
-  return { buffer: zip.toBuffer(), entries, skippedLinks };
+  return { buffer: zip.toBuffer(), entries, skippedLinks, excluded: found.excluded.sort(), tokenWarnings };
 }
