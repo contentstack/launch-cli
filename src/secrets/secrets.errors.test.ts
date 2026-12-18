@@ -1,9 +1,14 @@
-import { randomUUID } from 'node:crypto';
-
 import { EXIT_RUNTIME } from '../core/constants';
 import { SessionExpiredError } from '../core/errors';
 import { SecretInputTimeoutError } from '../core/secret-input';
-import { LaunchApiError, LaunchNetworkError, SESSION_TIMED_OUT_MESSAGE, parseErrorEnvelope, refusalError } from '../transport/errors';
+import {
+  LaunchApiError,
+  LaunchNetworkError,
+  SESSION_TIMED_OUT_MESSAGE,
+  parseErrorEnvelope,
+  refusalError,
+  isForbiddenOrMissing,
+} from '../transport/errors';
 import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure } from './secrets.errors';
 
 const PREFIX = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
@@ -14,13 +19,7 @@ function failure(status: number, body: unknown): LaunchApiError {
 
 describe('SECRETS_ERROR_MESSAGES', () => {
   it.each([
-    [`${PREFIX}.KEY.CONFLICT`, 'A secret or a variable with that key already exists in this environment.'],
     [`${PREFIX}.KEY.NOT_FOUND`, 'No secret with that key exists in this environment.'],
-    [`${PREFIX}.VALUE.MULTILINE`, 'A secret value must be a single line.'],
-    [
-      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE',
-      "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. Run the command again.",
-    ],
     ['launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
     ['launch.PROJECT.NOT_FOUND', 'The project or environment was not found.'],
   ])('words %s in the CLI own words, whatever text the API sent', (code, message) => {
@@ -81,7 +80,11 @@ describe('asReadFailure', () => {
   });
 
   it('returns a session-expired 403 unchanged, so the user is told to log in', () => {
-    const error = refusalError(403, { error_message: 'The access token is invalid or expired' }, SECRETS_ERROR_MESSAGES);
+    const error = refusalError(
+      403,
+      { error_message: 'The access token is invalid or expired' },
+      SECRETS_ERROR_MESSAGES,
+    );
 
     const failed = asReadFailure(error);
 
@@ -125,18 +128,10 @@ describe('asReadFailure', () => {
 
 describe('asWriteFailure', () => {
   it.each([
-    ['a 409 conflict', 409, `${PREFIX}.KEY.CONFLICT`, 'A secret or a variable with that key already exists in this environment.'],
-    [
-      'a 409 concurrent update',
-      409,
-      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE',
-      "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. Run the command again.",
-    ],
-    ['a 400 multiline value', 400, `${PREFIX}.VALUE.MULTILINE`, 'A secret value must be a single line.'],
     ['a 404 secret not found', 404, `${PREFIX}.KEY.NOT_FOUND`, 'No secret with that key exists in this environment.'],
     ['a 404 environment not found', 404, 'launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
   ])('keeps the catalog wording and the code for %s', (_label, status, code, message) => {
-    const error = asWriteFailure(failure(status, { errors: [{ code, message: 'text from the API' }] }), randomUUID());
+    const error = asWriteFailure(failure(status, { errors: [{ code, message: 'text from the API' }] }));
 
     expect(error).toBeInstanceOf(LaunchApiError);
     expect((error as LaunchApiError).status).toBe(status);
@@ -149,7 +144,7 @@ describe('asWriteFailure', () => {
     ['an unrelated code', { errors: [{ code: 'launch.RBAC.FORBIDDEN', message: 'raw forbidden text' }] }],
     ['an empty body', {}],
   ])('words a 403 as needing permission to change the secrets, not to view them, for %s', (_label, body) => {
-    const error = asWriteFailure(failure(403, body), randomUUID()) as LaunchApiError;
+    const error = asWriteFailure(failure(403, body)) as LaunchApiError;
 
     expect(error.status).toBe(403);
     expect(error.message).toBe('Permission is needed to change the secrets of this environment.');
@@ -160,58 +155,34 @@ describe('asWriteFailure', () => {
     ['an unrelated code', { errors: [{ code: 'launch.SOMETHING', message: 'Not found.' }] }],
     ['an empty body', {}],
   ])('words a 404 with no catalog code as a missing project, environment or secret for %s', (_label, body) => {
-    const error = asWriteFailure(failure(404, body), randomUUID()) as LaunchApiError;
+    const error = asWriteFailure(failure(404, body)) as LaunchApiError;
 
     expect(error.status).toBe(404);
     expect(error.message).toBe('The project, the environment or the secret was not found.');
   });
 
   it('returns a session-expired 403 unchanged, so the user is told to log in', () => {
-    const error = refusalError(403, { error_message: 'The access token is invalid or expired' }, SECRETS_ERROR_MESSAGES);
+    const error = refusalError(
+      403,
+      { error_message: 'The access token is invalid or expired' },
+      SECRETS_ERROR_MESSAGES,
+    );
 
-    const failed = asWriteFailure(error, randomUUID());
+    const failed = asWriteFailure(error);
 
     expect(failed).toBe(error);
     expect((failed as LaunchApiError).message).toBe(SESSION_TIMED_OUT_MESSAGE);
   });
 
-  it.each([
-    [403, 'launch.UNKNOWN_403'],
-    [404, 'launch.SOMETHING.NOT_FOUND'],
-    [400, 'launch.X.INVALID'],
-  ])('keeps the envelope and the raw entries, with the value stripped, of the %i it rewords', (status, code) => {
-    const secret = randomUUID();
-    const sent = [{ code, message: `text ${secret}`, detail: [`kept ${secret}`] }];
-    const enveloped = asWriteFailure(failure(status, { errors: sent }), secret) as LaunchApiError;
-    const bare = asWriteFailure(failure(status, {}), secret) as LaunchApiError;
-
-    expect(enveloped.enveloped).toBe(true);
-    expect(enveloped.rawErrors).toEqual([{ code, message: 'text ••••••', detail: ['kept ••••••'] }]);
-    expect(bare.enveloped).toBe(false);
-    expect(bare.rawErrors).toEqual([]);
-  });
-
   it('treats a 404 whose code is an inherited object key as having no catalog code', () => {
-    const error = asWriteFailure(failure(404, { errors: [{ code: 'toString', message: 'Not found.' }] }), randomUUID());
+    const error = asWriteFailure(failure(404, { errors: [{ code: 'toString', message: 'Not found.' }] }));
 
     expect((error as LaunchApiError).message).toBe('The project, the environment or the secret was not found.');
-  });
-
-  it('returns a plain error as it is when the value is empty, keeping its name, code, cause and stack', () => {
-    const cause = new Error('inner');
-    const original = Object.assign(new TypeError('boom'), { code: 'ECUSTOM', cause });
-    const error = asWriteFailure(original, '');
-
-    expect(error).toBe(original);
-    expect((error as TypeError).name).toBe('TypeError');
-    expect((error as TypeError & { code?: string }).code).toBe('ECUSTOM');
-    expect((error as Error & { cause?: unknown }).cause).toBe(cause);
   });
 
   it('shows the API wording of a 400 validation entry that is not in the catalog', () => {
     const error = asWriteFailure(
       failure(400, { errors: [{ code: 'launch.ENVIRONMENT.KEY.INVALID', message: 'key must be a valid name' }] }),
-      randomUUID(),
     ) as LaunchApiError;
 
     expect(error.status).toBe(400);
@@ -219,84 +190,42 @@ describe('asWriteFailure', () => {
     expect(error.message).toBe('key must be a valid name');
   });
 
-  it('words a field-named 400 from its field, as the shared message rules do', () => {
-    const error = asWriteFailure(
-      failure(400, { errors: [{ value: { code: 'launch.ENVIRONMENT.VALUE.TOO_LONG', message: 'Bad request' } }] }),
-      randomUUID(),
-    ) as LaunchApiError;
+  it('passes a network error, another CLI error and a value that is not an error through untouched', () => {
+    const network = new LaunchNetworkError('proxy down', new Error('x'), true);
+    const cli = new SessionExpiredError();
+    const plain = new Error('boom');
 
-    expect(error.message).toBe('The request was not accepted: value is not valid.');
+    expect(asWriteFailure(network)).toBe(network);
+    expect(asWriteFailure(cli)).toBe(cli);
+    expect(asWriteFailure(plain)).toBe(plain);
+    expect(asWriteFailure('text')).toBe('text');
+  });
+});
+
+describe('isForbiddenOrMissing', () => {
+  it.each([403, 404])('is true for a %i the API answered', (status) => {
+    expect(isForbiddenOrMissing(failure(status, { errors: [{ code: 'launch.X', message: 'text' }] }))).toBe(true);
   });
 
-  it('strips the value, and its trimmed form, from every API text an error carries', () => {
-    const secret = randomUUID();
-    const padded = `  ${secret}  `;
-    const error = asWriteFailure(
-      failure(400, {
-        errors: [
-          { code: 'launch.X.ONE', message: `value ${padded} is bad and ${secret} again` },
-          { code: 'launch.X.TWO' },
-        ],
-      }),
-      padded,
-    ) as LaunchApiError;
-
-    expect(error.message).toBe('value •••••• is bad and •••••• again');
-    expect(error.errors).toEqual([{ code: 'launch.X.ONE', message: 'value •••••• is bad and •••••• again' }, { code: 'launch.X.TWO' }]);
-    expect(JSON.stringify(error.errors)).not.toContain(secret);
+  it.each([400, 401, 409, 429, 500, 503])('is false for a %i', (status) => {
+    expect(isForbiddenOrMissing(failure(status, {}))).toBe(false);
   });
 
-  it('does not touch the text of an error when the value is empty', () => {
-    const error = asWriteFailure(failure(400, { errors: [{ code: 'launch.X', message: 'plain text' }] }), '') as LaunchApiError;
+  it('is false for a session-expired 403, so the user is told to log in', () => {
+    const expired = refusalError(
+      403,
+      { error_message: 'The access token is invalid or expired' },
+      SECRETS_ERROR_MESSAGES,
+    );
 
-    expect(error.message).toBe('plain text');
+    expect(expired.message).toBe(SESSION_TIMED_OUT_MESSAGE);
+    expect(isForbiddenOrMissing(expired)).toBe(false);
   });
 
-  it('keeps the fixed catalog wording even when the value is a piece of it', () => {
-    const error = asWriteFailure(
-      failure(409, { errors: [{ code: `${PREFIX}.KEY.CONFLICT`, message: 'x' }] }),
-      'secret',
-    ) as LaunchApiError;
-
-    expect(error.message).toBe('A secret or a variable with that key already exists in this environment.');
-  });
-
-  it('rebuilds a network error without its cause and with the value stripped from its message', () => {
-    const secret = randomUUID();
-    const cause = new Error(`request body ${secret}`);
-    const error = asWriteFailure(new LaunchNetworkError(`Could not send ${secret}`, cause, true), secret) as LaunchNetworkError;
-
-    expect(error).toBeInstanceOf(LaunchNetworkError);
-    expect(error.message).toBe('Could not send ••••••');
-    expect(error.cause).toBeUndefined();
-    expect(error.retryable).toBe(true);
-  });
-
-  it('keeps a network error that was not retryable not retryable', () => {
-    const error = asWriteFailure(new LaunchNetworkError('proxy down', new Error('x')), randomUUID()) as LaunchNetworkError;
-
-    expect(error.retryable).toBe(false);
-  });
-
-  it('passes another CLI error, which carries only CLI wording, through untouched', () => {
-    const error = new SessionExpiredError();
-
-    expect(asWriteFailure(error, randomUUID())).toBe(error);
-  });
-
-  it('replaces a plain error by one with the value stripped and no cause or stack from the original', () => {
-    const secret = randomUUID();
-    const original = Object.assign(new Error(`boom ${secret}`), { cause: secret });
-    const error = asWriteFailure(original, secret) as Error;
-
-    expect(error).not.toBe(original);
-    expect(error.message).toBe('boom ••••••');
-    expect((error as Error & { cause?: unknown }).cause).toBeUndefined();
-    expect(error.stack).not.toContain(secret);
-  });
-
-  it('returns a thrown value that is not an error as it is', () => {
-    expect(asWriteFailure('text', randomUUID())).toBe('text');
+  it('is false for a failure that is not an API answer', () => {
+    expect(isForbiddenOrMissing(new LaunchNetworkError('down', undefined, true))).toBe(false);
+    expect(isForbiddenOrMissing(new Error('boom'))).toBe(false);
+    expect(isForbiddenOrMissing(undefined)).toBe(false);
   });
 });
 

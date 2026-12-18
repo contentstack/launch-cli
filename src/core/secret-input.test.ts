@@ -189,8 +189,16 @@ describe('DEFAULT_SECRET_IO', () => {
 });
 
 describe('CLIENT_EXPOSED_PREFIXES', () => {
-  it('lists the five public prefixes the story names, in order', () => {
-    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual(['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_']);
+  it('lists the public prefixes, in order', () => {
+    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual([
+      'NEXT_PUBLIC_',
+      'NUXT_PUBLIC_',
+      'VITE_',
+      'GATSBY_',
+      'PUBLIC_',
+      'REACT_APP_',
+      'NG_APP_',
+    ]);
   });
 });
 
@@ -207,6 +215,9 @@ describe('clientExposedPrefix', () => {
     ['next_public_x'],
     ['VITE'],
     ['XPUBLIC_X'],
+    ['MY_REACT_APP_X'],
+    ['REACT_APP'],
+    ['NG_APP'],
     [''],
   ])('finds none in %p', (key) => {
     expect(clientExposedPrefix(key)).toBeUndefined();
@@ -237,6 +248,8 @@ describe('emptyValueError', () => {
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe('The value for API_TOKEN is empty. A secret needs a non-empty value; nothing was changed.');
+    expect(error.message).toBe(
+      'The value for API_TOKEN is empty. A secret needs a non-empty value; nothing was changed.',
+    );
   });
 });

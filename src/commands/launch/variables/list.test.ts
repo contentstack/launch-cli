@@ -1,6 +1,6 @@
 import { REDACTED } from '../../../core/redact';
 import type { UxLike } from '../../../core/prompt';
-import { LaunchApiError } from '../../../transport/errors';
+import { LaunchApiError, refusalError } from '../../../transport/errors';
 import VariablesList from './list';
 
 function refused(status: number, message: string): LaunchApiError {
@@ -109,7 +109,10 @@ describe('launch:variables:list', () => {
       { environmentVariables: [{ key: 'A', value: 'a1' }] },
       { ...RESOLVED, limit: 1, skip: 1 },
       undefined,
-      async () => [{ key: 'S1', updatedAt: undefined }, { key: 'S2', updatedAt: undefined }],
+      async () => [
+        { key: 'S1', updatedAt: undefined },
+        { key: 'S2', updatedAt: undefined },
+      ],
     );
 
     await command.run();
@@ -133,9 +136,7 @@ describe('launch:variables:list', () => {
 
     expect(lines[3]).toContain('A');
     expect(lines[lines.length - 2]).toBe('Showing 1-1 of 1');
-    expect(lines[lines.length - 1]).toBe(
-      `\u001b[33m${FORBIDDEN}\u001b[39m`,
-    );
+    expect(lines[lines.length - 1]).toBe(`\u001b[33m${FORBIDDEN}\u001b[39m`);
     expect(lines.join('\n')).not.toContain('never-printed-abc');
   });
 
@@ -159,14 +160,37 @@ describe('launch:variables:list', () => {
 
     await command.run();
 
-    expect(lines).toEqual([
-      'No records found.',
-      FORBIDDEN,
-    ]);
+    expect(lines).toEqual(['No records found.', FORBIDDEN]);
   });
 
   it('fails when the secrets read is answered with a status other than 403 or 404', async () => {
     const failure = refused(500, 'The secrets read failed.');
+    const { command, lines } = commandUnderTest(
+      { environmentVariables: [{ key: 'A', value: 'a1' }] },
+      undefined,
+      undefined,
+      async () => Promise.reject(failure),
+    );
+
+    await expect(command.run()).rejects.toBe(failure);
+    expect(lines).toEqual([]);
+  });
+
+  it.each([[429], [503]])('fails when the secrets read is answered with a %i', async (status) => {
+    const failure = refused(status, 'The secrets read failed.');
+    const { command, lines } = commandUnderTest(
+      { environmentVariables: [{ key: 'A', value: 'a1' }] },
+      undefined,
+      undefined,
+      async () => Promise.reject(failure),
+    );
+
+    await expect(command.run()).rejects.toBe(failure);
+    expect(lines).toEqual([]);
+  });
+
+  it('fails with a session-expired 403 from the secrets read and prints no table', async () => {
+    const failure = refusalError(403, { error_message: 'The access token is invalid or expired' }, {});
     const { command, lines } = commandUnderTest(
       { environmentVariables: [{ key: 'A', value: 'a1' }] },
       undefined,
@@ -193,7 +217,13 @@ describe('launch:variables:list', () => {
 
   it('applies limit and skip to the variables and numbers the footer from skip', async () => {
     const { command, lines } = commandUnderTest(
-      { environmentVariables: [{ key: 'A', value: 'a1' }, { key: 'B', value: 'b1' }, { key: 'C', value: 'c1' }] },
+      {
+        environmentVariables: [
+          { key: 'A', value: 'a1' },
+          { key: 'B', value: 'b1' },
+          { key: 'C', value: 'c1' },
+        ],
+      },
       { ...RESOLVED, limit: 1, skip: 1 },
     );
 

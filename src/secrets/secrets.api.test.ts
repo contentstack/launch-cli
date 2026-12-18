@@ -50,13 +50,16 @@ describe('secretsPath', () => {
     expect(resolved.startsWith(`/projects/${PROJECT}/environments/${ENVIRONMENT}/secrets/`)).toBe(true);
   });
 
-  it.each([['API_TOKEN'], ['a.b'], ['...'], ['.env']])('keeps the ordinary key %j inside the prefix after URL resolution', (key) => {
-    const path = secretsPath(SCOPE, key);
+  it.each([['API_TOKEN'], ['a.b'], ['...'], ['.env']])(
+    'keeps the ordinary key %j inside the prefix after URL resolution',
+    (key) => {
+      const path = secretsPath(SCOPE, key);
 
-    expect(new URL(path, 'https://launch.example.test').pathname).toBe(
-      `/projects/${PROJECT}/environments/${ENVIRONMENT}/secrets/${encodeURIComponent(key)}`,
-    );
-  });
+      expect(new URL(path, 'https://launch.example.test').pathname).toBe(
+        `/projects/${PROJECT}/environments/${ENVIRONMENT}/secrets/${encodeURIComponent(key)}`,
+      );
+    },
+  );
 
   it('turns a slash in a key into %2F so it cannot open a second segment', () => {
     const path = secretsPath(SCOPE, 'a/../b');
@@ -180,14 +183,13 @@ describe('SecretsApi.remove', () => {
   });
 
   it.each([
-    [404, 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.NOT_FOUND', 'No secret with that key exists in this environment.'],
+    [
+      404,
+      'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.NOT_FOUND',
+      'No secret with that key exists in this environment.',
+    ],
     [404, 'launch.SOMETHING.ELSE', 'The project, the environment or the secret was not found.'],
     [403, 'launch.RBAC.FORBIDDEN', 'Permission is needed to change the secrets of this environment.'],
-    [
-      409,
-      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE',
-      "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. Run the command again.",
-    ],
   ])('words a %i with code %s in write context', async (status, code, message) => {
     const { client } = fakeRestClient(async () => {
       throw parseErrorEnvelope(status, { errors: [{ code, message: 'raw' }] }, SECRETS_ERROR_MESSAGES);

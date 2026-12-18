@@ -1,7 +1,5 @@
-import { LaunchError } from '../core/errors';
-import { REDACTED, withEveryString } from '../core/redact';
-import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError, LaunchNetworkError } from '../transport/errors';
-import type { ApiErrorEntry, ErrorMessages } from '../transport/errors';
+import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError } from '../transport/errors';
+import type { ErrorMessages } from '../transport/errors';
 
 const ERROR_CODE_NAMESPACE = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
 
@@ -14,12 +12,7 @@ const SCOPE_NOT_FOUND_CODE = 'launch.ENVIRONMENT.NOT_FOUND';
 const PROJECT_NOT_FOUND_CODE = 'launch.PROJECT.NOT_FOUND';
 
 export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
-  [`${ERROR_CODE_NAMESPACE}.KEY.CONFLICT`]: 'A secret or a variable with that key already exists in this environment.',
   [`${ERROR_CODE_NAMESPACE}.KEY.NOT_FOUND`]: 'No secret with that key exists in this environment.',
-  [`${ERROR_CODE_NAMESPACE}.VALUE.MULTILINE`]: 'A secret value must be a single line.',
-  'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE':
-    "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. " +
-    'Run the command again.',
   [SCOPE_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
   [PROJECT_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
   [READ_NOT_AVAILABLE_CODE]: 'Secrets are not available for this environment.',
@@ -64,16 +57,6 @@ const WRITE_MESSAGES: ErrorMessages = {
   [WRITE_NOT_FOUND_CODE]: 'The project, the environment or the secret was not found.',
 };
 
-function withoutValue(text: string, value: string): string {
-  return [value, value.trim()]
-    .filter((form) => form !== '')
-    .reduce((redacted, form) => redacted.split(form).join(REDACTED), text);
-}
-
-function redactedEntry(entry: ApiErrorEntry, value: string): ApiErrorEntry {
-  return entry.message === undefined ? entry : { ...entry, message: withoutValue(entry.message, value) };
-}
-
 function reworded(error: LaunchApiError): LaunchApiError {
   if (error.status === 403) {
     return error.message === SESSION_TIMED_OUT_MESSAGE ? error : recoded(error, WRITE_FORBIDDEN_CODE, WRITE_MESSAGES);
@@ -86,32 +69,6 @@ function reworded(error: LaunchApiError): LaunchApiError {
   return error;
 }
 
-export function asWriteFailure(error: unknown, value: string): unknown {
-  if (error instanceof LaunchApiError) {
-    const { status, errors, rawErrors, enveloped, message } = reworded(error);
-
-    if (message === SESSION_TIMED_OUT_MESSAGE) {
-      return error;
-    }
-
-    return new LaunchApiError(
-      status,
-      errors.map((entry) => redactedEntry(entry, value)),
-      WRITE_MESSAGES,
-      rawErrors.map((raw) => withEveryString(raw, (text) => withoutValue(text, value))),
-      enveloped,
-    );
-  }
-
-  if (error instanceof LaunchNetworkError) {
-    return new LaunchNetworkError(withoutValue(error.message, value), undefined, error.retryable);
-  }
-
-  if (error instanceof LaunchError || !(error instanceof Error)) {
-    return error;
-  }
-
-  const redacted = withoutValue(error.message, value);
-
-  return redacted === error.message ? error : new Error(redacted);
+export function asWriteFailure(error: unknown): unknown {
+  return error instanceof LaunchApiError ? reworded(error) : error;
 }
