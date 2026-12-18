@@ -24,8 +24,12 @@ const TIMEOUT_WORDING: Record<StdinContent, { arrived: string; hint: string }> =
 export class SecretInputTimeoutError extends LaunchError {
   readonly exitCode = EXIT_RUNTIME;
 
-  constructor(seconds: number, content: StdinContent = 'value') {
-    const { arrived, hint } = TIMEOUT_WORDING[content];
+  constructor(seconds: number, content: StdinContent = 'value', pipeExample?: string) {
+    const { arrived, hint: defaultHint } = TIMEOUT_WORDING[content];
+    const hint =
+      pipeExample === undefined
+        ? defaultHint
+        : `Pipe the value in, for example: printf '%s' "$TOKEN" | csdx ${pipeExample}`;
 
     super(
       `${arrived} on standard input within ${seconds} ${seconds === 1 ? 'second' : 'seconds'}, ` +
@@ -53,11 +57,15 @@ export const DEFAULT_SECRET_IO: SecretValueIo = {
 
 const MS_PER_SECOND = 1000;
 
-export function readWithin(io: SecretValueIo, content: StdinContent = 'value'): Promise<string> {
+export function readWithin(
+  io: SecretValueIo,
+  content: StdinContent = 'value',
+  pipeExample?: string,
+): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
       io.closeStdin();
-      reject(new SecretInputTimeoutError(Math.ceil(io.stdinTimeoutMs / MS_PER_SECOND), content));
+      reject(new SecretInputTimeoutError(Math.ceil(io.stdinTimeoutMs / MS_PER_SECOND), content, pipeExample));
     }, io.stdinTimeoutMs);
 
     io.readStdin(() => clearTimeout(timer)).then(
