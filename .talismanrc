@@ -248,7 +248,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: a1575eb16b8ad1687376321d19571ec07f16319519589ae2ce54d9e72e39c590
+  checksum: 77b4dff66c299ddf43c26ac2d697cb71f78eab24e883fb22c1dabeddffd2e872
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -295,7 +295,7 @@ fileignoreconfig:
 - filename: test/integration/projects-list-command.test.ts
   checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
-  checksum: dd47bf728e50c1cd0f4f22b20510548e554d7294c4500e9d85a29511a00a0c92
+  checksum: 67b804d3b2cdaf82bd4b596eb6ff52f369c26ad66852af7c547d89eac378cf37
 - filename: src/functions/function.errors.ts
   checksum: 7ce0432a86b5996bd0180e68a10fc7f7e87f9da7ff0137bf2208eca24b0e1a90
 - filename: src/transport/proxy.test.ts
@@ -307,7 +307,7 @@ fileignoreconfig:
 - filename: src/core/errors.test.ts
   checksum: 8945930ce1a497a6bdfd78fd63482b8cf309429ba85790e98f5224dcef268e00
 - filename: src/functions/contentfly.test.ts
-  checksum: 946ec05589897e37f2eee30acb9f8bc4934d77b8cdaa7b7b0846489b3f977c88
+  checksum: 76261c5da95d8b96351f441ffdd4bda74231ae80debf4b98a54d4f763c4e2c35
 - filename: src/functions/function.errors.test.ts
   checksum: 51baafb4e947492e367cc73f9e66cd8e1147d900ec67ad1719160a20387e91ef
 - filename: src/transport/errors.test.ts
@@ -345,7 +345,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: ad7ae570dc1d3ec725f3e8109903c95e0f1d61fc874f14788ad8051b27bc5f27
+  checksum: 11383bef10fbc7aaf89980a78c841e8bad20400f0e94dbcaec298eb4881c899b
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
