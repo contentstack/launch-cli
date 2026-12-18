@@ -1344,6 +1344,8 @@ describe('ProjectCreator on the FileUpload path', () => {
       buffer: { length: MAX_UPLOAD_BYTES + 1 } as Buffer,
       entries: ['index.html'],
       skippedLinks: [],
+      excluded: [],
+      tokenWarnings: [],
     });
     const { creator, calls, asked } = harness({ isTTY: true, answers: ['FileUpload'] });
 
@@ -1401,6 +1403,8 @@ describe('ProjectCreator on the FileUpload path', () => {
       buffer: { length: MAX_UPLOAD_BYTES + 1 } as Buffer,
       entries: ['index.html'],
       skippedLinks: [],
+      excluded: [],
+      tokenWarnings: [],
     });
     const { creator, printed } = harness();
 

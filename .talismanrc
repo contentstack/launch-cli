@@ -4,7 +4,7 @@ fileignoreconfig:
 - filename: src/transport/proxy-config.test.ts
   checksum: 12694bdeb477685cf7bfca0b47050dcb324278040ceed3de08ff3d0ca01a990c
 - filename: src/uploads/upload.archive.test.ts
-  checksum: 3fa70c1ce23e7058a023ee0106eb5fcc495d410871d90d2b42caa0e1588806b0
+  checksum: 80576e315098fd278864663132c1489e8151f1a8681186cb81cefc89faa86ef9
 - filename: .husky/pre-commit
   checksum: 3218c6bfcee49d16217ea6d6348845cf242c9a69f90e3404570e17c9b0bd6940
 - filename: .husky/pre-push
@@ -100,7 +100,7 @@ fileignoreconfig:
   allowed_patterns:
     - "formFieldKey"
 - filename: src/projects/project.create.test.ts
-  checksum: 9a725df8397cafaff280ac4e604e5f668aa861e6643c07fb25888b0919abe3a1
+  checksum: cf51198bc8cdec02775fb8dc0caf944b5983081b2832b9ca59c3e2d517bbf23b
   allowed_patterns:
     - "'SECRET=hunter2'"
     - "formFieldKey"
@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 5af7fdf776901193237f94b32c42f5a35b789f91ddddd533bf10f59c86b5f143
+  checksum: 2a2d7af02e204369818360a04b40b65b36cddbf61a25cf7047ca2583b0fb26aa
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 0e99092e652d17841e9b7afee454c5cfbb195f4120917c87900ec4564488ee1d
+  checksum: c9e9d19d7b0d58744136f12f8fb552cb1e49c98c6693aa49b7f147c52c2299df
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
@@ -454,7 +454,7 @@ fileignoreconfig:
 - filename: src/deployments/deployment.presenter.test.ts
   checksum: e58d6ee3dd2ac560e94bf513a8561160c170cc7b973003c433f7a57538efdb13
 - filename: test/integration/deployments-create.test.ts
-  checksum: 282c1a34ec42284c7bdc90be84f73d22e533b9f3f1729dd3f7f869bfd5252100
+  checksum: c23313ba61c0105e83d7d73e5cb6ee74bbc6cf1413a9c1d81151df50377e11ba
 - filename: src/deployments/deployment.watcher.test.ts
   checksum: b04213c987716247cfb4f1ccac37ba96f0c9a73b4564bd45b4da8ee5def0b9ca
 - filename: src/deployments/deployment.create.ts
@@ -517,6 +517,8 @@ fileignoreconfig:
   checksum: 7ac1c17506229e57a7fc897b42cb91c77a121e5dd543ae27fd99009c0ceb764f
 - filename: src/git/types.ts
   checksum: a05f6f08232a1e9ff32f37c695dd91494e0a7d2206871a1754eced6f07a51dc1
+- filename: src/uploads/upload.archive.ts
+  checksum: bd07461ec71a19c62658b7eff3085e29085dd752bc7435e1aac3211ff4574ebb
 - filename: src/secrets/secrets.api.ts
   checksum: 97726c06d37466fc18eddf8581e814ca9f981af507cb31b8065a4fe6e89ffc6d
 - filename: src/secrets/secret.rules.test.ts

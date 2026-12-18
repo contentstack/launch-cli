@@ -17,3 +17,22 @@ export function skippedLinkLines(skippedLinks: readonly SkippedLink[]): string[]
     return paths.length === 0 ? [] : [`Skipping ${paths.length} ${SKIPPED_LINK_WORDING[reason]}: ${paths.join(', ')}`];
   });
 }
+
+export function excludedPathLines(excluded: readonly string[]): string[] {
+  if (excluded.length === 0) {
+    return [];
+  }
+
+  const topLevel = [...new Set(excluded.map((path) => path.split('/')[0]))].sort();
+
+  return [`Leaving out ${excluded.length} blocked path(s): ${topLevel.join(', ')}`];
+}
+
+const TOKEN_WARNING_ADVICE =
+  'Remove it and set the value as a Launch environment variable, then reference it as ${VAR} in the file.';
+
+export function tokenWarningLines(tokenWarnings: readonly string[]): string[] {
+  return tokenWarnings.map(
+    (path) => `Warning: ${path} holds a literal token and will be uploaded. ${TOKEN_WARNING_ADVICE}`,
+  );
+}

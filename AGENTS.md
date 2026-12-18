@@ -1104,11 +1104,27 @@ command - `logs:get` for a failed deployment, `deployments:get` for a wait that 
 followed, `deployments:list` when no deployment was found - with its scope already filled in. It exits
 **1**, not 2: nothing about the invocation was wrong.
 
-**The FileUpload archive.** `src/uploads/upload.archive.ts` owns the exclusion list
-(`node_modules`, `.git`, `.env`, `.env.local`, `.next`, `logs`, `.vscode`, `.cs-launch.json`) and
-applies it at **every** depth, except `logs`, which is left out only at the root (the folder V1
-wrote its log files to, which the archive still leaves out) because a nested `logs/` is source such as a Next.js route. A `.zip` file at the root
-is also left out, as V1 did. Each file keeps its permissions, so an executable script stays
+**The FileUpload archive.** `src/uploads/upload.archive.ts` owns the exclusion list (`UPLOAD_EXCLUDED_NAMES`,
+the CL-9562 blocked list shared with the V1 line, CL-9617) and applies it at **every** depth, to the relative path
+of each entry. An entry is an exact name (`node_modules`, `.env`), a glob matching one segment (`.env.*`, `.*.swp`,
+`.pnp.*`, `*.tfstate`), or a multi-segment path matching consecutive segments (`.yarn/cache`, `.config/gcloud`,
+`.docker/config.json`); `*` stays inside one segment, matching is case-sensitive and a segment that only contains a
+blocked name (`venv-setup/`, `environment.html`, `.envrc`) is kept. `ROOT_ONLY_EXCLUDED_NAMES` (`logs`, `*.zip`) match
+only at the root: `logs` is the folder V1 wrote its log files to, which the archive still leaves out, while a nested
+`logs/` is source such as a Next.js route, and a nested `.zip` is kept. `.cs-launch.json` is on the list. The package-manager
+config the deployment agent's install reads (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml`, `.pnpmfile.cjs`) and
+`.gitignore` are never on it, and neither are the root `launch.json` and `functions/`; `.env` and every `.env.*` are, so a
+value a build reads from one has to be a Launch environment variable. `archiveDirectory` returns the left-out entries as
+`excluded` (a left-out folder is one entry, sorted by code unit, never its files), and `tokenWarnings`: the sorted paths
+of the `.npmrc` and `.yarnrc.yml` files that will be zipped and assign `_authToken`, `_auth`, `_password`,
+`npmAuthToken` or `npmAuthIdent` a non-empty value that is not an environment reference: a value with no `${`, or one whose
+`${NAME:-literal}` / `${NAME-literal}` form carries a literal fallback, counts. A comment line, a trailing `# comment`, and an
+empty value (`''`, `""`, `~` or `null`) do not; the archive reads the file and never returns, prints or logs the token. `FolderUploader` prints
+`Leaving out <N> blocked path(s): <top-level paths>` (`excludedPathLines`, each first segment once, sorted), then the
+skipped-link lines, then `Warning: <path> holds a literal token ...` per file (`tokenWarningLines`), all after
+`Preparing zip file...` and before the size refusal, so a refused archive still says what it left out. The README section
+`What a file upload leaves out of the zip` lists every entry, and `test/guards/upload-exclusions-documented.test.ts` fails
+naming any entry the README misses. Each file keeps its permissions, so an executable script stays
 executable. It also leaves out the file `--config` named when
 that file lives inside the data dir, compared after path resolution, so a config kept under another
 name is not deployed with the site, and it compares that path (the file's own location and its real
