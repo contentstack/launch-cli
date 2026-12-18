@@ -1,5 +1,9 @@
-import { randomInt, randomUUID } from 'node:crypto';
+const WORDS = ['amber', 'basil', 'cedar', 'dune', 'ember', 'fjord', 'grove', 'harbor', 'iris', 'juniper'];
 
+let issued = 0;
+
+/** A static placeholder for a write-only value in tests, distinct on every call and not random. */
 export function gluedValue(): string {
-  return `${randomInt(10)}${randomUUID()}`;
+  issued += 1;
+  return `dummy-${WORDS[issued % WORDS.length]}-${issued}-placeholder`;
 }

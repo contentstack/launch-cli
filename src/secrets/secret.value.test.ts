@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import { UsageError } from '../core/errors';
@@ -131,7 +130,7 @@ describe('readWithin', () => {
 
 describe('readSecretValue', () => {
   it('asks a masked prompt that names the key, and reads no stdin, on a terminal', async () => {
-    const value = randomUUID();
+    const value = gluedValue();
     const { services, prompts } = servicesOf(true, value);
     const { io } = ioOf(async () => {
       throw new Error('stdin must not be read');
@@ -143,7 +142,7 @@ describe('readSecretValue', () => {
   });
 
   it('reads standard input, and prompts for nothing, when there is no terminal', async () => {
-    const value = randomUUID();
+    const value = gluedValue();
     const { services, prompts } = servicesOf(false);
     const { io } = ioOf(async () => value);
 
@@ -200,7 +199,7 @@ describe('readSecretValue', () => {
   });
 
   it('asks the prompt it is given instead of the default one on a terminal', async () => {
-    const value = randomUUID();
+    const value = gluedValue();
     const { services, prompts } = servicesOf(true, value);
     const { io } = ioOf(async () => 'unused');
 
@@ -249,7 +248,7 @@ describe('DEFAULT_SECRET_IO', () => {
   });
 
   it('reads the piped stream of the process', async () => {
-    const value = randomUUID();
+    const value = gluedValue();
     const stream = Readable.from([`${value}\n`]);
     const original = Object.getOwnPropertyDescriptor(process, 'stdin');
 

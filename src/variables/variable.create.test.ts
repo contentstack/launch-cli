@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { CancelledError, UsageError } from '../core/errors';
 import type { UxLike } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
@@ -390,7 +390,7 @@ describe('variable create', () => {
   });
 
   it('keeps every key of --from-stack, the delivery token included, a variable when --secret is passed too', async () => {
-    const stackToken = randomBytes(16).toString('hex');
+    const stackToken = gluedValue();
     const value = gluedValue();
     const { services, io } = fakes({
       answers: { 'Value for A': value },
