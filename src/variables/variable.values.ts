@@ -9,7 +9,7 @@ export interface ValueDeps {
   readStdin(): Promise<string>;
 }
 
-function promptMessage(key: string, position: number, total: number): string {
+export function promptMessage(key: string, position: number, total: number): string {
   return total > 1 ? `Value for ${key} (${position}/${total})` : `Value for ${key}`;
 }
 

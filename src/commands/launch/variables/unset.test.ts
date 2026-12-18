@@ -10,6 +10,7 @@ interface Harness {
   yes?: boolean;
   key?: string[];
   updateFails?: Error;
+  secrets?: string[];
 }
 
 function commandUnderTest(harness: Harness) {
@@ -17,6 +18,7 @@ function commandUnderTest(harness: Harness) {
   const inquired: unknown[] = [];
   const calls: string[] = [];
   const updates: unknown[] = [];
+  const removals: unknown[] = [];
   const ux: UxLike = {
     print: (message: string) => {
       lines.push(message);
@@ -48,6 +50,16 @@ function commandUnderTest(harness: Harness) {
             return { name: 'staging', environmentVariables: [{ key: 'API_KEY', value: 'never-printed-value' }, { key: 'DEBUG', value: 'x' }] };
           },
         },
+        secrets: {
+          list: async () => {
+            calls.push('list');
+            return (harness.secrets ?? []).map((key) => ({ key, updatedAt: undefined }));
+          },
+          remove: async (params: unknown) => {
+            calls.push('remove');
+            removals.push(params);
+          },
+        },
         variables: {
           patch: async (params: unknown) => {
             calls.push('patch');
@@ -62,7 +74,7 @@ function commandUnderTest(harness: Harness) {
     },
   });
 
-  return { command, lines, inquired, calls, updates };
+  return { command, lines, inquired, calls, updates, removals };
 }
 
 describe('launch:variables:unset', () => {
@@ -78,6 +90,33 @@ describe('launch:variables:unset', () => {
     expect(updates).toEqual([{ ...SCOPE, unset: ['API_KEY'] }]);
     expect(lines).toEqual(['✔ Variable API_KEY removed from the "staging" environment.']);
     expect(lines.join('')).not.toContain('never-printed-value');
+  });
+
+  it('confirms once for a variable and a secret, patches the variable and deletes the secret', async () => {
+    const { command, lines, inquired, calls, updates, removals } = commandUnderTest({
+      answer: true,
+      key: ['API_KEY', 'DB_PASSWORD'],
+      secrets: ['DB_PASSWORD'],
+    });
+
+    await command.run();
+
+    expect(inquired).toEqual([
+      {
+        type: 'confirm',
+        name: 'confirm',
+        message:
+          'Are you sure you want to remove the variable API_KEY and the secret DB_PASSWORD from the "staging" environment?',
+        default: false,
+      },
+    ]);
+    expect(calls).toEqual(['get', 'list', 'patch', 'remove']);
+    expect(updates).toEqual([{ ...SCOPE, unset: ['API_KEY'] }]);
+    expect(removals).toEqual([{ ...SCOPE, key: 'DB_PASSWORD' }]);
+    expect(lines).toEqual([
+      '✔ Variable API_KEY removed from the "staging" environment.',
+      '✔ Secret DB_PASSWORD removed from the "staging" environment.',
+    ]);
   });
 
   it('skips the question when --yes was passed', async () => {
@@ -118,6 +157,21 @@ describe('launch:variables:unset', () => {
     expect(error.oclif?.exit).toBe(3);
     expect(updates).toEqual([]);
     expect(lines).toEqual(['Variables API_KEY, DEBUG not removed.']);
+  });
+
+  it('words a declined secret as a secret, not as a variable, and exits 3 without deleting it', async () => {
+    const { command, lines, updates, removals } = commandUnderTest({
+      answer: false,
+      key: ['DB_PASSWORD'],
+      secrets: ['DB_PASSWORD'],
+    });
+
+    const error = (await command.run().catch((thrown: unknown) => thrown)) as { oclif?: { exit?: number } };
+
+    expect(error.oclif?.exit).toBe(3);
+    expect(updates).toEqual([]);
+    expect(removals).toEqual([]);
+    expect(lines).toEqual(['Secret DB_PASSWORD not removed.']);
   });
 
   it('exits 2 naming --yes without asking or writing when there is no terminal', async () => {

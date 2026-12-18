@@ -1,39 +1,78 @@
 import { pageOfVariables } from './variable.page';
 
-const THREE = [{ key: 'A' }, { key: 'B' }, { key: 'C' }];
+const VARIABLES = [{ key: 'A', value: 'never-printed-a' }, { key: 'B', value: 'never-printed-b' }];
+const SECRETS = [
+  { key: 'S1', updatedAt: '2026-12-03T07:53:26.577Z' },
+  { key: 'S2', updatedAt: undefined },
+  { key: 'S3', updatedAt: undefined },
+];
 
 describe('variable page', () => {
-  it('returns the window starting at skip and holding at most limit variables with the total count', () => {
-    const page = pageOfVariables(THREE, 1, 1);
+  it('lists the variables first and then the secrets, counting both', () => {
+    const page = pageOfVariables(VARIABLES, SECRETS, 100, 0);
 
-    expect(page).toEqual({ variables: [{ key: 'B' }], pagination: { count: 3, limit: 1, skip: 1 } });
+    expect(page.rows.map((row) => `${row.type}:${row.key}`)).toEqual([
+      'variable:A',
+      'variable:B',
+      'secret:S1',
+      'secret:S2',
+      'secret:S3',
+    ]);
+    expect(page.pagination).toEqual({ count: 5, limit: 100, skip: 0 });
   });
 
-  it('returns every variable when limit is exactly the number held', () => {
-    expect(pageOfVariables(THREE, 3, 0).variables).toEqual(THREE);
+  it('returns only the variables when the limit stops at the boundary', () => {
+    const page = pageOfVariables(VARIABLES, SECRETS, 2, 0);
+
+    expect(page.rows).toEqual([{ type: 'variable', key: 'A' }, { type: 'variable', key: 'B' }]);
+    expect(page.pagination).toEqual({ count: 5, limit: 2, skip: 0 });
   });
 
-  it('returns the remainder when limit runs past the end', () => {
-    expect(pageOfVariables(THREE, 100, 2).variables).toEqual([{ key: 'C' }]);
+  it('crosses from the last variable into the first secret', () => {
+    const page = pageOfVariables(VARIABLES, SECRETS, 2, 1);
+
+    expect(page.rows).toEqual([
+      { type: 'variable', key: 'B' },
+      { type: 'secret', key: 'S1', updatedAt: '2026-12-03T07:53:26.577Z' },
+    ]);
+    expect(page.pagination).toEqual({ count: 5, limit: 2, skip: 1 });
+  });
+
+  it('returns only secrets once skip passes every variable', () => {
+    const page = pageOfVariables(VARIABLES, SECRETS, 10, 2);
+
+    expect(page.rows.map((row) => row.type)).toEqual(['secret', 'secret', 'secret']);
+    expect(page.pagination).toEqual({ count: 5, limit: 10, skip: 2 });
   });
 
   it('returns nothing when skip equals the number held, still reporting the total', () => {
-    expect(pageOfVariables(THREE, 10, 3)).toEqual({ variables: [], pagination: { count: 3, limit: 10, skip: 3 } });
+    expect(pageOfVariables(VARIABLES, SECRETS, 10, 5)).toEqual({
+      rows: [],
+      pagination: { count: 5, limit: 10, skip: 5 },
+    });
   });
 
   it('returns nothing when skip is past the end', () => {
-    expect(pageOfVariables(THREE, 10, 99).variables).toEqual([]);
+    expect(pageOfVariables(VARIABLES, SECRETS, 10, 99).rows).toEqual([]);
   });
 
-  it('returns nothing and a zero count when the environment holds no variables', () => {
-    expect(pageOfVariables([], 100, 0)).toEqual({ variables: [], pagination: { count: 0, limit: 100, skip: 0 } });
+  it('pages variables alone and secrets alone', () => {
+    expect(pageOfVariables(VARIABLES, [], 1, 1).rows).toEqual([{ type: 'variable', key: 'B' }]);
+    expect(pageOfVariables([], SECRETS, 1, 2).rows).toEqual([{ type: 'secret', key: 'S3', updatedAt: undefined }]);
   });
 
-  it('does not alter the list it was given', () => {
-    const held = [...THREE];
+  it('returns nothing and a zero count when the environment holds neither', () => {
+    expect(pageOfVariables([], [], 100, 0)).toEqual({ rows: [], pagination: { count: 0, limit: 100, skip: 0 } });
+  });
 
-    pageOfVariables(held, 1, 1);
+  it('keeps a variable value out of its row and does not alter the lists it was given', () => {
+    const variables = [...VARIABLES];
+    const secrets = [...SECRETS];
 
-    expect(held).toEqual(THREE);
+    const page = pageOfVariables(variables, secrets, 100, 0);
+
+    expect(JSON.stringify(page)).not.toContain('never-printed');
+    expect(variables).toEqual(VARIABLES);
+    expect(secrets).toEqual(SECRETS);
   });
 });

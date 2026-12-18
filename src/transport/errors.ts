@@ -101,6 +101,7 @@ export class LaunchApiError extends LaunchError {
   readonly code: string;
   readonly errors: ApiErrorEntry[];
   readonly rawErrors: readonly unknown[];
+  readonly enveloped: boolean;
 
   constructor(
     status: number,
@@ -125,6 +126,7 @@ export class LaunchApiError extends LaunchError {
     this.code = primary?.code ?? 'launch.UNKNOWN';
     this.errors = errors;
     this.rawErrors = rawErrors;
+    this.enveloped = enveloped;
   }
 }
 
