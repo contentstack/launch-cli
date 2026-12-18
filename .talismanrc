@@ -18,7 +18,7 @@ fileignoreconfig:
 - filename: src/core/failure.test.ts
   checksum: 98ce2e3fbb4f6730cd7e295ec753d083f8483ff2c47bbde148f69dcc10771327
 - filename: test/integration/retired-commands.test.ts
-  checksum: a0ce7b30ce64633d8dede7aa467f92e6228c088ab9e20c459aa3185a984733f2
+  checksum: a309c0b4e2d0e5b18f8a425f764088c70a27ee60606df3e959a348f112e1c738
 - filename: test/integration/manage-base-path.test.ts
   checksum: 79eb9ad420ea47d5bee8045d812c45b010bbeeafcaf5f85d11653140b0cd0db1
 - filename: src/transport/rest-client.ts
@@ -380,7 +380,7 @@ fileignoreconfig:
 - filename: src/variables/variable.files.test.ts
   checksum: 2ca8a08a0c2895a2026fd87386a2669394cfef901b631876e5da40d8e3c8129f
 - filename: src/variables/variable.inputs.test.ts
-  checksum: a8da4cc9157b94d9cb4fa4f5c211f785e3889b58b2ad78023b2e20ecf67e35ce
+  checksum: 47a65a47f570606581ebf93ed6ded9054712280142655835b6f402e5ba33692a
 - filename: src/variables/variable.inputs.ts
   checksum: 1d44e6482f6d3bbe34f82c0c81ea57a3e4bd099f9ea90c680eccb908035a0f00
 - filename: src/variables/variable.merge.test.ts
@@ -432,7 +432,7 @@ fileignoreconfig:
 - filename: test/integration/variables-list.test.ts
   checksum: 10926e0de11c324cbf29e7e920be0da6c12fa965a9fa5efc2439fad3d5fad771
 - filename: test/integration/variables-set-unset.test.ts
-  checksum: 113d043f78b92749b6173d9324e69d441edc8768bdc893e9c850d05b378ddff6
+  checksum: c45f63eb0a87bd3a15309ce60b3e6815495d263822797a7d3f7f440fbbbbb3b1
 - filename: test/fixtures/deployments-list.json
   checksum: 2f10f24dc0ceb8e85f5201b7c1530c0c540c044ef50b732cc29e07289112316e
 - filename: test/integration/deployments-get.test.ts
@@ -534,7 +534,7 @@ fileignoreconfig:
 - filename: src/commands/launch/variables/set.ts
   checksum: 7331290d4f4fa94f4d24f7399a33f0dbf715ee90efa061bdf7c39bae3e9db042
 - filename: src/variables/variable.rules.test.ts
-  checksum: 88e5e98a79584302390e97d65369616644653bbb9f74f6c6ddb38eaf7783b9af
+  checksum: 65c5a9f71762deb96fc1bb1f974a8d3df8448eea65d96cedf4345d5ee3c34113
 - filename: src/variables/variable.rules.ts
   checksum: f87e18ed22a3eef31c997e0b3daf49547a56cea35dc3e278c000e7d5f6402cf0
 - filename: src/variables/variable.secrets.ts
