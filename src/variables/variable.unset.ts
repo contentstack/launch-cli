@@ -2,7 +2,7 @@ import { UsageError } from '../core/errors';
 import type { ServiceContext } from '../core/service-context';
 import { styled } from '../core/style';
 import type { EnvironmentParams } from '../environments/environments.api';
-import { LaunchApiError } from '../transport/errors';
+import { LaunchApiError, isForbiddenOrMissing } from '../transport/errors';
 import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError, notSetError } from './variable.errors';
 import { kindsOf, unsetVariables } from './variable.writer';
 
@@ -37,7 +37,7 @@ export class VariableRemover {
 
   private readSecrets(scope: EnvironmentParams): Promise<{ key?: string }[]> {
     return this.services.api.secrets.list(scope).catch((error: unknown) => {
-      if (error instanceof LaunchApiError) {
+      if (isForbiddenOrMissing(error)) {
         return [];
       }
 
@@ -113,6 +113,10 @@ export class VariableRemover {
         stayed.push(key);
 
         if (!(error instanceof LaunchApiError)) {
+          if (!patched && answered(patchFailure.error)) {
+            ux.print(styled(`Variables were not removed: ${patchFailure.error.message}`, 'red', colour));
+          }
+
           throw new SecretsRemovalStoppedError({
             removed,
             failed: [...failed, ...stayed],

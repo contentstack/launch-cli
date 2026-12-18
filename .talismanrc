@@ -354,7 +354,7 @@ fileignoreconfig:
 - filename: test/integration/environments-create.test.ts
   checksum: 9f4605af6c8d57ad36bb7707f67e6f704e78529a4819097e22d02fcc96323f5d
 - filename: src/commands/launch/variables/list.test.ts
-  checksum: 7f9d9c0b3d2cde7a4fd8d6d5531031f2270fc1227e91440c68b752963742d66c
+  checksum: 4f1169282ee5e0c2380fe1ea7e642fe20f33dea08186dff79263ae7392921a06
 - filename: src/commands/launch/variables/set.test.ts
   checksum: 9b97ec79799a1a34ec6e5773999df527aebf210f0efbfad292a5bff6e129161c
 - filename: src/commands/launch/variables/unset.test.ts
@@ -412,7 +412,7 @@ fileignoreconfig:
 - filename: src/variables/variable.summary.ts
   checksum: 7cce5ddc0fc45da27ed94ef29af9660253d8e666cf806285081b01a7be6914f1
 - filename: src/variables/variable.unset.test.ts
-  checksum: 8bce52dd64a39e084dea76d4872db8d9f7924b99e72f099470a6b2389cf622e7
+  checksum: 9441ff320388e926cb9730518c1dbb95507ca4b4d39a3594a50011869b723ee3
 - filename: src/variables/variable.unset.ts
   checksum: 8832958ac277c39f4a76f88b6b3fc307f6f3046d5028ba58c61b1156e9d8c5dc
 - filename: src/variables/variable.values.test.ts
@@ -530,7 +530,7 @@ fileignoreconfig:
 - filename: src/core/secret-input.test.ts
   checksum: 009c487fe70cb4bdb2e24fd236252de4c84681e2c38aab46aef32fa7bfd3a9ea
 - filename: src/secrets/secrets.errors.test.ts
-  checksum: 498723c136b4c860ff9c36c82dbda372b7fd67ede0c607c5e49a87737f4c6b8f
+  checksum: b34c29a0a970726a4d986e593f8193cd29de6881d26172f31b9cab18c1b04b5a
 - filename: src/commands/launch/variables/set.ts
   checksum: 7331290d4f4fa94f4d24f7399a33f0dbf715ee90efa061bdf7c39bae3e9db042
 - filename: src/variables/variable.rules.test.ts

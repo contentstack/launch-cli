@@ -57,7 +57,7 @@ export class SecretsApi {
       orgUid: org,
       projectUid: project,
     }).catch((error: unknown) => {
-      throw asWriteFailure(error, '');
+      throw asWriteFailure(error);
     });
   }
 }
