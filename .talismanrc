@@ -302,7 +302,7 @@ fileignoreconfig:
 - filename: src/functions/cloud-functions.test.ts
   checksum: c3cfa80e31943ef307277f235f2577d7eba01f48e61fe5d22cf862900ad9dd7c
 - filename: src/functions/function.errors.ts
-  checksum: 7ce0432a86b5996bd0180e68a10fc7f7e87f9da7ff0137bf2208eca24b0e1a90
+  checksum: 033d2e360b0933652e7b7ed4ef0a98e8f00ba160d5bf6d133038b9d069edbcd8
 - filename: src/transport/proxy.test.ts
   checksum: 06db291bb40ec55774179b02e3e1a9644bbaa116ec511c163e8d6012aebb3868
 - filename: test/integration/project-upload-proxy.test.ts
@@ -314,7 +314,7 @@ fileignoreconfig:
 - filename: src/functions/contentfly.test.ts
   checksum: 946ec05589897e37f2eee30acb9f8bc4934d77b8cdaa7b7b0846489b3f977c88
 - filename: src/functions/function.errors.test.ts
-  checksum: 51baafb4e947492e367cc73f9e66cd8e1147d900ec67ad1719160a20387e91ef
+  checksum: cc5ef69e04fc3b7fd0e1a4fd46d2045c62fb059fa0c416eeefb5df038d6cbc2b
 - filename: src/transport/errors.test.ts
   checksum: 0aee13d3dec505124b1d4587e9bebc1dc067ded80a0214fd038be489cc8e5548
 - filename: src/transport/auth-strategy.ts
@@ -575,4 +575,10 @@ fileignoreconfig:
   checksum: e56af34be030b39b4c0529d35c4d081e41cd17009cb889ef3c03d97ad1d49b4f
 - filename: test/support/key-value.ts
   checksum: 032885867d121de097336a3eb651f6f50ad1dbb4a4604198eec6c6346c02301e
+- filename: src/functions/edge/launch-json-schema.ts
+  checksum: c9481f56431f041bc6215f096832ee2c4b0c32a6e25472e168c81a86120c7893
+- filename: src/functions/edge/launch-json.ts
+  checksum: f1a5d8a7bb0fe00f0cdbd31b6c2579fa7947f50b7290523cefcee749b1d10bc3
+- filename: src/functions/edge/launch-json.test.ts
+  checksum: 49f8e38463984bfb32ee4ee7d6aba36dff5b72deeb468f6d84c2f8ea812e0fb0
 version: "1.0"

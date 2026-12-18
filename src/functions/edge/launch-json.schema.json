@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "redirects": {
+      "description": "Allows you to respond with a redirect on source to destination",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/definitions/path"
+          },
+          "destination": {
+            "$ref": "#/definitions/path"
+          },
+          "statusCode": {
+            "description": "The status code. Must be one of 301, 302, 307 or 308. Reverts to 308 if unspecified.",
+            "type": "number",
+            "enum": [
+              301,
+              302,
+              307,
+              308
+            ]
+          },
+          "response": {
+            "$ref": "#/definitions/httpPayloadTransform"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rewrites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/definitions/path"
+          },
+          "destination": {
+            "$ref": "#/definitions/path"
+          },
+          "request": {
+            "$ref": "#/definitions/httpPayloadTransform"
+          },
+          "response": {
+            "$ref": "#/definitions/httpPayloadTransform"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cache": {
+      "description": "Allows you to specify caching-related configurations",
+      "type": "object",
+      "properties": {
+        "cachePriming": {
+          "description": "Allows you to specify URLs to pre-cache",
+          "type": "object",
+          "properties": {
+            "urls": {
+              "description": "List of URLs to pre-cache",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "urls"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "definitions": {
+    "path": {
+      "description": "The source or destination path",
+      "type": "string",
+      "maxLength": 512
+    },
+    "httpPayloadTransform": {
+      "description": "Make modifications to the request/response payload before returning it",
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "patternProperties": {
+            ".*": {
+              "description": "header values",
+              "type": "string",
+              "maxLength": 8190,
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

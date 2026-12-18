@@ -1,0 +1,21 @@
+{
+  "redirects": [
+    {
+      "source": "/old-blog/:slug",
+      "destination": "/blog/:slug",
+      "statusCode": 301,
+      "response": { "headers": { "x-redirected-by": "launch" } }
+    },
+    { "source": "/promo", "destination": "https://example.com/campaign/spring" }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/backend/:path*",
+      "request": { "headers": { "x-forwarded-prefix": "/api" } },
+      "response": { "headers": { "cache-control": "no-store" } }
+    }
+  ],
+  "cache": { "cachePriming": { "urls": ["/", "https://other.example.org/page", "not a url"] } },
+  "futureKey": true
+}
