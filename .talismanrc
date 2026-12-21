@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: a59af656f8f1a25a762b0d8fb4b7db60a9a89a7ffc2889fd3d219444c95e264b
+  checksum: 196fb2046638a85009ec0c3142187f2f5c1fea4998354dbe86b4731b4a79814e
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -302,7 +302,7 @@ fileignoreconfig:
 - filename: src/functions/cloud-functions.test.ts
   checksum: 1936c84eb57081753d2d7cd304920a1bf4339c60b5ce0fc3a6f688a2bfda11ee
 - filename: src/functions/function.errors.ts
-  checksum: bdf1475a0c77d24a9fa67f9e951d186320b33de8e7311d0e258257084a886808
+  checksum: ea46337baaf2ae665dad107d8ea0c7ecd2c71f99e008460adb045d234a826a6e
 - filename: src/transport/proxy.test.ts
   checksum: 06db291bb40ec55774179b02e3e1a9644bbaa116ec511c163e8d6012aebb3868
 - filename: test/integration/project-upload-proxy.test.ts
@@ -314,7 +314,7 @@ fileignoreconfig:
 - filename: src/functions/contentfly.test.ts
   checksum: 76261c5da95d8b96351f441ffdd4bda74231ae80debf4b98a54d4f763c4e2c35
 - filename: src/functions/function.errors.test.ts
-  checksum: 51baafb4e947492e367cc73f9e66cd8e1147d900ec67ad1719160a20387e91ef
+  checksum: cc5ef69e04fc3b7fd0e1a4fd46d2045c62fb059fa0c416eeefb5df038d6cbc2b
 - filename: src/transport/errors.test.ts
   checksum: 0aee13d3dec505124b1d4587e9bebc1dc067ded80a0214fd038be489cc8e5548
 - filename: src/transport/auth-strategy.ts
@@ -575,4 +575,10 @@ fileignoreconfig:
   checksum: e56af34be030b39b4c0529d35c4d081e41cd17009cb889ef3c03d97ad1d49b4f
 - filename: test/support/key-value.ts
   checksum: 032885867d121de097336a3eb651f6f50ad1dbb4a4604198eec6c6346c02301e
+- filename: src/functions/edge/launch-json-schema.ts
+  checksum: d22737b54f985bbd9000ed6d84247822e91957b92e86c03b8858cde6e6e06990
+- filename: src/functions/edge/launch-json.ts
+  checksum: 7204fd6957e509045e4570a646f80839ab541bffa2b7444530f036353691944a
+- filename: src/functions/edge/launch-json.test.ts
+  checksum: 79e4c6bcdd6288e79bdc38aa88144ba777a75918d5f2853d6a0c64a8577ac07e
 version: "1.0"

@@ -4,6 +4,7 @@ import {
   IndistinctDynamicRouteNamesInPathError,
   InvalidFilepathNamingError,
   InvalidHostError,
+  LaunchJsonError,
   TopLevelDynamicRouteError,
 } from './function.errors';
 
@@ -65,5 +66,13 @@ describe('cloud function errors', () => {
       'A [param] is not supported at the top level: . Move it into a sub-folder, for example /api.',
     );
     expect(new FunctionsDirectoryNotFoundError('').message).toBe('No functions directory found at "".');
+  });
+
+  it('names a launch.json error and prefixes its message the way the deployment log does', () => {
+    const error = new LaunchJsonError('file size exceeds 5MB');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('LaunchJsonError');
+    expect(error.message).toBe('launch.json error: file size exceeds 5MB');
   });
 });
