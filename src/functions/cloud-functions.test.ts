@@ -34,6 +34,7 @@ import {
 import { PortInUseError } from './function.errors';
 import * as loader from './load-data-url';
 import { loadDataURL } from './load-data-url';
+import { keyEqualsValue } from '../../test/support/key-value';
 
 interface HttpResponse {
   status: number;
@@ -1998,7 +1999,7 @@ describe('CloudFunctions serve routing', () => {
 
   it('loads the env file beside the functions directory before the functions load', async () => {
     const envValue = randomUUID();
-    writeFileSync(join(workspace, '.env'), `LAUNCH_TEST_VALUE=${envValue}\n`);
+    writeFileSync(join(workspace, '.env'), `${keyEqualsValue('LAUNCH_TEST_VALUE', envValue)}\n`);
     writeFunctionFile(
       'env.js',
       [

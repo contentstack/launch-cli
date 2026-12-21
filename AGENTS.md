@@ -151,11 +151,15 @@ src/
   stacks/       the Contentstack stack and delivery-token lookups behind --from-stack, through the
                 CmaSession (no Launch endpoint)
   variables/    the shared variable-source resolver (--var, --dotenv, --from-stack, a detected .env file), the
-                writer behind launch:variables:set / :unset, and the masked presenter behind :list. Its
-                VariablesApi owns the per-variable PATCH and the stack template read; the
-                pre-confirmation read for unset and the list read go through environments.
+                writer behind launch:variables:set / :unset, and the presenter behind :list (variables and
+                secrets in one table). Its VariablesApi owns the per-variable PATCH and the stack template
+                read; the reads for unset and list go through environments and the shared api surface's
+                secrets list.
                 EnvironmentBuilder calls back into it for the create commands, so the two folders
                 each name the other in the layering allow-list
+  secrets/      SecretsApi (list and remove one secret) and the wording of the secret errors, reached through the
+                api surface by variables:list and variables:unset. It has no commands of its own: launch:secrets:*
+                was removed and answers as an unknown command, with no alias
   deployments/  the deployment repository, the status classification, the
                 wait/stream loop and LogTail that projects:create, deployments:create
                 and logs:get all drive, the DeploymentFollower that watches one
@@ -343,8 +347,11 @@ the green `✔ Project deleted successfully.`, matching `projects:update`.
 `PATCH .../environments/:uid/variables` (`VariablesApi.patch`, CL-7179) with a body of `{set: [{key, value}]}`
 or `{unset: [key]}`, never both, so the CLI no longer reads the environment to merge and cannot overwrite a
 concurrent change to another key. The server merges under a compare-and-swap and its response carries keys
-only, which the CLI ignores. `unset` still reads the environment once, before it asks, to name it in the
-question and to refuse a key that is not set with exit 2 before any prompt; a key that disappears after that
+only, which the CLI ignores. `unset` reads the environment once, before it asks, to name it in the
+question and to work out whether each `--key` is a variable or a secret, and reads `GET .../secrets` only when at least one
+`--key` is not a held variable (a variables-only unset makes no secrets read, so a refused or missing secrets route cannot block it),
+and refuses a key that is neither with exit 2 before any prompt (a secrets read the API answers with an error counts as holding
+no secrets, so a mistyped key is reported as not set instead of the read's permission message); a key that disappears after that
 read comes back as 404 `KEY.NOT_FOUND`, which `VariablesApi.patch` rewords to the same not-set usage error
 (`variable.errors.ts`). A 409 `CONCURRENT_UPDATE` (the server gave up after its retries) exits 1 with advice to run the
 command again; `PATCH_EMPTY` and `CONFLICTING_KEYS` cannot be sent by this CLI and read as a CLI bug. A PUT or
@@ -359,11 +366,45 @@ prints a yellow `Skipped adding variables.` and sends nothing (sources that supp
 under `--data-dir`, always printing the file it chose, and fails with exit 2 when there is none. A bare `--var KEY` is a hidden prompt on a terminal, a stdin read for exactly one bare key without one, and
 exit 2 naming `--var <KEY>=<value>` and `--dotenv <path>` for two or more. The API refuses an empty value, so `KEY=` is a usage error naming
 the key, and an empty value inside a dotenv file is skipped with its key reported. No value reaches stdout, a
-prompt message, a confirmation or an error: `list` masks through `redactedColumn`, and a failed `PATCH` is worded from
+prompt message, a confirmation or an error: `list` masks through `REDACTED` and shows a secret as `(write-only)`, and a failed `PATCH` is worded from
 `ENVIRONMENT_ERROR_MESSAGES`. A code with no entry there falls back to the API's own message, which the
 service words from keys at most, never from a value (CL-7179). The stack and delivery-token lookups behind
 `--from-stack` walk the Management API 100 per page and raise `CmaScanLimitError` after `MAX_PAGES` pages rather
 than return a truncated list.
+
+`set --secret KEY` (repeatable, or `--secret A,B`; one key per occurrence, so a value typed after it is a stray argument,
+exit 2) marks keys write-only and still sends **one** `PATCH .../variables` with `set` for the variables and `secrets`
+for every secret with a value, so all of it is saved or none of it. `--secret` counts as a given source: no source
+chooser, no `.env` auto-detection, no `Using variables from` line. `VariableSetter.setWithSecrets` takes a key's value
+from `--dotenv <file>`, `--dotenv -` (the dotenv text on standard input, read only when `--secret` is given; without it `-`
+is a file named `-`) or `--from-stack`, else a masked `Value for KEY (1/2)` prompt on a terminal, else one piped value
+(`readWithin`: 30 s for the first byte to arrive, after which the producer may take as long as it likes to finish). Every check runs before the first write and, where possible, before the first prompt, in
+`src/variables/variable.secrets.ts`: a key twice, a key in both `--var` and `--secret`, a bare `--var KEY` or a second key that needs
+standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty,
+multi-line or over-10000-character value (the server's per-value cap), the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the
+server stays the authority on the environment-wide size). With `--dotenv -`, any key of the stream that `--secret` does not name is a
+usage error naming the keys, since it would otherwise be saved as a readable variable; a `--dotenv <file>` or `--from-stack` keeps
+sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,
+before the first prompt or standard input read, and there is no confirmation or `--yes`. A 409 `KEY.CONFLICT` names each `set` key that is
+a held secret (`KEY is a secret.`), else shows the API's own message; the server moves a `secrets` key that has become a variable
+instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first, before any source is read or any prompt is shown, and refuses a
+`--secret` key that is a held variable on the spot; a run without
+`--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`), never a
+value. `src/core/secret-input.ts` holds the secret input pieces `variables` uses (`readWithin`, the stdin timeout error, whose
+hint names `launch:variables:set --secret <KEY>`, the empty-value error and the client-exposed-prefix warning) because
+`variables` may not import `secrets`.
+
+`variables:list` fetches the environment and `GET .../secrets` and prints one `KEY | TYPE | VALUE | UPDATED` table: a
+variable row is `variable`, masked, with the environment's `updatedAt`; a secret row is `secret`, `(write-only)`, with the
+secret's own `updatedAt` (`-` when absent). `pageOfVariables` pages both lists in memory together, variables first, so
+`--limit`/`--skip` and the `Showing a-b of n` footer count both; a secrets read the API answers with an error (403, 404) still prints the
+variables table, then a yellow warning line with the read-failure wording and exit 0. `variables:unset --key` sends the variable keys in one `PATCH .../variables {unset}` (none when there are
+none) and each secret key as its own `DELETE .../secrets/<key>`, one result line per key. A declined unset names each key by kind (`Variable DEBUG and secret DB_PASSWORD not removed.`), and a refused variables PATCH
+names each variable (`Variable DEBUG was not removed.`) while the reason is said once, in the error. A secret delete the API refuses
+is reported and the rest are still attempted (`SecretsNotRemovedError`, exit 1); when the variables PATCH was refused as well, one
+`RemovalFailedError` (exit 1) names the variables and the secrets left in place; a delete that fails without an API answer
+stops the run (`SecretsRemovalStoppedError`, which also lists the variables already removed). These error classes live in
+`src/variables/variable.errors.ts`, beside the only code that throws them.
 
 `projects:create` and `env:create` take `--var` and `--dotenv` and reach the same resolver through
 `EnvironmentBuilder`, which asks last - after Contentstack Authentication, where V1 asked - with no auto-detection.
@@ -371,6 +412,32 @@ With neither flag it offers a checkbox over the sources plus `Skip adding enviro
 combined with the others; a bare Enter with nothing ticked skips the same way, and without a terminal it sends an
 empty list. There is no `--no-vars` flag: variables are never required, so a fully flagged create on a terminal
 stops only at that checkbox, and a pipe or CI run skips it.
+
+`projects:create` and `env:create` also take `--secret`, repeatable or comma separated (`--secret A --secret B`,
+`--secret A,B`), key only. The flag is `multipleNonGreedy`, so a word after a key (`--secret KEY value`) is an
+unexpected argument that exits 2, never a second key, and both create commands pass parse failures through
+`asSafeCreateFailure` so no argv token is echoed. Its value comes from a masked prompt on a terminal, or from standard input when there is
+a single `--secret` and no terminal, never from argv; `--dotenv` and `--from-stack` always give variables, whether
+or not `--secret` is passed. The secrets go in `secrets: [{key, value}]` on the create-environment body (and in
+`environment.secrets` of `POST /projects`), next to `environmentVariables`, with no follow-up secrets call, and
+`variablesForCreate` returns both lists. Usage errors are raised before the create's own requests (the project read,
+framework detection, the upload and the create POST), but after the lookups the resolution chain makes for `--org`,
+`--project` and `--env`, because the chain resolves every input before `run()`. `secretFlag`
+(`src/variables/variable.rules.ts`, a `static rules` entry) refuses `KEY=value`, `KEY:value`, a repeated key, `.` and
+`..`, and a key also given by `--var` or by `--from-stack` (`STACK_VARIABLE_KEYS`). `prepareSecretInput`
+(`src/variables/variable.secrets.ts`), which `EnvironmentCreator` and `ProjectCreator` run first, refuses a key that
+is also in the `--dotenv` file (an empty value counts), more than one secret without a terminal (the error, `SECRETS_WITHOUT_TERMINAL_MESSAGE`, says to create it with one `--secret`, then names
+`launch:variables:set --secret <KEY>` for each remaining key; that flag is planned, delivered by CL-8991, and does not exist yet), a bare `--var KEY` beside a secret without a terminal (both read
+standard input), and an empty or multi-line piped value. It reads the one piped value before those requests, so a
+stalled pipe ends in `SecretInputTimeoutError` with nothing created; raised from a create command it says to pipe the value into
+that same command (`launch:env:create` or `launch:projects:create`) with `--secret <KEY>` (`createPipeExample`). On a terminal the values are asked
+last, after Contentstack Authentication, as `Value for A (1/2)`; `--secret` alone skips the `Add variables from`
+checklist, and a prompt-only run offers `Add secrets (write-only)` there, with its own wording (`PROMPT_KEY_WORDING`, `chosenVariableError`) that never names
+`--secret`. A key with a client-exposed prefix prints
+`clientExposedWarning`. `EnvironmentsApi.create` and `ProjectsApi.create` word the secret key conflict, the
+multi-line value and the combined 128-entry / 14 KB limits with the secrets wording only when the request carried
+secrets, and mask every secret value in the error they rethrow (`asRedactedFailure`). The create summary names the
+secret keys and never a value.
 
 **`--from-stack` and `--alias`.** `--from-stack` is a bare flag on `variables:set`, `projects:create` and
 `env:create`; `--alias <name>` (`-a`) names a delivery token saved with `csdx auth:tokens:add`, and is a usage error
@@ -382,8 +449,8 @@ plus the stack's API key, the token and its environment. `src/stacks/` owns the 
 `CmaSession.fetchStacks` / `fetchDeliveryTokens`, which page 100 at a time. `fetchStacks` scopes by organization on the
 stack handle (`stack({ organization_uid })`), which the SDK sends as the `organization_uid` header and an `org_uid`
 query filter (inside `query()` it would be a plain query parameter), and `StacksApi.list` also drops
-any stack whose `org_uid` names another organization; `variables` may import `stacks` and
-`environments` and nothing else (`RESOURCE_EDGES`). A delivery token value is never printed or logged.
+any stack whose `org_uid` names another organization; `variables` may import `stacks`,
+`environments` and `secrets` and nothing else (`RESOURCE_EDGES`). A delivery token value is never printed or logged.
 
 Two harness traps. `@oclif/test`'s `runCommand` joins argv with spaces and splits it again, so a value containing a
 space must be passed pre-quoted there (`'"MSG=hello world"'`); the real parser keeps it whole, which
@@ -1051,11 +1118,27 @@ command - `logs:get` for a failed deployment, `deployments:get` for a wait that 
 followed, `deployments:list` when no deployment was found - with its scope already filled in. It exits
 **1**, not 2: nothing about the invocation was wrong.
 
-**The FileUpload archive.** `src/uploads/upload.archive.ts` owns the exclusion list
-(`node_modules`, `.git`, `.env`, `.env.local`, `.next`, `logs`, `.vscode`, `.cs-launch.json`) and
-applies it at **every** depth, except `logs`, which is left out only at the root (the folder V1
-wrote its log files to, which the archive still leaves out) because a nested `logs/` is source such as a Next.js route. A `.zip` file at the root
-is also left out, as V1 did. Each file keeps its permissions, so an executable script stays
+**The FileUpload archive.** `src/uploads/upload.archive.ts` owns the exclusion list (`UPLOAD_EXCLUDED_NAMES`,
+the CL-9562 blocked list shared with the V1 line, CL-9617) and applies it at **every** depth, to the relative path
+of each entry. An entry is an exact name (`node_modules`, `.env`), a glob matching one segment (`.env.*`, `.*.swp`,
+`.pnp.*`, `*.tfstate`), or a multi-segment path matching consecutive segments (`.yarn/cache`, `.config/gcloud`,
+`.docker/config.json`); `*` stays inside one segment, matching is case-sensitive and a segment that only contains a
+blocked name (`venv-setup/`, `environment.html`, `.envrc`) is kept. `ROOT_ONLY_EXCLUDED_NAMES` (`logs`, `*.zip`) match
+only at the root: `logs` is the folder V1 wrote its log files to, which the archive still leaves out, while a nested
+`logs/` is source such as a Next.js route, and a nested `.zip` is kept. `.cs-launch.json` is on the list. The package-manager
+config the deployment agent's install reads (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml`, `.pnpmfile.cjs`) and
+`.gitignore` are never on it, and neither are the root `launch.json` and `functions/`; `.env` and every `.env.*` are, so a
+value a build reads from one has to be a Launch environment variable. `archiveDirectory` returns the left-out entries as
+`excluded` (a left-out folder is one entry, sorted by code unit, never its files), and `tokenWarnings`: the sorted paths
+of the `.npmrc` and `.yarnrc.yml` files that will be zipped and assign `_authToken`, `_auth`, `_password`,
+`npmAuthToken` or `npmAuthIdent` a non-empty value that is not an environment reference: a value with no `${`, or one whose
+`${NAME:-literal}` / `${NAME-literal}` form carries a literal fallback, counts. A comment line, a trailing `# comment`, and an
+empty value (`''`, `""`, `~` or `null`) do not; the archive reads the file and never returns, prints or logs the token. `FolderUploader` prints
+`Leaving out <N> blocked path(s): <top-level paths>` (`excludedPathLines`, each first segment once, sorted), then the
+skipped-link lines, then `Warning: <path> holds a literal token ...` per file (`tokenWarningLines`), all after
+`Preparing zip file...` and before the size refusal, so a refused archive still says what it left out. The README section
+`What a file upload leaves out of the zip` lists every entry, and `test/guards/upload-exclusions-documented.test.ts` fails
+naming any entry the README misses. Each file keeps its permissions, so an executable script stays
 executable. It also leaves out the file `--config` named when
 that file lives inside the data dir, compared after path resolution, so a config kept under another
 name is not deployed with the site, and it compares that path (the file's own location and its real
@@ -1110,25 +1193,29 @@ silently pass.
 `--since` with the default deployment type is refused. Write the next rule when a command needs it; a rule
 kept alive only by its own test proves nothing.
 
-**Built ahead of use.** Four pieces of production code have no caller yet, on purpose, each held
+**Built ahead of use.** Three pieces of production code have no caller yet, on purpose, each held
 for a named ticket whose shape it already fits. Nothing else in `src` is uncalled; add to this list
 rather than leave an orphan unexplained.
 
 | Code | Held for | Why its API fits |
 |---|---|---|
 | `DeploymentsApi.list` | CL-7170 (`deployments:*`) | a `DeploymentScope` plus paging -> `DeploymentsPage` |
-| `src/core/redact.ts` | CL-7169 (variables) | see below |
 | `exactlyOneOf` | the next command that requires one of several flags and cannot prompt for it - `cache:purge` now uses `atMostOneOf` because it asks on a terminal | "exactly one of these flags", judging what the user supplied; `oneOfMessage` is shared with `atMostOneOf` and `cache:purge`'s no-terminal refusal |
 | `atLeastOneOf` | no ticket yet - its caller, `projects:update`, now prompts for missing fields instead | "at least one of these flags" for the next command that must not prompt - and it judges what the user supplied, not defaults |
 
-**Redaction.** `src/core/redact.ts` (`REDACTED`, `redactedColumn`) has no caller yet; it is kept
-ahead of its first use on purpose, so the easy path for the first presenter that renders an
-environment variable's value in a table or a detail block is the redacted one. Confirmation text
-and error text are not covered: nothing stops a future `variables:*` command from interpolating a
-value straight into `this.confirm(...)` or a thrown error's message. Building that guard needs a
-debug logger and an in-flight secret registry to redact against, neither of which exists yet - until
-one does, a command handling variable values must redact them itself before they reach `confirm()`
-or an error message.
+**Redaction.** `src/core/redact.ts` has `REDACTED`, `redactedColumn` and `withoutValues`.
+`variable.presenter.ts` renders a variable's value through `redactedColumn`, so a table never prints it.
+`withoutValues(text, values)` masks every value in a text in its raw, trimmed, JSON-escaped and
+URL-encoded forms, longest form first; a form shorter than `MASK_ANYWHERE_MIN_LENGTH` (6) characters
+matches whole tokens only (letters, digits and underscore are word characters), so a short secret does not
+mask the digits and words around it. `asRedactedFailure` (`environment.errors.ts`) runs it
+over a failure before `EnvironmentsApi.create` and `ProjectsApi.create` rethrow it: it keeps the error's
+class, name, redacted stack and redacted cause. A `LaunchApiError` is rebuilt with its entries redacted
+(its `rawErrors` become those redacted entries) and carries the original's redacted stack, so the printed
+frames are the original's, not `asRedactedFailure`'s. Every other own field is dropped, as is a cause that is
+neither text nor an `Error`; a `LaunchError` that is not an API or network failure passes through unchanged. Confirmation
+text is not covered: nothing stops a command from interpolating a value straight into `this.confirm(...)`,
+so a command handling variable values must redact them itself before they reach `confirm()`.
 
 **The environment commands (CL-7168).** `launch:env:list`, `:get`, `:create`, `:update` and
 `:delete` - `launch:env:*` by product decision, not the `launch:environments:*` the Commands Details

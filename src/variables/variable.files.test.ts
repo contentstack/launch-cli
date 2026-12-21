@@ -67,6 +67,28 @@ describe('variable files', () => {
     await expect(readEnvFiles(paths, reader)).rejects.toThrow(message);
   });
 
+  it('labels a source with the name its reader gives the path, and keeps the path when the reader gives none', async () => {
+    const reader = {
+      readFile: async () => 'A=1\nB=',
+      labelOf: (path: string) => (path === '-' ? 'standard input' : undefined),
+    };
+
+    const [fromStdin] = await readEnvFiles(['-'], reader);
+    const [fromFile] = await readEnvFiles(['x.env'], reader);
+
+    expect(fromStdin.label).toBe('standard input');
+    expect(fromStdin.skipped).toEqual(['B']);
+    expect(fromFile.label).toBe('x.env');
+  });
+
+  it('words a malformed line of the text on standard input as text, not as a file', async () => {
+    const reader = { readFile: async () => 'API_URL https://x', labelOf: () => 'standard input' };
+
+    await expect(readEnvFiles(['-'], reader)).rejects.toThrow(
+      new UsageError('The dotenv text on standard input has an invalid format. Check that each line is KEY=value.'),
+    );
+  });
+
   it('lets a parse failure that is not a malformed line propagate unchanged', async () => {
     const reader = { readFile: async () => undefined as unknown as string };
 

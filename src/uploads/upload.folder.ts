@@ -2,7 +2,13 @@ import type { Progress } from '../core/progress';
 import { silentProgress, terminalProgress } from '../core/progress';
 import type { ServiceContext } from '../core/service-context';
 import { archiveDirectory } from './upload.archive';
-import { PREPARING_ARCHIVE, UPLOAD_PROGRESS_LABEL, skippedLinkLines } from './upload.presenter';
+import {
+  PREPARING_ARCHIVE,
+  UPLOAD_PROGRESS_LABEL,
+  excludedPathLines,
+  skippedLinkLines,
+  tokenWarningLines,
+} from './upload.presenter';
 import { refuseArchiveOutsideLimits, uploadArchive } from './upload.transfer';
 import type { SignedUploadUrl } from './types';
 import type { UploadScope } from './uploads.api';
@@ -14,7 +20,13 @@ export class FolderUploader {
     this.services.ux.print(PREPARING_ARCHIVE);
     const archive = archiveDirectory(folder, excludedFiles);
 
-    for (const line of skippedLinkLines(archive.skippedLinks)) {
+    const lines = [
+      ...excludedPathLines(archive.excluded),
+      ...skippedLinkLines(archive.skippedLinks),
+      ...tokenWarningLines(archive.tokenWarnings),
+    ];
+
+    for (const line of lines) {
       this.services.ux.print(line);
     }
 

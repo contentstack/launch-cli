@@ -34,6 +34,13 @@ interface Credentials {
 
 const TEMPLATE_HOST_KEYS = ['CONTENTSTACK_API_HOST', 'CONTENTSTACK_CDN'];
 
+export const STACK_VARIABLE_KEYS = [
+  ...TEMPLATE_HOST_KEYS,
+  'CONTENTSTACK_API_KEY',
+  'CONTENTSTACK_DELIVERY_TOKEN',
+  'CONTENTSTACK_ENVIRONMENT',
+];
+
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }

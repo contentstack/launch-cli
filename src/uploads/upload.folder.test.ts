@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import AdmZip from 'adm-zip';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -91,6 +91,32 @@ describe('FolderUploader', () => {
     expect(uploadArchive).toHaveBeenCalledWith(SIGNED, expect.any(Buffer), expect.anything());
   });
 
+  it('prints what it left out, then the skipped links, then the token warnings, in that order and before it uploads, without the token', async () => {
+    const token = randomUUID();
+    writeFileSync(join(folder, '.env.production'), 'x');
+    mkdirSync(join(folder, 'node_modules/x'), { recursive: true });
+    writeFileSync(join(folder, 'node_modules/x/index.js'), 'x');
+    symlinkSync(outside, join(folder, 'shared'), 'dir');
+    writeFileSync(join(folder, '.npmrc'), `//registry.npmjs.org/:_authToken=${token}\n`);
+    const { uploader: folderUploader, printed } = uploader();
+    let printedBeforeUpload: string[] = [];
+    (uploadArchive as jest.Mock).mockImplementationOnce(async () => {
+      printedBeforeUpload = [...printed];
+    });
+
+    await folderUploader.upload({ org: 'org1' }, folder);
+
+    const expected = [
+      'Preparing zip file...',
+      'Leaving out 2 blocked path(s): .env.production, node_modules',
+      'Skipping 1 symbolic link(s) that point outside the project folder: shared',
+      'Warning: .npmrc holds a literal token and will be uploaded. Remove it and set the value as a Launch environment variable, then reference it as ${VAR} in the file.',
+    ];
+    expect(printed).toEqual(expected);
+    expect(printedBeforeUpload).toEqual(expected);
+    expect(printed.join('\n')).not.toContain(token);
+  });
+
   it('prints only the preparing line, and uploads the link, when every link it found points inside the project', async () => {
     symlinkSync('index.html', join(folder, 'home.html'), 'file');
     const { uploader: folderUploader, printed } = uploader();
@@ -107,12 +133,14 @@ describe('FolderUploader', () => {
     ).toEqual(['home.html', 'index.html']);
   });
 
-  it('still says which links it skipped when the archive is refused for its size, and asks for no upload url', async () => {
+  it('still says what it left out, which links it skipped and which files hold a token when the archive is refused for its size, and asks for no upload url', async () => {
     (uploadArchive as jest.Mock).mockClear();
     const archived = jest.spyOn(archiveModule, 'archiveDirectory').mockReturnValue({
       buffer: { length: MAX_UPLOAD_BYTES + 1 } as Buffer,
       entries: ['index.html'],
       skippedLinks: [{ path: 'shared', reason: 'outside' }],
+      excluded: ['.env'],
+      tokenWarnings: ['.npmrc'],
     });
     const { uploader: folderUploader, printed, asked } = uploader();
 
@@ -122,7 +150,9 @@ describe('FolderUploader', () => {
     expect((failure as Error).message).toContain('above the 100 MB maximum for an upload');
     expect(printed).toEqual([
       'Preparing zip file...',
+      'Leaving out 1 blocked path(s): .env',
       'Skipping 1 symbolic link(s) that point outside the project folder: shared',
+      'Warning: .npmrc holds a literal token and will be uploaded. Remove it and set the value as a Launch environment variable, then reference it as ${VAR} in the file.',
     ]);
     expect(asked).toEqual([]);
     expect(uploadArchive).not.toHaveBeenCalled();

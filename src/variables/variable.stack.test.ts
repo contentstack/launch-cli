@@ -7,7 +7,7 @@ import type { ServiceContext } from '../core/service-context';
 import type { DeliveryToken, Stack } from '../stacks/stacks.api';
 import { StackLookupError } from '../stacks/stack.errors';
 import type { StackTemplateEntry } from './variables.api';
-import { importFromStack, readSavedToken } from './variable.stack';
+import { STACK_VARIABLE_KEYS, importFromStack, readSavedToken } from './variable.stack';
 import type { SavedToken } from './variable.stack';
 
 const PROD_TOKEN = `cs-${randomUUID()}`;
@@ -112,6 +112,15 @@ function saved(entries: Record<string, SavedToken | undefined>) {
 const NOTHING_SAVED = () => undefined;
 
 describe('variable stack import with --alias', () => {
+  it('names, in STACK_VARIABLE_KEYS, exactly the keys it imports', async () => {
+    const { services } = fakes();
+    const { savedToken } = saved({ 'my-prod': SAVED });
+
+    const variables = await importFromStack({ org: 'org1', alias: 'my-prod' }, { services, savedToken });
+
+    expect(variables.map((variable) => variable.key)).toEqual(STACK_VARIABLE_KEYS);
+  });
+
   it('builds the five variables from the saved token and the CMS template without asking anything', async () => {
     const { services, calls, printed } = fakes();
     const { savedToken, asked } = saved({ 'my-prod': SAVED });

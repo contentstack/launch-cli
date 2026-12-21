@@ -1,5 +1,5 @@
 import type { UxLike } from '../../../core/prompt';
-import { aliasRequiresFromStack, singleDotenv } from '../../../variables/variable.rules';
+import { aliasRequiresFromStack, secretTakesKeyOnly, singleDotenv } from '../../../variables/variable.rules';
 import { VariableSetter } from '../../../variables/variable.set';
 import VariablesSet from './set';
 
@@ -58,6 +58,7 @@ describe('launch:variables:set', () => {
       project: 'p',
       env: 'e',
       var: ['A=1'],
+      secret: ['STRIPE_KEY', 'DB_PASSWORD'],
       dotenv: ['a.env'],
       'from-stack': true,
       alias: 'my-prod',
@@ -71,6 +72,7 @@ describe('launch:variables:set', () => {
         project: 'p',
         environment: 'e',
         vars: ['A=1'],
+        secrets: ['STRIPE_KEY', 'DB_PASSWORD'],
         envFiles: ['a.env'],
         fromStack: true,
         alias: 'my-prod',
@@ -86,18 +88,28 @@ describe('launch:variables:set', () => {
     expect(updates).toEqual([]);
   });
 
-  it('declares org, project and env as required and the two source flags as optional', () => {
+  it('declares org, project and env as required and every source flag as optional', () => {
     expect(VariablesSet.inputs).toEqual({
       org: { required: true },
       project: { required: true },
       env: { required: true },
       var: {},
+      secret: {},
       dotenv: {},
       'from-stack': {},
       alias: {},
     });
-    expect(Object.keys(VariablesSet.flags).sort()).toEqual(['alias', 'dotenv', 'env', 'from-stack', 'org', 'project', 'var']);
-    expect(VariablesSet.rules).toEqual([aliasRequiresFromStack, singleDotenv]);
+    expect(Object.keys(VariablesSet.flags).sort()).toEqual([
+      'alias',
+      'dotenv',
+      'env',
+      'from-stack',
+      'org',
+      'project',
+      'secret',
+      'var',
+    ]);
+    expect(VariablesSet.rules).toEqual([aliasRequiresFromStack, secretTakesKeyOnly, singleDotenv]);
     expect(Object.keys(VariablesSet.flags).sort()).toEqual(Object.keys(VariablesSet.inputs).sort());
   });
 });

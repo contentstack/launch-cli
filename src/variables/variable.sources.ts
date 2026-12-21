@@ -22,8 +22,9 @@ export interface VariableContext {
   dataDir: string;
   stack: (alias?: string) => Promise<EnvironmentVariableInput[]>;
   readFile(path: string): Promise<string>;
+  labelOf?(path: string): string | undefined;
   exists(path: string): boolean;
-  readStdin(): Promise<string>;
+  readStdin(onFirstChunk?: () => void): Promise<string>;
 }
 
 const VAR_LABEL = '--var';
@@ -48,7 +49,7 @@ async function fileSources(
   context: VariableContext,
   noneGiven: boolean,
 ): Promise<EnvFileSource[]> {
-  const reader = { readFile: context.readFile };
+  const reader = { readFile: context.readFile, labelOf: context.labelOf };
   const named = request.envFiles ?? [];
 
   if (named.length > 0 || !noneGiven || request.autoDetect !== true) {

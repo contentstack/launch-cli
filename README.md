@@ -11,6 +11,7 @@ Contentstack's CLI plugin for [Contentstack Launch](https://www.contentstack.com
 * [Installation](#installation)
 * [Upgrading from V1](#upgrading-from-v1)
 * [Commands](#commands)
+* [What a file upload leaves out of the zip](#what-a-file-upload-leaves-out-of-the-zip)
 * [Development](#development)
 * [Tests](#tests)
 * [License](#license)
@@ -279,8 +280,8 @@ Create an environment in a Launch project and follow its first deployment
 USAGE
   $ csdx launch:env:create [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--name <value>]
     [--branch <value>] [--framework <value>] [--build-cmd <value>] [--server-cmd <value>] [--output-dir <value>]
-    [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>] [--var <value>...] [--dotenv <value>...]
-    [--from-stack] [-a <value>]
+    [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>] [--var <value>...] [--dotenv <value>...] [--secret
+    <value>...] [--from-stack] [-a <value>]
 
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
@@ -291,7 +292,8 @@ FLAGS
       --build-cmd=<value>    Build command
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack authentication (enable | disable)
-      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On launch:variables:set
+                             with --secret, - reads the dotenv text from standard input
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
       --from-stack           Import the variables of a Contentstack stack. Asks for the stack and a delivery token on a
@@ -301,9 +303,12 @@ FLAGS
       --output-dir=<value>   Output directory
       --project=<value>      Project name or UID
       --res-mode=<value>     Response mode (buffered | streaming)
+      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
+                             value is read from a masked prompt, or from standard input when piped, never from the
+                             command line
       --server-cmd=<value>   Server command
-      --var=<value>...       Environment variable as KEY=VALUE, repeatable. A KEY with no value is asked at a hidden
-                             prompt, or read from standard input when piped
+      --var=<value>...       Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI.
+                             A KEY with no value is asked at a hidden prompt, or read from standard input when piped
 
 DESCRIPTION
   Create an environment in a Launch project and follow its first deployment
@@ -312,6 +317,10 @@ EXAMPLES
   $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --branch develop --framework NextJs --build-cmd "npm run build" --output-dir .next --res-mode buffered
 
   $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --data-dir ./site # a FileUpload project uploads the folder
+
+  $ csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --var API_URL=https://api.example.test --secret STRIPE_KEY,DB_PASSWORD # each secret value is asked at a masked prompt
+
+  $ printf '%s' "$STRIPE_KEY" | csdx launch:env:create --org <org-uid> --project <name-or-uid> --name staging --branch <branch> --framework NextJs --secret STRIPE_KEY # a single secret can be piped in
 ```
 
 _See code: [src/commands/launch/env/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/env/create.ts)_
@@ -530,7 +539,7 @@ USAGE
   $ csdx launch:projects:create [--config <value>] [-d <value>] [--org <value>] [--type <value>] [--name <value>]
     [--description <value>] [--env-name <value>] [--branch <value>] [--framework <value>] [--build-cmd <value>]
     [--server-cmd <value>] [--output-dir <value>] [--res-mode <value>] [--auto-deploy <value>] [--cs-auth <value>]
-    [--var <value>...] [--dotenv <value>...] [--from-stack] [-a <value>]
+    [--var <value>...] [--dotenv <value>...] [--secret <value>...] [--from-stack] [-a <value>]
 
 FLAGS
   -a, --alias=<value>        Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
@@ -542,7 +551,8 @@ FLAGS
       --config=<value>       Path to the local '.cs-launch.json' file
       --cs-auth=<value>      Contentstack authentication (enable | disable)
       --description=<value>  Project description (255 characters or fewer)
-      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder
+      --dotenv=<value>...    Path to a dotenv file, absolute or relative to the current folder. On launch:variables:set
+                             with --secret, - reads the dotenv text from standard input
       --env-name=<value>     Name of the environment created with the project (200 characters or fewer)
       --framework=<value>    Framework preset (Gatsby | NextJs | CRA | CSR | Analog | Angular | Nuxt | Astro | VueJs |
                              Remix | Other)
@@ -552,10 +562,13 @@ FLAGS
       --org=<value>          Organization UID
       --output-dir=<value>   Output directory
       --res-mode=<value>     Response mode (buffered | streaming)
+      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
+                             value is read from a masked prompt, or from standard input when piped, never from the
+                             command line
       --server-cmd=<value>   Server command
       --type=<value>         Project type (GitHub | FileUpload)
-      --var=<value>...       Environment variable as KEY=VALUE, repeatable. A KEY with no value is asked at a hidden
-                             prompt, or read from standard input when piped
+      --var=<value>...       Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI.
+                             A KEY with no value is asked at a hidden prompt, or read from standard input when piped
 
 DESCRIPTION
   Create a Launch project, its first environment, and its first deployment
@@ -566,6 +579,10 @@ EXAMPLES
   $ csdx launch:projects:create --org <org-uid> --type FileUpload --name <name> --env-name <environment> --data-dir ./site --framework Other --build-cmd "npm run build" --output-dir ./ --res-mode buffered
 
   $ csdx launch:projects:create --org <org-uid> --type GitHub --data-dir ./my-clone # the repository comes from the folder's GitHub remote
+
+  $ csdx launch:projects:create --org <org-uid> --type GitHub --name <name> --env-name <environment> --var API_URL=https://api.example.test --secret STRIPE_KEY,DB_PASSWORD # each secret value is asked at a masked prompt
+
+  $ printf '%s' "$STRIPE_KEY" | csdx launch:projects:create --org <org-uid> --type GitHub --name <name> --env-name <environment> --branch <branch> --framework NextJs --secret STRIPE_KEY # a single secret can be piped in
 ```
 
 _See code: [src/commands/launch/projects/create.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/projects/create.ts)_
@@ -704,7 +721,7 @@ _See code: [src/commands/launch/site/open.ts](https://github.com/contentstack/la
 
 ## `csdx launch:variables:list`
 
-List the environment variables of an environment, with their values masked
+List the variables and secrets of an environment in one table. Variable values are masked and a secret shows (write-only); a value is never printed
 
 ```
 USAGE
@@ -721,39 +738,49 @@ FLAGS
       --skip=<value>      Number of records to skip
 
 DESCRIPTION
-  List the environment variables of an environment, with their values masked
+  List the variables and secrets of an environment in one table. Variable values are masked and a secret shows
+  (write-only); a value is never printed
 
 EXAMPLES
   $ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid>
+
+  $ csdx launch:variables:list --org <org-uid> --project <name-or-uid> --env <name-or-uid> --limit 20 --skip 20
 ```
 
 _See code: [src/commands/launch/variables/list.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/list.ts)_
 
 ## `csdx launch:variables:set`
 
-Add or change environment variables from --var, --dotenv or a detected .env file; later sources win
+Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints a warning first
 
 ```
 USAGE
   $ csdx launch:variables:set [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--env <value>] [--var
-    <value>...] [--dotenv <value>...] [--from-stack] [-a <value>]
+    <value>...] [--secret <value>...] [--dotenv <value>...] [--from-stack] [-a <value>]
 
 FLAGS
   -a, --alias=<value>      Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
                            prompt
   -d, --data-dir=<value>   Path to the project folder
       --config=<value>     Path to the local '.cs-launch.json' file
-      --dotenv=<value>...  Path to a dotenv file, absolute or relative to the current folder
+      --dotenv=<value>...  Path to a dotenv file, absolute or relative to the current folder. On launch:variables:set
+                           with --secret, - reads the dotenv text from standard input
       --env=<value>        Environment name or UID
       --from-stack         Import the variables of a Contentstack stack. Asks for the stack and a delivery token on a
                            terminal
       --org=<value>        Organization UID
       --project=<value>    Project name or UID
-      --var=<value>...     Environment variable as KEY=VALUE, repeatable. A KEY with no value is asked at a hidden
-                           prompt, or read from standard input when piped
+      --secret=<value>...  Secret KEY, repeatable or as A,B: write-only, the value can't be read back. Replaces the
+                           value if KEY is already a secret. The value is never a flag: it comes from --dotenv or
+                           --from-stack, else a hidden prompt, else standard input when piped
+      --var=<value>...     Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI. A
+                           KEY with no value is asked at a hidden prompt, or read from standard input when piped
 
 DESCRIPTION
-  Add or change environment variables from --var, --dotenv or a detected .env file; later sources win
+  Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a
+  secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already
+  exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints
+  a warning first
 
 EXAMPLES
   $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_URL=https://example.test DEBUG=true
@@ -761,13 +788,19 @@ EXAMPLES
   $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --dotenv .env.staging
 
   $ printf '%s' "$TOKEN" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_TOKEN
+
+  $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_URL=https://example.test --secret STRIPE_KEY,DB_PASSWORD
+
+  $ printf '%s' "$STRIPE_KEY" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --secret STRIPE_KEY
+
+  $ printf 'STRIPE_KEY=%s\nDB_PASSWORD=%s\n' "$STRIPE_KEY" "$DB_PASSWORD" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --dotenv - --secret STRIPE_KEY,DB_PASSWORD
 ```
 
 _See code: [src/commands/launch/variables/set.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/set.ts)_
 
 ## `csdx launch:variables:unset`
 
-Remove environment variables from an environment, after asking for confirmation
+Remove variables and secrets from an environment, after asking for confirmation. Each --key may name a variable or a secret; the command works out which
 
 ```
 USAGE
@@ -778,22 +811,65 @@ FLAGS
   -d, --data-dir=<value>  Path to the project folder
       --config=<value>    Path to the local '.cs-launch.json' file
       --env=<value>       Environment name or UID
-      --key=<value>...    Environment variable key, repeatable
+      --key=<value>...    Key of a variable or a secret to remove, repeatable
       --org=<value>       Organization UID
       --project=<value>   Project name or UID
       --yes               Skip the confirmation prompt
 
 DESCRIPTION
-  Remove environment variables from an environment, after asking for confirmation
+  Remove variables and secrets from an environment, after asking for confirmation. Each --key may name a variable or a
+  secret; the command works out which
 
 EXAMPLES
   $ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key API_KEY
 
   $ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key API_KEY --key DEBUG --yes
+
+  $ csdx launch:variables:unset --org <org-uid> --project <name-or-uid> --env <name-or-uid> --key DEBUG --key DB_PASSWORD
 ```
 
 _See code: [src/commands/launch/variables/unset.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/unset.ts)_
 <!-- commandsstop -->
+
+# What a file upload leaves out of the zip
+
+When a project or environment uses the FileUpload type, the CLI zips the folder you pass with `--data-dir` and uploads it. The entries below are left out so version control data, tooling state and secrets do not leave your machine.
+
+## Left out at any depth
+
+An entry is left out wherever it sits in the folder, for example `node_modules` and `apps/web/node_modules`, or `.env` and `apps/web/.env`. A name matches a whole path segment, `*` stands for any run of characters inside one segment, and a name with a `/` matches consecutive segments. Names are case-sensitive.
+
+- Version control: `.git`, `.gitmodules`, `.hg`, `.svn`, `CVS`
+- Dependencies and caches: `node_modules`, `.cache`, `.next`, `.now`, `.vercel`, `.yarn/cache`, `.pnp.*` (for example `.pnp.cjs`; `.pnpmfile.cjs` is kept), `__pycache__`, `.venv`, `venv`, `npm-debug.log`, `config.gypi`, `.lock-wscript`, `.wafpicke-*`, `.wafpickle-*`
+- Ignore files, editor and OS files: `.npmignore`, `.dockerignore`, `.DS_Store`, `.*.swp`, `.idea`, `.vscode`
+- Environment files: `.env` and every `.env.*` file (for example `.env.production`, `.env.development`, `.env.local` and `.env.example`), `.dev.vars`, `cypress.env.json`
+- Platform and cloud tooling state: `.wrangler`, `.netlify`, `.firebase`, `.firebaserc`, `.amplify`, `.serverless`, `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.terraform`
+- Credentials and keys: `.ssh`, `id_rsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `.git-credentials`, `.htpasswd`, `.pgpass`
+- Terraform state and variables: `*.tfstate`, `*.tfstate.backup`, `*.tfvars`
+- The Launch config file `.cs-launch.json`, and the file you pass with `--config` when it is inside the folder
+
+A path that only contains one of these names is kept, for example `venv-setup/`, `node_modules-explained.html`, `environment.html` and `.envrc`. A symbolic link to a left-out file or folder is left out too, and so is a link whose own name is on the list.
+
+## Left out at the project root only
+
+- `logs`, the folder the V1 CLI wrote its log files to. A `logs` folder deeper in the project, such as `app/logs`, is kept.
+- `*.zip`, any zip file at the root, such as an earlier archive. A zip deeper in the project, such as `assets/fonts.zip`, is kept.
+
+## Always kept
+
+- Package-manager config the build reads: `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml` and `.pnpmfile.cjs`
+- `.gitignore`
+- `launch.json` at the project root and the `functions/` folder
+
+## What the CLI prints
+
+After it prepares the zip, the CLI prints `Leaving out <N> blocked path(s): <paths>`, where `<N>` counts every left-out path and `<paths>` lists their top-level folders or files once each, sorted. Nothing is printed when nothing was left out.
+
+If a `.npmrc` or `.yarnrc.yml` that goes into the zip holds a literal token (`_authToken`, `_auth`, `_password`, `npmAuthToken` or `npmAuthIdent` set to a real value, including a literal used as the fallback of a `${VAR:-...}` reference), the CLI prints `Warning: <path> holds a literal token ...` once for each such file. The token itself is never printed. The file is still uploaded: replace the value with a `${VAR}` reference and set the token as a Launch environment variable.
+
+## Values you kept in `.env.*` files
+
+`.env` and every `.env.*` file are no longer uploaded, so a value your build or app reads from one is not available to Launch. Move those values to Launch environment variables, with `csdx launch:variables:set` or the `--var` and `--dotenv` flags of `csdx launch:env:create`.
 
 # Development
 

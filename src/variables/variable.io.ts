@@ -9,7 +9,7 @@ export type VariableIo = Pick<VariableContext, 'readFile' | 'exists' | 'readStdi
 export const DEFAULT_VARIABLE_IO: VariableIo = {
   readFile: (path) => readFile(path, 'utf8'),
   exists: existsSync,
-  readStdin: () => readPipedInput(),
+  readStdin: (onFirstChunk) => readPipedInput(process.stdin, onFirstChunk),
 };
 
 export function given(values: string[] | undefined): boolean {
