@@ -32,6 +32,48 @@ describe('launch:open', () => {
     expect(result.output).toContain(`https://${fixtures.DEPLOYMENT_URL}`);
   });
 
+  it.each([
+    ['https-handler://my-site.contentstackapps.com'],
+    ['vscode://extension/install'],
+    ['file:///etc/hosts'],
+    ['javascript:alert(1)'],
+  ])('opens nothing and prints no deployment URL when .cs-launch.json holds %p', async (deploymentUrl) => {
+    await session.stop();
+    session = await startSession({
+      launchConfigFile: fixtures.existingProjectConfigFile({
+        deployments: [{ ...fixtures.deploymentNode(), deploymentUrl }],
+      }),
+    });
+
+    prompts.script([]);
+
+    const result = await runCommand(Open, session.baseArgs);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('Website URL not found');
+    expect(result.output).not.toContain('Deployment URL');
+    expect(session.api.calls()).toHaveLength(0);
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('opens an http deployment URL recorded in .cs-launch.json as it is', async () => {
+    await session.stop();
+    session = await startSession({
+      launchConfigFile: fixtures.existingProjectConfigFile({
+        deployments: [{ ...fixtures.deploymentNode(), deploymentUrl: 'http://plain.example.test' }],
+      }),
+    });
+
+    prompts.script([]);
+
+    const result = await runCommand(Open, session.baseArgs);
+
+    expect(result.exitCode).toBe(0);
+    expect(session.api.calls()).toHaveLength(0);
+    expect(openMock).toHaveBeenCalledWith('http://plain.example.test');
+    expect(result.output).toContain('http://plain.example.test');
+  });
+
   it('resolves the environment through the API when --environment is given', async () => {
     session.api.on('Projects', fixtures.projectsResponse()).on('Environments', fixtures.environmentsResponse());
 
