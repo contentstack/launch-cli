@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 7771d953d2c63f5fb91a4e71b0188bd68bca283159316545f16a3481d773cc7d
+  checksum: 196fb2046638a85009ec0c3142187f2f5c1fea4998354dbe86b4731b4a79814e
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -300,9 +300,9 @@ fileignoreconfig:
 - filename: test/integration/projects-list-command.test.ts
   checksum: 6709766943430b80aad2d7200102d936a92321e86c41f66d6a60a5baf82a81bf
 - filename: src/functions/cloud-functions.test.ts
-  checksum: c3cfa80e31943ef307277f235f2577d7eba01f48e61fe5d22cf862900ad9dd7c
+  checksum: 1936c84eb57081753d2d7cd304920a1bf4339c60b5ce0fc3a6f688a2bfda11ee
 - filename: src/functions/function.errors.ts
-  checksum: 033d2e360b0933652e7b7ed4ef0a98e8f00ba160d5bf6d133038b9d069edbcd8
+  checksum: ea46337baaf2ae665dad107d8ea0c7ecd2c71f99e008460adb045d234a826a6e
 - filename: src/transport/proxy.test.ts
   checksum: 06db291bb40ec55774179b02e3e1a9644bbaa116ec511c163e8d6012aebb3868
 - filename: test/integration/project-upload-proxy.test.ts
@@ -312,7 +312,7 @@ fileignoreconfig:
 - filename: src/core/errors.test.ts
   checksum: 8945930ce1a497a6bdfd78fd63482b8cf309429ba85790e98f5224dcef268e00
 - filename: src/functions/contentfly.test.ts
-  checksum: 946ec05589897e37f2eee30acb9f8bc4934d77b8cdaa7b7b0846489b3f977c88
+  checksum: 76261c5da95d8b96351f441ffdd4bda74231ae80debf4b98a54d4f763c4e2c35
 - filename: src/functions/function.errors.test.ts
   checksum: cc5ef69e04fc3b7fd0e1a4fd46d2045c62fb059fa0c416eeefb5df038d6cbc2b
 - filename: src/transport/errors.test.ts
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: c9e9d19d7b0d58744136f12f8fb552cb1e49c98c6693aa49b7f147c52c2299df
+  checksum: 8dcb9563c3454c8615327fe8d6f52129139f5e173223ac66a09872c6d033619f
   allowed_patterns:
     - "password-protection"
     - "-p, --password"

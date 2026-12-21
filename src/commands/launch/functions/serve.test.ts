@@ -14,13 +14,22 @@ import Functions from './serve';
 jest.mock('../../../functions');
 
 const INVALID_PORT_MESSAGE = 'Invalid port number. Use a port between 0 and 65535.';
+const invalidHostMessage = (value: string): string => `Invalid host "${value}". Use an IP address or a hostname.`;
+
+function labelled(values: string[]): [string, string][] {
+  return values.map((value) => [value.length > 40 ? `${value.slice(0, 12)}... (${value.length} characters)` : value, value]);
+}
+const HOST_DESCRIPTION =
+  'Address to listen on, an IP address or a hostname. Defaults to the loopback addresses 127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.';
 
 const loggedMessages: string[] = [];
 const constructedWith: string[] = [];
 const servedPorts: number[] = [];
+const servedCalls: unknown[][] = [];
 let serveResult: () => Promise<void>;
 let originalParse: (typeof Functions.prototype)['parse'];
 const originalPort = process.env.PORT;
+const originalHost = process.env.HOST;
 const temporaryDirectories: string[] = [];
 let stdout: string[];
 let stderr: string[];
@@ -42,9 +51,11 @@ beforeEach(() => {
   loggedMessages.length = 0;
   constructedWith.length = 0;
   servedPorts.length = 0;
+  servedCalls.length = 0;
   serveResult = async () => undefined;
   originalParse = Functions.prototype['parse'];
   delete process.env.PORT;
+  delete process.env.HOST;
   stdout = [];
   stderr = [];
   originalStreams = { _stdout: consoleStreams._stdout, _stderr: consoleStreams._stderr };
@@ -58,8 +69,9 @@ beforeEach(() => {
   (Contentfly as unknown as jest.Mock).mockImplementation((projectBasePath: string) => {
     constructedWith.push(projectBasePath);
     return {
-      serveCloudFunctions: async (port: number) => {
-        servedPorts.push(port);
+      serveCloudFunctions: async (...args: unknown[]) => {
+        servedCalls.push(args);
+        servedPorts.push(args[0] as number);
         return serveResult();
       },
     };
@@ -80,6 +92,11 @@ afterEach(() => {
   } else {
     process.env.PORT = originalPort;
   }
+  if (originalHost === undefined) {
+    delete process.env.HOST;
+  } else {
+    process.env.HOST = originalHost;
+  }
   jest.restoreAllMocks();
   jest.resetAllMocks();
 });
@@ -93,14 +110,37 @@ describe('launch:functions:serve flag definitions', () => {
       '$ csdx launch:functions:serve --port <port-number>',
       '$ csdx launch:functions:serve --data-dir <project-folder>',
       '$ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>',
+      '$ csdx launch:functions:serve --host 0.0.0.0',
+      '$ csdx launch:functions:serve --host 0.0.0.0 --port <port-number>',
     ]);
   });
 
-  it('declares a port flag defaulting to 3000 and read from PORT, with no short flag, and a data-dir flag', () => {
+  it('declares a host flag with no short flag, no env and no default, beside the unchanged port, data-dir and type flags', () => {
+    const host = Functions.flags.host;
+
+    expect(host).toMatchObject({ description: HOST_DESCRIPTION });
+    expect(host.default).toBeUndefined();
+    expect(host.char).toBeUndefined();
+    expect(host.env).toBeUndefined();
     expect(Functions.flags.port).toMatchObject({ default: '3000', env: 'PORT', description: 'Port number' });
-    expect(Functions.flags.port.char).toBeUndefined();
     expect(Functions.flags['data-dir']).toMatchObject({ char: 'd', description: 'Path to the project folder' });
-    expect(Functions.flags['data-dir'].default).toBeUndefined();
+    expect(Functions.flags.type).toMatchObject({ options: ['cloud'], description: 'Type of functions to serve' });
+  });
+
+  it('leaves host undefined when --host is not given and parses --host 0.0.0.0 as given', async () => {
+    const absent = await Parser.parse([], { flags: Functions.flags });
+    const given = await Parser.parse(['--host', '0.0.0.0'], { flags: Functions.flags });
+
+    expect(absent.flags.host).toBeUndefined();
+    expect(given.flags.host).toBe('0.0.0.0');
+  });
+
+  it('does not read the HOST environment variable, so nothing in the environment can widen the bind', async () => {
+    process.env.HOST = '0.0.0.0';
+
+    const { flags } = await Parser.parse([], { flags: Functions.flags });
+
+    expect(flags.host).toBeUndefined();
   });
 
   it('declares a type flag with the single option cloud, no default, no short flag and no env', () => {
@@ -179,6 +219,120 @@ describe('launch:functions:serve init', () => {
       expect(readdirSync(dataDir)).toEqual([]);
     },
   );
+
+  it.each(
+    labelled([
+      '0.0.0.0',
+      '127.0.0.1',
+      '::',
+      '::1',
+      'localhost',
+      'my-host',
+      'host.docker.internal',
+      'my-laptop.local',
+      `${'a'.repeat(63)}.example`,
+      `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}`,
+    ]),
+  )('keeps the host %s exactly as given in the shared config', async (_label, host) => {
+    const dataDir = temporaryDirectory();
+    const command = commandWithFlags({ 'data-dir': dataDir, port: '4000', host });
+
+    await command.init();
+    await command.run();
+
+    expect(command['sharedConfig']).toStrictEqual({ projectBasePath: dataDir, port: 4000, host });
+    expect(servedCalls).toEqual([[4000, host]]);
+    expect(stdout).toEqual([]);
+    expect(readdirSync(dataDir)).toEqual([]);
+  });
+
+  it('leaves the host out of the shared config and serves with no host when --host is not given', async () => {
+    const dataDir = temporaryDirectory();
+    const command = commandWithFlags({ 'data-dir': dataDir, port: '4000' });
+
+    await command.init();
+    await command.run();
+
+    expect(command['sharedConfig']).toStrictEqual({ projectBasePath: dataDir, port: 4000 });
+    expect(servedCalls).toEqual([[4000, undefined]]);
+  });
+
+  it('serves with no host even when the HOST environment variable is set', async () => {
+    const dataDir = temporaryDirectory();
+    process.env.HOST = '0.0.0.0';
+    const { flags } = await Parser.parse(['--data-dir', dataDir], { flags: Functions.flags });
+    const command = commandWithFlags({ ...flags, port: '3000' });
+
+    await command.init();
+    await command.run();
+
+    expect(servedCalls).toEqual([[3000, undefined]]);
+  });
+
+  it.each(
+    labelled([
+      '',
+      '   ',
+      ' 0.0.0.0',
+      '0.0.0.0 ',
+      'http://0.0.0.0',
+      'https://localhost',
+      '127.0.0.1:3000',
+      'localhost:3000',
+      '[::1]',
+      '[::1]:3000',
+      '0.0.0.0/',
+      'local host',
+      'host;rm',
+      'exa$mple.com',
+      '-bad.example',
+      'bad-.example',
+      `${'a'.repeat(64)}.example`,
+      `${'a.'.repeat(127)}ab`,
+      `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(62)}`,
+      'example.com.',
+      'my_host',
+      '0',
+      '127.1',
+      '1.2.3',
+      '2130706433',
+      '0x7f.1',
+      '0x0',
+      '0X0',
+      '0x7f000001',
+      'example.0x1f',
+      'example.123',
+      '999.1.1.1',
+      '256.0.0.1',
+    ]),
+  )('rejects the invalid host %p naming it and exiting 1, before anything is written or served', async (_label, host) => {
+    const dataDir = temporaryDirectory();
+    const record = jest.spyOn(Logger.prototype, 'log');
+    const command = commandWithFlags({ 'data-dir': dataDir, port: '4000', host });
+
+    const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
+
+    expect(failure).toBeInstanceOf(Errors.CLIError);
+    expect(failure).toMatchObject({ message: invalidHostMessage(host), oclif: { exit: EXIT_RUNTIME } });
+    expect(command['sharedConfig']).toBeUndefined();
+    expect(record).not.toHaveBeenCalled();
+    expect(stdout).toEqual([]);
+    expect(stderr).toEqual([]);
+    expect(readdirSync(dataDir)).toEqual([]);
+    expect(constructedWith).toEqual([]);
+    expect(servedCalls).toEqual([]);
+  });
+
+  it.each([[null], [false], [0]])('rejects the non-string host %p as supplied but invalid', async (host) => {
+    const dataDir = temporaryDirectory();
+    const command = commandWithFlags({ 'data-dir': dataDir, port: '4000', host });
+
+    const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
+
+    expect(failure).toBeInstanceOf(Errors.CLIError);
+    expect(failure).toMatchObject({ message: invalidHostMessage(String(host)), oclif: { exit: EXIT_RUNTIME } });
+    expect(command['sharedConfig']).toBeUndefined();
+  });
 
   it('fails with the invalid base path error, exiting 1, before validating the port when the data directory does not exist', async () => {
     const exit = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
@@ -371,5 +525,42 @@ describe('launch:functions:serve port precedence', () => {
     await command.init();
 
     expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4000 });
+  });
+
+  it('keeps an explicit --port over PORT when --host is given, and stores both', async () => {
+    const dataDir = temporaryDirectory();
+    process.env.PORT = '4557';
+    const { flags } = await Parser.parse(['--port', '4558', '--host', '::1', '--data-dir', dataDir], {
+      flags: Functions.flags,
+    });
+    const command = commandWithFlags(flags);
+
+    await command.init();
+
+    expect(command['sharedConfig']).toStrictEqual({ projectBasePath: dataDir, port: 4558, host: '::1' });
+  });
+
+  it('reads PORT when --port is not given and --host is', async () => {
+    const dataDir = temporaryDirectory();
+    process.env.PORT = '4711';
+    const { flags } = await Parser.parse(['--host', '0.0.0.0', '--data-dir', dataDir], { flags: Functions.flags });
+    const command = commandWithFlags(flags);
+
+    await command.init();
+
+    expect(command['sharedConfig']).toStrictEqual({ projectBasePath: dataDir, port: 4711, host: '0.0.0.0' });
+  });
+
+  it('still rejects an invalid PORT with the invalid port message when a valid --host is given', async () => {
+    const dataDir = temporaryDirectory();
+    process.env.PORT = '70000';
+    const { flags } = await Parser.parse(['--host', '0.0.0.0', '--data-dir', dataDir], { flags: Functions.flags });
+    const command = commandWithFlags(flags);
+
+    const failure = await command.init().catch((error: Error & { oclif?: { exit?: number } }) => error);
+
+    expect(failure).toBeInstanceOf(Errors.CLIError);
+    expect(failure).toMatchObject({ message: INVALID_PORT_MESSAGE, oclif: { exit: EXIT_RUNTIME } });
+    expect(command['sharedConfig']).toBeUndefined();
   });
 });

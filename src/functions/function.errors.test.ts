@@ -3,6 +3,7 @@ import {
   FunctionsDirectoryNotFoundError,
   IndistinctDynamicRouteNamesInPathError,
   InvalidFilepathNamingError,
+  InvalidHostError,
   LaunchJsonError,
   TopLevelDynamicRouteError,
 } from './function.errors';
@@ -50,6 +51,14 @@ describe('cloud function errors', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('FunctionsDirectoryNotFound');
     expect(error.message).toBe('No functions directory found at "/tmp/project".');
+  });
+
+  it.each(['', '0', 'http://localhost'])('names and describes the invalid host %p', (host) => {
+    const error = new InvalidHostError(host);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('InvalidHostError');
+    expect(error.message).toBe(`Invalid host "${host}". Use an IP address or a hostname.`);
   });
 
   it('keeps an empty filepath in the rendered message', () => {

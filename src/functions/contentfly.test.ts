@@ -6,18 +6,18 @@ import { Contentfly } from './contentfly';
 jest.mock('./cloud-functions', () => ({ CloudFunctions: jest.fn() }));
 
 const constructedWith: string[] = [];
-const servedPorts: number[] = [];
+const servedCalls: unknown[][] = [];
 let serveResult: () => Promise<void>;
 
 beforeEach(() => {
   constructedWith.length = 0;
-  servedPorts.length = 0;
+  servedCalls.length = 0;
   serveResult = async () => undefined;
   (CloudFunctions as unknown as jest.Mock).mockImplementation((pathToSourceCode: string) => {
     constructedWith.push(pathToSourceCode);
     return {
-      serve: async (port: number) => {
-        servedPorts.push(port);
+      serve: async (...args: unknown[]) => {
+        servedCalls.push(args);
         return serveResult();
       },
     };
@@ -59,16 +59,22 @@ describe('Contentfly', () => {
     expect(constructedWith).toEqual([join(dirname(dirname(process.cwd())), 'escape')]);
   });
 
-  it('forwards the serving port to the cloud functions server', async () => {
+  it('forwards the serving port and no host to the cloud functions server when no host is given', async () => {
     await new Contentfly('/project/root').serveCloudFunctions(4000);
 
-    expect(servedPorts).toEqual([4000]);
+    expect(servedCalls).toEqual([[4000, undefined]]);
+  });
+
+  it('forwards the host with the serving port to the cloud functions server', async () => {
+    await new Contentfly('/project/root').serveCloudFunctions(4000, '0.0.0.0');
+
+    expect(servedCalls).toEqual([[4000, '0.0.0.0']]);
   });
 
   it('forwards port zero rather than treating it as absent', async () => {
     await new Contentfly('/project/root').serveCloudFunctions(0);
 
-    expect(servedPorts).toEqual([0]);
+    expect(servedCalls).toEqual([[0, undefined]]);
   });
 
   it('propagates a rejection raised while serving', async () => {
@@ -77,6 +83,6 @@ describe('Contentfly', () => {
     };
 
     await expect(new Contentfly('/project/root').serveCloudFunctions(4000)).rejects.toThrow('listen failed');
-    expect(servedPorts).toEqual([4000]);
+    expect(servedCalls).toEqual([[4000, undefined]]);
   });
 });

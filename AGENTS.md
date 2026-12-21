@@ -688,6 +688,27 @@ The approved differences from V1 are these, and only these:
   `__dirname` is the bundle's folder (`/var/task`), where only the bundle exists. Azure and GCP
   (V1) leave all three undefined in an ES module function. `import.meta.url` is still the
   temporary bundle file.
+- **Loopback by default, `--host` to opt in** (CL-9712, VULN-0006). V1 called `listen(port)` with no host, so
+  serve answered on every interface with no authentication and the project's `.env` loaded. Serve now listens on
+  `127.0.0.1` and `::1` only, on the same port (a port of 0 is resolved on `127.0.0.1` and `::1` reuses it). A
+  machine without an IPv6 loopback (`EAFNOSUPPORT`, `EADDRNOTAVAIL` on `::1`) serves on `127.0.0.1` alone, silently;
+  any other `::1` failure closes what was opened and fails. On macOS only (`process.platform === 'darwin'`), a
+  non-zero port is first probed on the wildcard (`::`, or `0.0.0.0` where IPv6 is missing), because there libuv's
+  `SO_REUSEADDR` lets a loopback bind succeed beside another process's wildcard listener on the same port; a busy
+  wildcard raises `PortInUseError` like a busy loopback. The probe is a bare `net.createServer()` with no handlers,
+  closed whether it binds or fails - never the Express app, which is bound to a wildcard address only when that
+  address is the `--host` value. No other platform probes, and an explicit `--host` is never probed. `--host <address>` (no short flag, no environment
+  variable, no default) listens on exactly that one address and never falls back; it takes an IP address
+  (`net.isIP`) or an RFC 1123 hostname whose last label is not a number, decimal or `0x` hexadecimal, so the
+  shorthand Node would bind as an address (`0`, `127.1`, `2130706433`, `0x0`) is refused: `0` and `0x0` are
+  `0.0.0.0`. Anything else (empty, whitespace, a scheme, a port, brackets, a slash) exits 1 with `Invalid host
+  "<value>". Use an IP address or a hostname.` before anything starts. `CloudFunctions.serve` applies the same
+  `isValidHost` rule itself and throws `InvalidHostError` before anything binds, so an empty string, which Node
+  treats as every interface, cannot reach `listen` through `Contentfly.serveCloudFunctions` either; only
+  `undefined` means the loopback default. `--host 0.0.0.0` is IPv4 only, unlike V1's
+  dual-stack all-interfaces bind; `--host ::` is the dual-stack form. No environment variable, `HOST` included, can
+  widen the bind. The startup line prints `http://localhost:<port>` by default and `http://<host>:<port>` with
+  `--host` (an IPv6 address in brackets). A well-formed host that cannot be bound surfaces Node's own error text.
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
   unhandled `error` event), and **filepath validation is linear-time** (V1's regex took 41
   seconds on a plausible 40-character filename).
@@ -1301,13 +1322,17 @@ functions with `npx launch launch:functions` from a vendored `cli-launch@1.6.0` 
 (`internal/cloudfunctionops/local-packages/`, `SERVER_COMMAND` in
 `internal/cloudfunctionops/constants.go`). In 2.x `launch:functions` is a retired name that exits 2,
 and the agent would then wait forever for a port that never opens. Never replace that tarball with a
-2.x build without changing `SERVER_COMMAND` to `launch:functions:serve` in the same change. The same
-applies to any customer `package.json` script that runs `launch:functions`: it is a release-note line
-for 2.0, and the umbrella `@contentstack/cli` must keep pinning `cli-launch@^1` until 2.0 is GA.
+2.x build without changing `SERVER_COMMAND` to `launch:functions:serve --host 0.0.0.0` (or `--host ::`
+for dual-stack) in the same change: 2.x serve listens on loopback only by default (CL-9712), so a container
+behind Cloud Run or Container Apps ingress, which reaches it on the container's own address, would never
+get an answer and the agent would wait forever for a port it cannot reach. The same applies to any
+customer `package.json` script that runs `launch:functions`: it is a release-note line for 2.0 (with
+`--host 0.0.0.0` where the function must be reachable from outside the machine), and the umbrella
+`@contentstack/cli` must keep pinning `cli-launch@^1` until 2.0 is GA.
 Moving Azure and GCP to 2.x also changes how their functions answer: 2.x serve ends a response the
 handler leaves open as AWS does (CL-8970), so a handler that answers from a callback after it
 returned, which those clouds deliver today, gets an empty response instead. Say so in the agent's
-release notes.
+release notes, together with the new `--host` requirement.
 
 **`this.dataDir`.** `LaunchCommand` already computed the data directory to find `.cs-launch.json`;
 it now exposes it, because `projects:create` has to zip that same directory and `--data-dir` is a

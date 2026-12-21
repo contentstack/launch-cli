@@ -11,6 +11,7 @@ import type { Express } from 'express-serve-static-core';
 import { ReadStream, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
 import { isBuiltin } from 'module';
+import { createServer, isIP } from 'net';
 import type { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -30,9 +31,11 @@ import {
 import {
   FunctionLoadError,
   FunctionsDirectoryNotFoundError,
+  InvalidHostError,
   MissingPackageError,
   PortInUseError,
 } from './function.errors';
+import { isValidHost } from './function.inputs';
 import { walkFileSystem, checkIfDirectoryExists } from './os-helper';
 import type { CloudFunctionResource } from './types';
 
@@ -544,6 +547,69 @@ export function listenFailure(error: NodeJS.ErrnoException, servingPort: number)
   return error.code === 'EADDRINUSE' ? new PortInUseError(servingPort) : error;
 }
 
+const LOOPBACK_IPV4 = '127.0.0.1';
+const LOOPBACK_IPV6 = '::1';
+const WILDCARD_IPV6 = '::';
+const WILDCARD_IPV4 = '0.0.0.0';
+const IPV6_UNAVAILABLE_CODES: (string | undefined)[] = ['EAFNOSUPPORT', 'EADDRNOTAVAIL'];
+
+export function servingUrlOf(servingPort: number, host?: string): string {
+  if (host === undefined) {
+    return `http://localhost:${servingPort}`;
+  }
+
+  return `http://${isIP(host) === 6 ? `[${host}]` : host}:${servingPort}`;
+}
+
+function listenOn(app: Express, port: number, host: string): Promise<Server> {
+  return new Promise<Server>((resolve, reject) => {
+    const server = app.listen(port, host, () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+
+    server.once('error', reject);
+  });
+}
+
+async function listenOnLoopbackIPv6(app: Express, port: number): Promise<Server | undefined> {
+  try {
+    return await listenOn(app, port, LOOPBACK_IPV6);
+  } catch (error) {
+    if (IPV6_UNAVAILABLE_CODES.includes((error as NodeJS.ErrnoException).code)) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+function bindAndRelease(port: number, host: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', (error) => probe.close(() => reject(error)));
+    probe.listen(port, host, () => probe.close(() => resolve()));
+  });
+}
+
+async function probeWildcard(port: number): Promise<void> {
+  try {
+    await bindAndRelease(port, WILDCARD_IPV6);
+  } catch (error) {
+    if (!IPV6_UNAVAILABLE_CODES.includes((error as NodeJS.ErrnoException).code)) {
+      throw error;
+    }
+
+    await bindAndRelease(port, WILDCARD_IPV4);
+  }
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+}
+
 export class CloudFunctions {
   private cloudFunctionsDirectoryPath: string;
   private pathToSourceCode: string;
@@ -558,7 +624,11 @@ export class CloudFunctions {
     this.pathToSourceCode = pathToSourceCode;
   }
 
-  async serve(servingPort: number): Promise<Server | undefined> {
+  async serve(servingPort: number, host?: string): Promise<Server[] | undefined> {
+    if (host !== undefined && !isValidHost(host)) {
+      throw new InvalidHostError(host);
+    }
+
     const directoryExists = checkIfDirectoryExists(
       this.cloudFunctionsDirectoryPath
     );
@@ -597,14 +667,17 @@ export class CloudFunctions {
     app.use(answerNotFound);
     app.use(answerRequestError);
 
-    return this.startServer(app, servingPort, [
-      ...exactRouteResources,
-      ...dynamicRouteResources,
-    ]);
+    return this.startServer(
+      app,
+      servingPort,
+      [...exactRouteResources, ...dynamicRouteResources],
+      host
+    );
   }
 
   private printServing(
     servingPort: number,
+    host: string | undefined,
     cloudFunctionResources: CloudFunctionResource[]
   ): void {
     console.log('Cloud functions found:');
@@ -612,28 +685,40 @@ export class CloudFunctions {
       console.log(`  λ ${apiResourceURI}`);
     });
     console.log('');
-    const url = styled(`http://localhost:${servingPort}`, 'cyan', process.stdout.isTTY === true);
+    const url = styled(servingUrlOf(servingPort, host), 'cyan', process.stdout.isTTY === true);
     console.log(`Serving cloud functions at ${url}`);
   }
 
-  private startServer(
+  private async startServer(
     app: Express,
     servingPort: number,
-    cloudFunctionResources: CloudFunctionResource[]
-  ): Promise<Server> {
-    return new Promise<Server>((resolve, reject) => {
-      const refuse = (error: NodeJS.ErrnoException): void => {
-        reject(listenFailure(error, servingPort));
-      };
+    cloudFunctionResources: CloudFunctionResource[],
+    host?: string
+  ): Promise<Server[]> {
+    const servers: Server[] = [];
+    let port = servingPort;
 
-      const server = app.listen(servingPort, () => {
-        server.off('error', refuse);
-        this.printServing((server.address() as AddressInfo).port, cloudFunctionResources);
-        resolve(server);
-      });
+    try {
+      if (host === undefined && port !== 0 && process.platform === 'darwin') {
+        await probeWildcard(port);
+      }
 
-      server.once('error', refuse);
-    });
+      const primary = await listenOn(app, port, host ?? LOOPBACK_IPV4);
+      servers.push(primary);
+      port = (primary.address() as AddressInfo).port;
+      if (host === undefined) {
+        const secondary = await listenOnLoopbackIPv6(app, port);
+        if (secondary) {
+          servers.push(secondary);
+        }
+      }
+    } catch (error) {
+      await Promise.all(servers.map(closeServer));
+      throw listenFailure(error as NodeJS.ErrnoException, port);
+    }
+
+    this.printServing(port, host, cloudFunctionResources);
+    return servers;
   }
 
   private applyAppRouter(cloudFunctionResources: CloudFunctionResource[], app: Express): void {
