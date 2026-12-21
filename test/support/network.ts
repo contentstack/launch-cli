@@ -27,14 +27,34 @@ export function restorePlatform(): void {
   Object.defineProperty(process, 'platform', realPlatform);
 }
 
-export function freePort(): Promise<number> {
-  return new Promise((resolve) => {
+const freePortAttempts = 20;
+
+function bindAndClose(port: number, host?: string): Promise<number> {
+  return new Promise((resolve, reject) => {
     const probe = createServer();
-    probe.listen(0, () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
+    probe.once('error', (error) => probe.close(() => reject(error)));
+    probe.listen(port, host, () => {
+      const { port: bound } = probe.address() as AddressInfo;
+      probe.close(() => resolve(bound));
     });
   });
+}
+
+export async function freePort(): Promise<number> {
+  for (let attempt = 0; attempt < freePortAttempts; attempt += 1) {
+    const port = await bindAndClose(0);
+    try {
+      for (const address of loopbackAddresses) {
+        await bindAndClose(port, address);
+      }
+
+      return port;
+    } catch {
+      continue;
+    }
+  }
+
+  throw new Error(`No port free on the wildcard and ${loopbackAddresses.join(', ')} after ${freePortAttempts} attempts`);
 }
 
 export function connectionOutcome(host: string, port: number): Promise<string> {
