@@ -179,7 +179,8 @@ src/
                 inputs and their normalisation, the criterion prompt and the success lines
   site/         the URL choice for an environment's live site (`siteUrlOf`, shared with the deployment follower),
                 the opening and not-found lines, behind launch:site:open
-  functions/    the cloud-function runtime and the serve flags, treated as a resource
+  functions/    the cloud-function runtime and the serve flags, treated as a resource; edge/
+                holds loadLaunchJson, which checks <data-dir>/launch.json with the deployment's rules
   resources.ts  the composition root: it assembles the catalog, the resolution table,
                 the dependency map and the api surface out of the resources
   commands/     thin oclif commands - wire and call
@@ -692,6 +693,16 @@ The approved differences from V1 are these, and only these:
   seconds on a plausible 40-character filename).
 - **`--type` is new.** Its one option is `cloud` and it has no default, so `--type cloud` serves
   exactly what no `--type` serves. Any other value is oclif's parse error and exits 2.
+- **A launch.json mistake reads as it does in the deployment log** (CL-9537). `loadLaunchJson`
+  applies the deployment's rules and throws `LaunchJsonError` with `launch.json error: ` and the
+  deployment's own text, so these messages follow the deployment rather than the CLI's wording
+  rules: schema messages keep its validator's form, names in single quotes
+  (`missing properties: 'source' at /redirects/0`). Two exceptions are deliberate. When several parts
+  of the file are wrong, the CLI reports the first real error, where the deployment can print an
+  empty message or a wrapper; and a number a float64 cannot hold reads `the number <n> is out of
+  range` instead of the deployment's Go decoder text. Number forms such as `301.0`, duplicate keys,
+  invalid UTF-8 and nesting past 10000 levels are not copied. Both files are on the CL-9513 list in
+  `test/guards/message-wording.test.ts`, so the rest of the style rules still hold.
 
 `src/commands/launch/functions/serve.test.ts` pins the port precedence through oclif's own parser
 (flag over `PORT`, `PORT` without the flag, an empty `PORT` falling through to 3000), and
@@ -1179,7 +1190,7 @@ silently pass.
 `--since` with the default deployment type is refused. Write the next rule when a command needs it; a rule
 kept alive only by its own test proves nothing.
 
-**Built ahead of use.** Three pieces of production code have no caller yet, on purpose, each held
+**Built ahead of use.** Four pieces of production code have no caller yet, on purpose, each held
 for a named ticket whose shape it already fits. Nothing else in `src` is uncalled; add to this list
 rather than leave an orphan unexplained.
 
@@ -1188,6 +1199,7 @@ rather than leave an orphan unexplained.
 | `DeploymentsApi.list` | CL-7170 (`deployments:*`) | a `DeploymentScope` plus paging -> `DeploymentsPage` |
 | `exactlyOneOf` | the next command that requires one of several flags and cannot prompt for it - `cache:purge` now uses `atMostOneOf` because it asks on a terminal | "exactly one of these flags", judging what the user supplied; `oneOfMessage` is shared with `atMostOneOf` and `cache:purge`'s no-terminal refusal |
 | `atLeastOneOf` | no ticket yet - its caller, `projects:update`, now prompts for missing fields instead | "at least one of these flags" for the next command that must not prompt - and it judges what the user supplied, not defaults |
+| `loadLaunchJson` (`src/functions/edge/launch-json.ts`) | CL-9540 (apply launch.json redirects and rewrites before the local edge function) | `loadLaunchJson(dataDir)` returns `{ redirects, rewrites }` or throws one `LaunchJsonError`, which is what serve needs before it routes a request |
 
 **Redaction.** `src/core/redact.ts` has `REDACTED`, `redactedColumn` and `withoutValues`.
 `variable.presenter.ts` renders a variable's value through `redactedColumn`, so a table never prints it.

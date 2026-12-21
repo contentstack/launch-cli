@@ -8,7 +8,8 @@ enum CloudFunctionErrorTypes {
   FUNCTIONS_DIRECTORY_NOT_FOUND = 'FunctionsDirectoryNotFound',
   PORT_IN_USE_ERROR = 'PortInUseError',
   FUNCTION_LOAD_ERROR = 'FunctionLoadError',
-  MISSING_PACKAGE_ERROR = 'MissingPackageError'
+  MISSING_PACKAGE_ERROR = 'MissingPackageError',
+  LAUNCH_JSON_ERROR = 'LaunchJsonError'
 }
 
 export class TopLevelDynamicRouteError extends Error {
@@ -85,5 +86,12 @@ export class MissingPackageError extends Error {
   ) {
     super(`${importer} imports "${packageName}", which is not installed. Run npm install in the project.`);
     this.name = CloudFunctionErrorTypes.MISSING_PACKAGE_ERROR;
+  }
+}
+
+export class LaunchJsonError extends Error {
+  constructor(message: string) {
+    super(`launch.json error: ${message}`);
+    this.name = CloudFunctionErrorTypes.LAUNCH_JSON_ERROR;
   }
 }
