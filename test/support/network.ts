@@ -1,5 +1,5 @@
-import { Server, request } from 'node:http';
-import { connect, createServer } from 'node:net';
+import { request } from 'node:http';
+import { Server, connect, createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 
@@ -16,6 +16,16 @@ export const loopbackAddresses = hasIPv6Loopback ? ['127.0.0.1', '::1'] : ['127.
 export const itWithIPv6 = hasIPv6Loopback ? it : it.skip;
 
 export const itWithExternalIPv4 = externalIPv4 === undefined ? it.skip : it;
+
+const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor;
+
+export function pretendPlatform(platform: NodeJS.Platform): void {
+  Object.defineProperty(process, 'platform', { ...realPlatform, value: platform });
+}
+
+export function restorePlatform(): void {
+  Object.defineProperty(process, 'platform', realPlatform);
+}
 
 export function freePort(): Promise<number> {
   return new Promise((resolve) => {

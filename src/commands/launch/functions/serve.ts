@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { EXIT_RUNTIME, EXIT_USAGE } from '../../../core/constants';
 import { failureOutputOf, reportFailure } from '../../../core/failure';
 import Contentfly from '../../../functions';
-import { PortInUseError } from '../../../functions/function.errors';
+import { InvalidHostError, PortInUseError } from '../../../functions/function.errors';
 import { isValidHost, isValidPort, serveFlags } from '../../../functions/function.inputs';
 import { Logger } from '../../../functions/function.logger';
 
@@ -47,7 +47,7 @@ export default class Functions extends Command {
 
     const host = flags.host;
     if (host !== undefined && !isValidHost(host)) {
-      this.error(`Invalid host "${host}". Use an IP address or a hostname.`, { exit: EXIT_RUNTIME });
+      this.error(new InvalidHostError(host).message, { exit: EXIT_RUNTIME });
     }
 
     this.sharedConfig = {

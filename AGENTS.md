@@ -691,13 +691,20 @@ The approved differences from V1 are these, and only these:
   serve answered on every interface with no authentication and the project's `.env` loaded. Serve now listens on
   `127.0.0.1` and `::1` only, on the same port (a port of 0 is resolved on `127.0.0.1` and `::1` reuses it). A
   machine without an IPv6 loopback (`EAFNOSUPPORT`, `EADDRNOTAVAIL` on `::1`) serves on `127.0.0.1` alone, silently;
-  any other `::1` failure closes what was opened and fails. Before those binds, a non-zero port is probed on the
-  wildcard (`::`, or `0.0.0.0` where IPv6 is missing) with a throwaway listener that is closed at once, because on
-  macOS libuv's `SO_REUSEADDR` lets a loopback bind succeed beside another process's wildcard listener on the
-  same port; a busy wildcard raises `PortInUseError` like a busy loopback. An explicit `--host` is never probed. `--host <address>` (no short flag, no environment
-  variable, no default) listens on exactly that one address and never falls back; it takes an IP address or a
-  hostname and anything else (empty, whitespace, a scheme, a port, brackets, a slash) exits 1 with `Invalid host
-  "<value>". Use an IP address or a hostname.` before anything starts. `--host 0.0.0.0` is IPv4 only, unlike V1's
+  any other `::1` failure closes what was opened and fails. On macOS only (`process.platform === 'darwin'`), a
+  non-zero port is first probed on the wildcard (`::`, or `0.0.0.0` where IPv6 is missing), because there libuv's
+  `SO_REUSEADDR` lets a loopback bind succeed beside another process's wildcard listener on the same port; a busy
+  wildcard raises `PortInUseError` like a busy loopback. The probe is a bare `net.createServer()` with no handlers,
+  closed whether it binds or fails - never the Express app, which is bound to a wildcard address only when that
+  address is the `--host` value. No other platform probes, and an explicit `--host` is never probed. `--host <address>` (no short flag, no environment
+  variable, no default) listens on exactly that one address and never falls back; it takes an IP address
+  (`net.isIP`) or an RFC 1123 hostname whose last label is not a number, decimal or `0x` hexadecimal, so the
+  shorthand Node would bind as an address (`0`, `127.1`, `2130706433`, `0x0`) is refused: `0` and `0x0` are
+  `0.0.0.0`. Anything else (empty, whitespace, a scheme, a port, brackets, a slash) exits 1 with `Invalid host
+  "<value>". Use an IP address or a hostname.` before anything starts. `CloudFunctions.serve` applies the same
+  `isValidHost` rule itself and throws `InvalidHostError` before anything binds, so an empty string, which Node
+  treats as every interface, cannot reach `listen` through `Contentfly.serveCloudFunctions` either; only
+  `undefined` means the loopback default. `--host 0.0.0.0` is IPv4 only, unlike V1's
   dual-stack all-interfaces bind; `--host ::` is the dual-stack form. No environment variable, `HOST` included, can
   widen the bind. The startup line prints `http://localhost:<port>` by default and `http://<host>:<port>` with
   `--host` (an IPv6 address in brackets). A well-formed host that cannot be bound surfaces Node's own error text.

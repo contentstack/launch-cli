@@ -1,10 +1,10 @@
 import { randomUUID } from 'crypto';
 import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
-import { createServer } from 'http';
+import { Server as HttpServer, createServer } from 'http';
 import { Agent, request as httpRequest } from 'http';
 import type { AddressInfo } from 'net';
-import { connect } from 'net';
+import { Server as NetServer, connect } from 'net';
 import os, { tmpdir } from 'os';
 import { dirname, join, win32 } from 'path';
 import { pathToFileURL } from 'url';
@@ -20,6 +20,8 @@ import {
   itWithExternalIPv4,
   itWithIPv6,
   loopbackAddresses,
+  pretendPlatform,
+  restorePlatform,
   spyOnListen,
 } from '../../test/support/network';
 import { itWithoutRoot as itReadOnly, makeTreeReadOnly, restoreWritable } from '../../test/support/read-only';
@@ -31,7 +33,7 @@ import {
   listenFailure,
   servingUrlOf,
 } from './cloud-functions';
-import { PortInUseError } from './function.errors';
+import { InvalidHostError, PortInUseError } from './function.errors';
 import * as loader from './load-data-url';
 import { loadDataURL } from './load-data-url';
 import { keyEqualsValue } from '../../test/support/key-value';
@@ -148,6 +150,7 @@ afterEach(async () => {
   restoreWritable(workspace);
   rmSync(workspace, { recursive: true, force: true });
   jest.restoreAllMocks();
+  restorePlatform();
   delete (globalThis as Record<string, unknown>).openStream;
   delete (globalThis as Record<string, unknown>).lateDone;
   delete (globalThis as Record<string, unknown>).bodyRan;
@@ -2454,6 +2457,10 @@ function release(server: Server): Promise<void> {
   });
 }
 
+function appListenHosts(created: NetServer[], calls: { host: unknown }[]): unknown[] {
+  return calls.filter((_call, index) => created[index] instanceof HttpServer).map(({ host }) => host);
+}
+
 function servingLinesOf(lines: string[]): string[] {
   return lines.filter((line) => line.startsWith('Serving cloud functions at'));
 }
@@ -2537,14 +2544,18 @@ describe('CloudFunctions serve listening addresses', () => {
     expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
   });
 
-  it('rejects with a port-in-use error, binding nothing on loopback, when the wildcard probe reports the port taken', async () => {
+  it('on macOS, rejects with a port-in-use error, binding nothing on loopback, when the wildcard probe reports the port taken', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const { created, calls } = spyOnListen({ '::': listenError('EADDRINUSE') });
+    const closed = jest.spyOn(NetServer.prototype, 'close');
 
     const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(PortInUseError);
+    expect(created[0]).not.toBeInstanceOf(HttpServer);
+    expect(closed.mock.instances).toEqual([created[0]]);
     expect((failure as Error).message).toContain(`Port ${port} is already in use`);
     expect(calls.map(({ host }) => host)).toEqual(['::']);
     expect(created.filter((server) => server.listening)).toEqual([]);
@@ -2552,20 +2563,25 @@ describe('CloudFunctions serve listening addresses', () => {
     expect(loggedLines).toEqual([]);
   });
 
-  it('probes the IPv4 wildcard when the IPv6 wildcard is unavailable, and rejects with a port-in-use error when that is taken', async () => {
+  it('on macOS, probes the IPv4 wildcard when the IPv6 wildcard is unavailable, and rejects with a port-in-use error when that is taken', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const { created, calls } = spyOnListen({ '::': listenError('EAFNOSUPPORT'), '0.0.0.0': listenError('EADDRINUSE') });
+    const closed = jest.spyOn(NetServer.prototype, 'close');
 
     const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(PortInUseError);
+    expect(created.map((server) => server instanceof HttpServer)).toEqual([false, false]);
+    expect(closed.mock.instances).toEqual(created);
     expect(calls.map(({ host }) => host)).toEqual(['::', '0.0.0.0']);
     expect(created.filter((server) => server.listening)).toEqual([]);
     expect(loggedLines).toEqual([]);
   });
 
-  it('serves after the wildcard probe falls back to the IPv4 wildcard and leaves no probe listening', async () => {
+  it('on macOS, serves after the wildcard probe falls back to the IPv4 wildcard and leaves no probe listening', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const { created, calls } = spyOnListen({ '::': listenError('EADDRNOTAVAIL') });
@@ -2577,21 +2593,61 @@ describe('CloudFunctions serve listening addresses', () => {
     expect(servingLinesOf(loggedLines)).toEqual([`Serving cloud functions at http://localhost:${port}`]);
   });
 
-  it('closes the wildcard probe once it has bound, before the loopback listeners', async () => {
+  it('on macOS, probes the wildcard with a bare listener that is not the app and closes it before the loopback listeners', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const { created, calls } = spyOnListen();
+    const closed = jest.spyOn(NetServer.prototype, 'close');
 
     const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
 
     expect(calls.map(({ port: boundPort }) => boundPort).slice(0, 1)).toEqual([port]);
     expect(['::', '0.0.0.0']).toContain(calls[0].host);
+    expect(created[0]).not.toBeInstanceOf(HttpServer);
+    expect(created[0].listenerCount('connection')).toBe(0);
+    expect(created[0].listenerCount('request')).toBe(0);
+    expect(closed.mock.instances[0]).toBe(created[0]);
     expect(servers).not.toContain(created[0]);
     expect(created[0].listening).toBe(false);
     expect(created.filter((server) => server.listening)).toEqual(servers);
+    expect(appListenHosts(created, calls)).toEqual(['127.0.0.1', '::1']);
   });
 
-  it('rejects with the very same error when the wildcard probe fails for any other reason', async () => {
+  it.each(['linux', 'win32', 'freebsd'] as const)('runs no wildcard probe on %s', async (platform) => {
+    pretendPlatform(platform);
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const { created, calls } = spyOnListen({ '::1': listenError('EAFNOSUPPORT') });
+
+    const servers = (await new CloudFunctions(workspace).serve(port)) as Server[];
+
+    expect(calls).toEqual([
+      { port, host: '127.0.0.1' },
+      { port, host: '::1' },
+    ]);
+    expect(created.every((server) => server instanceof HttpServer)).toBe(true);
+    expect(listenersOf(servers)).toEqual([`127.0.0.1:${port}`]);
+  });
+
+  itWithIPv6('rejects with a port-in-use error, serving nothing, when another listener holds the wildcard address on the port', async () => {
+    writeFunctionFile('hello.js', HELLO_FUNCTION);
+    const port = await freePort();
+    const blocker = await occupy(port, '::');
+    const { created, calls } = spyOnListen();
+
+    const failure = await new CloudFunctions(workspace).serve(port).catch((error: Error) => error);
+    await release(blocker);
+
+    expect(failure).toBeInstanceOf(PortInUseError);
+    expect((failure as Error).message).toContain(`Port ${port} is already in use`);
+    expect(created.filter((server) => server.listening)).toEqual([]);
+    expect(appListenHosts(created, calls).filter((host) => host === '::' || host === '0.0.0.0')).toEqual([]);
+    expect(loggedLines).toEqual([]);
+  });
+
+  it('on macOS, rejects with the very same error when the wildcard probe fails for any other reason', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const denied = listenError('EACCES');
@@ -2605,7 +2661,8 @@ describe('CloudFunctions serve listening addresses', () => {
     expect(loggedLines).toEqual([]);
   });
 
-  it('runs no wildcard probe when given a host', async () => {
+  it('on macOS, runs no wildcard probe when given a host', async () => {
+    pretendPlatform('darwin');
     writeFunctionFile('hello.js', HELLO_FUNCTION);
     const port = await freePort();
     const { calls } = spyOnListen();
@@ -2838,6 +2895,23 @@ describe('CloudFunctions serve listening addresses', () => {
     expect(created.map((server) => server.listening)).toEqual([false]);
     expect(loggedLines).toEqual([]);
   });
+
+  it.each(['', '   ', '0', '127.1', '0x0', 'http://localhost', 'localhost:3000', null, false, 0])(
+    'rejects the invalid host %p before anything binds',
+    async (host) => {
+      writeFunctionFile('hello.js', HELLO_FUNCTION);
+      const port = await freePort();
+      const { created } = spyOnListen();
+
+      const failure = await new CloudFunctions(workspace).serve(port, host as never).catch((error: Error) => error);
+
+      expect(failure).toBeInstanceOf(InvalidHostError);
+      expect((failure as Error).message).toBe(`Invalid host "${String(host)}". Use an IP address or a hostname.`);
+      expect(created).toEqual([]);
+      expect(await connectionOutcome('127.0.0.1', port)).toBe('ECONNREFUSED');
+      expect(loggedLines).toEqual([]);
+    },
+  );
 
   it('leaves no error handler on any listener once serving, so a late error stays unhandled', async () => {
     writeFunctionFile('hello.js', HELLO_FUNCTION);

@@ -32,17 +32,19 @@ export function isValidPort(input: string): boolean {
   return port <= 65535;
 }
 
-const HOST_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i;
+const NUMERIC_LABEL = /^(\d+|0x[0-9a-f]*)$/i;
 const MAX_HOST_LENGTH = 253;
 
-export function isValidHost(input: string): boolean {
-  if (typeof input !== 'string') {
+function isHostname(input: string): boolean {
+  if (input.length > MAX_HOST_LENGTH) {
     return false;
   }
 
-  if (isIP(input) !== 0) {
-    return true;
-  }
+  const labels = input.split('.');
+  return labels.every((label) => HOST_LABEL.test(label)) && !NUMERIC_LABEL.test(labels[labels.length - 1]);
+}
 
-  return input.length <= MAX_HOST_LENGTH && input.split('.').every((label) => HOST_LABEL.test(label));
+export function isValidHost(input: string): boolean {
+  return typeof input === 'string' && (isIP(input) !== 0 || isHostname(input));
 }

@@ -11,7 +11,7 @@ import type { Express } from 'express-serve-static-core';
 import { ReadStream, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
 import { isBuiltin } from 'module';
-import { isIP } from 'net';
+import { createServer, isIP } from 'net';
 import type { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -31,9 +31,11 @@ import {
 import {
   FunctionLoadError,
   FunctionsDirectoryNotFoundError,
+  InvalidHostError,
   MissingPackageError,
   PortInUseError,
 } from './function.errors';
+import { isValidHost } from './function.inputs';
 import { walkFileSystem, checkIfDirectoryExists } from './os-helper';
 import type { CloudFunctionResource } from './types';
 
@@ -582,19 +584,24 @@ async function listenOnLoopbackIPv6(app: Express, port: number): Promise<Server 
   }
 }
 
-async function probeWildcard(app: Express, port: number): Promise<void> {
-  let probe: Server;
+function bindAndRelease(port: number, host: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', (error) => probe.close(() => reject(error)));
+    probe.listen(port, host, () => probe.close(() => resolve()));
+  });
+}
+
+async function probeWildcard(port: number): Promise<void> {
   try {
-    probe = await listenOn(app, port, WILDCARD_IPV6);
+    await bindAndRelease(port, WILDCARD_IPV6);
   } catch (error) {
     if (!IPV6_UNAVAILABLE_CODES.includes((error as NodeJS.ErrnoException).code)) {
       throw error;
     }
 
-    probe = await listenOn(app, port, WILDCARD_IPV4);
+    await bindAndRelease(port, WILDCARD_IPV4);
   }
-
-  await closeServer(probe);
 }
 
 function closeServer(server: Server): Promise<void> {
@@ -618,6 +625,10 @@ export class CloudFunctions {
   }
 
   async serve(servingPort: number, host?: string): Promise<Server[] | undefined> {
+    if (host !== undefined && !isValidHost(host)) {
+      throw new InvalidHostError(host);
+    }
+
     const directoryExists = checkIfDirectoryExists(
       this.cloudFunctionsDirectoryPath
     );
@@ -688,8 +699,8 @@ export class CloudFunctions {
     let port = servingPort;
 
     try {
-      if (host === undefined && port !== 0) {
-        await probeWildcard(app, port);
+      if (host === undefined && port !== 0 && process.platform === 'darwin') {
+        await probeWildcard(port);
       }
 
       const primary = await listenOn(app, port, host ?? LOOPBACK_IPV4);

@@ -303,9 +303,9 @@ FLAGS
       --output-dir=<value>   Output directory
       --project=<value>      Project name or UID
       --res-mode=<value>     Response mode (buffered | streaming)
-      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
-                             value is read from a masked prompt, or from standard input when piped, never from the
-                             command line
+      --secret=<value>...    Secret KEY, repeatable or as A,B: write-only, the value can't be read back. Replaces the
+                             value if KEY is already a secret. The value is never a flag: it comes from --dotenv or
+                             --from-stack, else a hidden prompt, else standard input when piped
       --server-cmd=<value>   Server command
       --var=<value>...       Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI.
                              A KEY with no value is asked at a hidden prompt, or read from standard input when piped
@@ -562,9 +562,9 @@ FLAGS
       --org=<value>          Organization UID
       --output-dir=<value>   Output directory
       --res-mode=<value>     Response mode (buffered | streaming)
-      --secret=<value>...    Secret key only, repeatable or comma separated: --secret A --secret B or --secret A,B. The
-                             value is read from a masked prompt, or from standard input when piped, never from the
-                             command line
+      --secret=<value>...    Secret KEY, repeatable or as A,B: write-only, the value can't be read back. Replaces the
+                             value if KEY is already a secret. The value is never a flag: it comes from --dotenv or
+                             --from-stack, else a hidden prompt, else standard input when piped
       --server-cmd=<value>   Server command
       --type=<value>         Project type (GitHub | FileUpload)
       --var=<value>...       Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI.

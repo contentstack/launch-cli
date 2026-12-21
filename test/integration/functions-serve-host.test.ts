@@ -1,19 +1,20 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import type { Server } from 'node:http';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Interfaces } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import { CloudFunctions } from '../../src/functions/cloud-functions';
-import { PortInUseError } from '../../src/functions/function.errors';
+import Contentfly from '../../src/functions';
+import { InvalidHostError, PortInUseError } from '../../src/functions/function.errors';
 import {
   closeAll,
   connectionOutcome,
   externalIPv4,
   freePort,
+  hasIPv6Loopback,
   httpGet,
   itWithExternalIPv4,
   loopbackAddresses,
@@ -43,6 +44,8 @@ function serveFixtureFunction(): void {
       },
     ] as never);
 }
+
+const busyAddresses = hasIPv6Loopback ? ['127.0.0.1', '::'] : ['127.0.0.1'];
 
 function occupy(port: number, host: string): Promise<Server> {
   return new Promise((resolve) => {
@@ -189,6 +192,43 @@ describe('integration: launch:functions:serve host handling', () => {
     expect(readdirSync(projectDir)).toEqual([]);
   });
 
+  it.each(['', '0', '127.1'])(
+    'rejects the invalid host %p given to the serving API directly and starts nothing',
+    async (host) => {
+      mkdirSync(join(projectDir, 'functions'));
+      serveFixtureFunction();
+      const { created } = spyOnListen();
+      listeners = created;
+
+      const failure = await new Contentfly(projectDir).serveCloudFunctions(0, host).catch((error: Error) => error);
+
+      expect(failure).toBeInstanceOf(InvalidHostError);
+      expect((failure as Error).message).toBe(invalidHostMessage(host));
+      expect(created).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a single number', '0'],
+    ['a shortened IPv4 address', '127.1'],
+    ['a decimal IPv4 address', '2130706433'],
+    ['a hexadecimal IPv4 address', '0x0'],
+  ])('rejects --host with %s once on stderr, exits 1 and starts nothing', async (_label, value) => {
+    const { created } = spyOnListen();
+    listeners = created;
+
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--host', value, '--data-dir', projectDir],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(`error: ${invalidHostMessage(value)}\n`);
+    expect(created).toEqual([]);
+    expect(readdirSync(projectDir)).toEqual([]);
+  });
+
   it('rejects --host given without a value as a usage error and starts nothing', async () => {
     const { created } = spyOnListen();
     listeners = created;
@@ -205,11 +245,11 @@ describe('integration: launch:functions:serve host handling', () => {
     expect(readdirSync(projectDir)).toEqual([]);
   });
 
-  it('reports a busy port in one line, exits 2 and leaves no listener of its own', async () => {
+  it.each(busyAddresses)('reports a port busy on %s in one line, exits 2 and leaves no listener of its own', async (address) => {
     mkdirSync(join(projectDir, 'functions'));
     serveFixtureFunction();
     const port = await freePort();
-    const blocker = await occupy(port, '127.0.0.1');
+    const blocker = await occupy(port, address);
     const { created } = spyOnListen();
     listeners = created;
 
