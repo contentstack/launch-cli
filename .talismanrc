@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 623271b9e0e360ff2d8524a2430cbacc18d37cab0bbdaaa3f79c1704e080cd63
+  checksum: 53464f844e9c10602deada383d2df99e0922ffa261c119c9b2b8eabff21a3759
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
