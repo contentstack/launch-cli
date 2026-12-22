@@ -1,8 +1,4 @@
-import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
-
+import { EXPECTED_LAUNCHER_SCENARIOS, runGeneratedLauncher } from '../../../test/support/edge-launcher-child';
 import { createEdgeLauncher, edgeLauncherSource } from './edge-launcher';
 import type { EdgeContext, EdgeHandler } from './edge-launcher';
 
@@ -339,34 +335,9 @@ describe('createEdgeLauncher', () => {
 });
 
 describe('edgeLauncherSource', () => {
-  let workspace: string;
+  it('builds a module that runs every launcher behaviour around the bundle it imports, with nothing but the module itself in scope', () => {
+    const source = edgeLauncherSource('./bundle.mjs');
 
-  beforeEach(() => {
-    workspace = mkdtempSync(join(tmpdir(), 'launch-edge-launcher-'));
-  });
-
-  afterEach(() => {
-    rmSync(workspace, { recursive: true, force: true });
-  });
-
-  it('builds a module that runs the default export of the bundle it imports', () => {
-    writeFileSync(
-      join(workspace, 'bundle.mjs'),
-      'export default async function (request, context) {' +
-        ' context.waitUntil(Promise.resolve());' +
-        ' return new Response(`${new URL(request.url).pathname} ${context.env.FOO}`, { status: 201 }); }',
-    );
-    writeFileSync(join(workspace, 'launcher.mjs'), edgeLauncherSource('./bundle.mjs'));
-    writeFileSync(
-      join(workspace, 'run.mjs'),
-      "import worker from './launcher.mjs';\n" +
-        'const ctx = { waitUntil() { this.called = true; } };\n' +
-        "const response = await worker.fetch(new Request('http://localhost:3000/hello'), { FOO: 'bar' }, ctx);\n" +
-        'console.log(JSON.stringify({ status: response.status, body: await response.text(), waited: ctx.called }));\n',
-    );
-
-    const output = execFileSync(process.execPath, [join(workspace, 'run.mjs')], { encoding: 'utf8' });
-
-    expect(JSON.parse(output)).toEqual({ status: 201, body: '/hello bar', waited: true });
+    expect(runGeneratedLauncher(source)).toEqual(EXPECTED_LAUNCHER_SCENARIOS);
   });
 });

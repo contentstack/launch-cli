@@ -5,3 +5,6 @@ export const DYNAMIC_ROUTE_SEGMENT = /\[(.*?)\]/g;
 export const LAUNCH_JSON_FILE_NAME = 'launch.json';
 export const LAUNCH_JSON_MAX_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_REDIRECT_STATUS_CODE = 308;
+export const EDGE_FUNCTION_FILE_NAME = '[proxy].edge.js';
+export const EDGE_BUNDLE_MAX_BYTES = 1024 * 1024;
+export const EDGE_FUNCTION_PATH = `${CLOUD_FUNCTIONS_DIRECTORY}/${EDGE_FUNCTION_FILE_NAME}`;

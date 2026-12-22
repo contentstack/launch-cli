@@ -13,7 +13,8 @@ import fs, {
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
-import { stdoutReportingTTY } from '../../test/support/terminal';
+import { stdoutReportingTTY } from '../../../test/support/terminal';
+import { EdgeBundleError } from '../function.errors';
 import { bundleEdgeFunction, findEdgeFunction, NO_EDGE_FUNCTION } from './edge-bundle';
 
 const NOT_AN_EDGE_FUNCTION = '[proxy].edge.js does not contain a valid export function. Skipping deploying to edge.';
@@ -25,6 +26,23 @@ function snapshotOf(folder: string): string[] {
 }
 
 const ONE_MIB = 1048576;
+
+const BUILTIN = 'a Node.js built-in module. The edge runtime has no Node.js built-in modules.';
+
+async function rejectsWithBundleError(pending: Promise<unknown>, message: string | RegExp): Promise<void> {
+  const error = await pending.then(
+    () => undefined,
+    (rejection: unknown) => rejection,
+  );
+
+  expect(error).toBeInstanceOf(EdgeBundleError);
+  expect((error as EdgeBundleError).name).toBe('EdgeBundleError');
+  if (typeof message === 'string') {
+    expect((error as EdgeBundleError).message).toContain(message);
+  } else {
+    expect((error as EdgeBundleError).message).toMatch(message);
+  }
+}
 
 function minifierReturning(bytes: number): {
   minify: (code: string) => Promise<{ code?: string }>;
@@ -242,14 +260,14 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(/^Could not bundle functions\/\[proxy\]\.edge\.js: .*"fs"/);
+    await rejectsWithBundleError(failure, /^Could not bundle functions\/\[proxy\]\.edge\.js: .*"fs"/);
     expect(readdirSync(output)).toEqual([]);
     expect(snapshotOf(project)).toEqual(projectBefore);
     expect(printed).toEqual([]);
   });
 
-  it.each(['path', 'node:crypto', 'not-installed-pkg'])(
-    'rejects naming the file and the specifier when the function imports %s',
+  it.each(['path', 'node:crypto'])(
+    'rejects naming the file and the specifier as a built-in module when the function imports %s',
     async (specifier) => {
       writeProjectFile(
         'functions/[proxy].edge.js',
@@ -258,12 +276,29 @@ describe('bundleEdgeFunction', () => {
 
       const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-      await expect(failure).rejects.toThrow(
-        `Could not bundle functions/[proxy].edge.js: "${specifier}" cannot be resolved from functions/[proxy].edge.js.`,
+      await rejectsWithBundleError(
+        failure,
+        `Could not bundle functions/[proxy].edge.js: functions/[proxy].edge.js imports "${specifier}", ${BUILTIN}`,
       );
       expect(readdirSync(output)).toEqual([]);
     },
   );
+
+  it('rejects naming the file and the package as not installed when the function imports a package the project lacks', async () => {
+    writeProjectFile(
+      'functions/[proxy].edge.js',
+      "import imported from 'not-installed-pkg';\nexport default function handler() { return new Response(String(imported)); }\n",
+    );
+
+    const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
+
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: functions/[proxy].edge.js imports "not-installed-pkg", which is not installed. Run npm install in the project.',
+    );
+    expect(readdirSync(output)).toEqual([]);
+    expect(printed).toEqual([]);
+  });
 
   it.each(['fs', 'node:crypto'])(
     'rejects naming the file and the specifier when the function reaches %s only through a dynamic import',
@@ -276,8 +311,9 @@ describe('bundleEdgeFunction', () => {
 
       const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-      await expect(failure).rejects.toThrow(
-        `Could not bundle functions/[proxy].edge.js: "${specifier}" cannot be resolved from functions/[proxy].edge.js.`,
+      await rejectsWithBundleError(
+        failure,
+        `Could not bundle functions/[proxy].edge.js: functions/[proxy].edge.js imports "${specifier}", ${BUILTIN}`,
       );
       expect(readdirSync(output)).toEqual([]);
       expect(snapshotOf(project)).toEqual(projectBefore);
@@ -299,8 +335,9 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "node:crypto" cannot be resolved from node_modules/lazy-pkg/index.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/lazy-pkg/index.js imports "node:crypto", a Node.js built-in module. The edge runtime has no Node.js built-in modules.',
     );
     expect(readdirSync(output)).toEqual([]);
     expect(snapshotOf(project)).toEqual(projectBefore);
@@ -321,12 +358,52 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "util" cannot be resolved from node_modules/cjs-lazy/index.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/cjs-lazy/index.js imports "util", a Node.js built-in module. The edge runtime has no Node.js built-in modules.',
     );
     expect(readdirSync(output)).toEqual([]);
     expect(snapshotOf(project)).toEqual(projectBefore);
     expect(printed).toEqual([]);
+  });
+
+  it('rejects naming the project path of the file when the project folder is reached through a link and the function imports fs', async () => {
+    writeProjectFile(
+      'functions/[proxy].edge.js',
+      "import { readFileSync } from 'fs';\nexport default function handler() { return new Response(String(readFileSync)); }\n",
+    );
+    const linked = join(elsewhere, 'linked-project');
+    symlinkSync(project, linked);
+
+    const failure = bundleEdgeFunction({ projectDirectory: linked, outputDirectory: output });
+
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: functions/[proxy].edge.js imports "fs", ' + BUILTIN,
+    );
+    expect(readdirSync(output)).toEqual([]);
+  });
+
+  it('rejects naming the project path of the package file when the project folder is reached through a link and a package imports a missing one', async () => {
+    writeProjectFile(
+      'functions/[proxy].edge.js',
+      "import value from 'cjs-lacking';\nexport default function handler() { return new Response(String(value)); }\n",
+    );
+    writeProjectFile(
+      'node_modules/cjs-lacking/package.json',
+      JSON.stringify({ name: 'cjs-lacking', version: '1.0.0', main: 'index.js' }),
+    );
+    writeProjectFile('node_modules/cjs-lacking/index.js', "module.exports = require('not-installed-pkg');\n");
+    const linked = join(elsewhere, 'linked-project');
+    symlinkSync(project, linked);
+
+    const failure = bundleEdgeFunction({ projectDirectory: linked, outputDirectory: output });
+
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/cjs-lacking/index.js imports "not-installed-pkg", which is not installed. Run npm install in the project.',
+    );
+    expect(readdirSync(output)).toEqual([]);
   });
 
   it('rejects naming the module that imports the specifier when a local module imports fs', async () => {
@@ -338,8 +415,9 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "fs" cannot be resolved from functions/lib/read.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: functions/lib/read.js imports "fs", a Node.js built-in module. The edge runtime has no Node.js built-in modules.',
     );
     expect(readdirSync(output)).toEqual([]);
   });
@@ -353,7 +431,7 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(/^Could not bundle functions\/\[proxy\]\.edge\.js: [^]*broken\.js/);
+    await rejectsWithBundleError(failure, /^Could not bundle functions\/\[proxy\]\.edge\.js: [^]*broken\.js/);
     expect(readdirSync(output)).toEqual([]);
   });
 
@@ -380,7 +458,7 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(/^Could not bundle functions\/\[proxy\]\.edge\.js: [^]*\.\/lib\/missing\.js/);
+    await rejectsWithBundleError(failure, /^Could not bundle functions\/\[proxy\]\.edge\.js: [^]*\.\/lib\/missing\.js/);
     expect(readdirSync(output)).toEqual([]);
     expect(snapshotOf(project)).toEqual(projectBefore);
     expect(printed).toEqual([]);
@@ -470,9 +548,7 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output, minify });
 
-    await expect(failure).rejects.toThrow(
-      'Could not measure functions/[proxy].edge.js: the minifier returned no code.',
-    );
+    await rejectsWithBundleError(failure, 'Could not bundle functions/[proxy].edge.js: the minifier returned no code.');
     expect(received).toHaveLength(1);
     expect(readdirSync(output)).toEqual([]);
     expect(printed).toEqual([]);
@@ -488,7 +564,7 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output, minify });
 
-    await expect(failure).rejects.toThrow('Could not bundle functions/[proxy].edge.js: minifier exploded');
+    await rejectsWithBundleError(failure, 'Could not bundle functions/[proxy].edge.js: minifier exploded');
     expect(received).toHaveLength(1);
     expect(readdirSync(output)).toEqual([]);
     expect(printed).toEqual([]);
@@ -557,8 +633,9 @@ describe('bundleEdgeFunction', () => {
 
       const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-      await expect(failure).rejects.toThrow(
-        `Could not bundle functions/[proxy].edge.js: "${specifier}" cannot be resolved from node_modules/cjs-builtin/index.js.`,
+      await rejectsWithBundleError(
+        failure,
+        `Could not bundle functions/[proxy].edge.js: node_modules/cjs-builtin/index.js imports "${specifier}", ${BUILTIN}`,
       );
       expect(readdirSync(output)).toEqual([]);
       expect(printed).toEqual([]);
@@ -582,8 +659,9 @@ describe('bundleEdgeFunction', () => {
       bundleEdgeFunction({ projectDirectory: project, outputDirectory: output }),
     );
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "util" cannot be resolved from node_modules/cjs-util/index.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/cjs-util/index.js imports "util", a Node.js built-in module. The edge runtime has no Node.js built-in modules.',
     );
     expect(readdirSync(output)).toEqual([]);
     expect(snapshotOf(project)).toEqual(projectBefore);
@@ -614,8 +692,9 @@ describe('bundleEdgeFunction', () => {
       bundleEdgeFunction({ projectDirectory: project, outputDirectory: output }),
     );
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "only-in-cwd" cannot be resolved from node_modules/cjs-lacking/index.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/cjs-lacking/index.js imports "only-in-cwd", which is not installed. Run npm install in the project.',
     );
     expect(readdirSync(output)).toEqual([]);
     expect(printed).toEqual([]);
@@ -635,8 +714,9 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow(
-      'Could not bundle functions/[proxy].edge.js: "util" cannot be resolved from node_modules/cjs-util/index.js.',
+    await rejectsWithBundleError(
+      failure,
+      'Could not bundle functions/[proxy].edge.js: node_modules/cjs-util/index.js imports "util", a Node.js built-in module. The edge runtime has no Node.js built-in modules.',
     );
     expect(readdirSync(output)).toEqual([]);
     expect(printed).toEqual([]);
@@ -721,7 +801,7 @@ describe('bundleEdgeFunction', () => {
 
     const failure = bundleEdgeFunction({ projectDirectory: project, outputDirectory: output });
 
-    await expect(failure).rejects.toThrow("Could not bundle functions/[proxy].edge.js: Unexpected character '@'");
+    await rejectsWithBundleError(failure, "Could not bundle functions/[proxy].edge.js: Unexpected character '@'");
     expect(readdirSync(output)).toEqual([]);
     expect(printed).toEqual([]);
   });

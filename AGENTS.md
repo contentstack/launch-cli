@@ -179,9 +179,9 @@ src/
                 inputs and their normalisation, the criterion prompt and the success lines
   site/         the URL choice for an environment's live site (`siteUrlOf`, shared with the deployment follower),
                 the opening and not-found lines, behind launch:site:open
-  functions/    the cloud-function runtime and the serve flags, treated as a resource; edge-bundle.ts
-                and edge-launcher.ts build and wrap the local edge function; edge/
-                holds loadLaunchJson, which checks <data-dir>/launch.json with the deployment's rules
+  functions/    the cloud-function runtime and the serve flags, treated as a resource; edge/
+                holds loadLaunchJson, which checks <data-dir>/launch.json with the deployment's rules,
+                and edge-bundle.ts and edge-launcher.ts, which build and wrap the local edge function
   resources.ts  the composition root: it assembles the catalog, the resolution table,
                 the dependency map and the api surface out of the resources
   commands/     thin oclif commands - wire and call
@@ -1225,8 +1225,14 @@ rather than leave an orphan unexplained.
 | `exactlyOneOf` | the next command that requires one of several flags and cannot prompt for it - `cache:purge` now uses `atMostOneOf` because it asks on a terminal | "exactly one of these flags", judging what the user supplied; `oneOfMessage` is shared with `atMostOneOf` and `cache:purge`'s no-terminal refusal |
 | `atLeastOneOf` | no ticket yet - its caller, `projects:update`, now prompts for missing fields instead | "at least one of these flags" for the next command that must not prompt - and it judges what the user supplied, not defaults |
 | `loadLaunchJson` (`src/functions/edge/launch-json.ts`) | CL-9540 (apply launch.json redirects and rewrites before the local edge function) | `loadLaunchJson(dataDir)` returns `{ redirects, rewrites }` or throws one `LaunchJsonError`, which is what serve needs before it routes a request |
-| `findEdgeFunction`, `bundleEdgeFunction` (`src/functions/edge-bundle.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `bundleEdgeFunction({ projectDirectory, outputDirectory })` resolves to `{ file }` or `NO_EDGE_FUNCTION`, or rejects with one `Could not bundle` message, which is what serve needs to start or skip the edge |
-| `createEdgeLauncher`, `edgeLauncherSource` (`src/functions/edge-launcher.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `edgeLauncherSource(bundleSpecifier)` returns the worker module Miniflare loads around the bundle, and `createEdgeLauncher(handler)` is the `fetch` that module exports |
+| `findEdgeFunction`, `bundleEdgeFunction` (`src/functions/edge/edge-bundle.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `bundleEdgeFunction({ projectDirectory, outputDirectory })` resolves to `{ file }` or `NO_EDGE_FUNCTION`, or rejects with an `EdgeBundleError` (`function.errors.ts`) whose message always starts `Could not bundle functions/[proxy].edge.js:`, whatever failed (an import, a syntax error, the size measurement), which is what serve needs to start or skip the edge. An import of a Node.js built-in says so; an import of a package the project lacks uses `MissingPackageError`'s wording (`missingPackageMessage`). A project folder reached through a link is resolved with `realpathSync` first, so the file named in the message is relative to the real folder |
+| `createEdgeLauncher`, `edgeLauncherSource` (`src/functions/edge/edge-launcher.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `edgeLauncherSource(bundleSpecifier)` returns the worker module Miniflare loads around the bundle, and `createEdgeLauncher(handler)` is the `fetch` that module exports |
+
+`createEdgeLauncher` must stay self-contained. `edgeLauncherSource` writes `createEdgeLauncher.toString()` into the worker
+module, so anything the function uses that is not declared inside it is a free variable there and a `ReferenceError` in
+workerd: no imports, no module-level constants or helpers, and no syntax that makes `tsc` emit a helper (`tslib` is not in
+the worker), such as object rest, `for await` or an async generator. `edge-launcher.test.ts` runs the generated module in a
+child `node`, and `test/integration/compiled-edge-launcher.test.ts` does the same with the commonjs output `tsc` emits.
 
 **Redaction.** `src/core/redact.ts` has `REDACTED`, `redactedColumn` and `withoutValues`.
 `variable.presenter.ts` renders a variable's value through `redactedColumn`, so a table never prints it.

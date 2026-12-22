@@ -40,6 +40,8 @@ const CL_9513_FILES = [
   'environments/environment.update.ts',
   'environments/frameworks.ts',
   'functions/cloud-functions.ts',
+  'functions/edge/edge-bundle.ts',
+  'functions/edge/edge-launcher.ts',
   'functions/edge/launch-json-schema.ts',
   'functions/edge/launch-json.ts',
   'functions/function.errors.ts',

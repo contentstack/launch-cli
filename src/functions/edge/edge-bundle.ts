@@ -1,18 +1,21 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'fs';
+import { isBuiltin } from 'module';
 import path from 'path';
 import type { Plugin } from 'rollup';
 
-import { styled } from '../core/style';
-import { messageOf } from '../core/values';
-import { CLOUD_FUNCTIONS_DIRECTORY } from './constants';
+import { styled } from '../../core/style';
+import { messageOf } from '../../core/values';
+import {
+  CLOUD_FUNCTIONS_DIRECTORY,
+  EDGE_BUNDLE_MAX_BYTES,
+  EDGE_FUNCTION_FILE_NAME,
+  EDGE_FUNCTION_PATH,
+} from '../constants';
+import { EdgeBundleError, missingPackageMessage } from '../function.errors';
 
-export const EDGE_FUNCTION_FILE_NAME = '[proxy].edge.js';
 export const NO_EDGE_FUNCTION = 'no edge function';
 
-const EDGE_BUNDLE_MAX_BYTES = 1024 * 1024;
 const EDGE_BUNDLE_FILE_NAME = 'edge-function.mjs';
-const EDGE_FUNCTION_PATH = `${CLOUD_FUNCTIONS_DIRECTORY}/${EDGE_FUNCTION_FILE_NAME}`;
-const COULD_NOT_BUNDLE = `Could not bundle ${EDGE_FUNCTION_PATH}`;
 
 const COMMONJS_EXTERNAL_MODULE = /^\0(.*)\?commonjs-external$/;
 const WORKERD_BUILT_IN = /^cloudflare:/;
@@ -80,7 +83,7 @@ export async function bundleEdgeFunction(options: EdgeBundleOptions): Promise<Ed
     return NO_EDGE_FUNCTION;
   }
 
-  const code = await bundleToCode(edgeFunctionFile, options.projectDirectory);
+  const code = await bundleToCode(edgeFunctionFile, realpathSync(options.projectDirectory));
   if (Buffer.byteLength(code) > EDGE_BUNDLE_MAX_BYTES) {
     warnWhenMinifiedTooLarge(await minifiedSizeOf(code, options.minify ?? minifyWithTerser));
   }
@@ -103,11 +106,9 @@ function warnWhenMinifiedTooLarge(minifiedBytes: number): void {
 }
 
 async function minifiedSizeOf(code: string, minify: Minifier): Promise<number> {
-  const { code: minified } = await minify(code).catch((error: unknown) => {
-    throw new Error(`${COULD_NOT_BUNDLE}: ${messageOf(error)}`);
-  });
+  const { code: minified } = await minify(code).catch(asBundleError);
   if (minified === undefined) {
-    throw new Error(`Could not measure ${EDGE_FUNCTION_PATH}: the minifier returned no code.`);
+    throw new EdgeBundleError('the minifier returned no code.');
   }
 
   return Buffer.byteLength(minified);
@@ -141,10 +142,21 @@ function recordExternalImports(found: ExternalImport[]): Plugin {
   };
 }
 
-function unresolvedImportError({ specifier, requiringFile }: ExternalImport, projectDirectory: string): Error {
-  return new Error(
-    `"${specifier}" cannot be resolved from ${path.relative(projectDirectory, requiringFile)}. ` +
-      'The edge runtime has no Node.js built-in modules, and an npm package must be installed in the project.',
+function asBundleError(error: unknown): never {
+  throw new EdgeBundleError(messageOf(error));
+}
+
+function unresolvedImportError(
+  { specifier, requiringFile }: ExternalImport,
+  projectDirectory: string,
+): EdgeBundleError {
+  const importer = path.relative(projectDirectory, requiringFile);
+
+  return new EdgeBundleError(
+    isBuiltin(specifier)
+      ? `${importer} imports "${specifier}", a Node.js built-in module. ` +
+          'The edge runtime has no Node.js built-in modules.'
+      : missingPackageMessage(importer, specifier),
   );
 }
 
@@ -156,35 +168,31 @@ async function bundleToCode(edgeFunctionFile: string, projectDirectory: string):
     import('@rollup/plugin-json'),
   ]);
   const externalImports: ExternalImport[] = [];
-  try {
-    const bundle = await rollup({
-      input: edgeFunctionFile,
-      external: [WORKERD_BUILT_IN],
-      plugins: [
-        nodeResolve({
-          rootDir: projectDirectory,
-          preferBuiltins: false,
-          browser: true,
-          exportConditions: ['workerd', 'worker', 'browser'],
-        }),
-        commonjs({ transformMixedEsModules: true }),
-        json(),
-        recordExternalImports(externalImports),
-      ],
-      onwarn: (warning, defaultHandler) => {
-        if (warning.code !== 'UNRESOLVED_IMPORT') {
-          defaultHandler(warning);
-        }
-      },
-    });
-    if (externalImports.length > 0) {
-      throw unresolvedImportError(externalImports[0], projectDirectory);
-    }
-
-    const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true });
-
-    return output[0].code;
-  } catch (error) {
-    throw new Error(`${COULD_NOT_BUNDLE}: ${messageOf(error)}`);
+  const bundle = await rollup({
+    input: edgeFunctionFile,
+    external: [WORKERD_BUILT_IN],
+    plugins: [
+      nodeResolve({
+        rootDir: projectDirectory,
+        preferBuiltins: false,
+        browser: true,
+        exportConditions: ['workerd', 'worker', 'browser'],
+      }),
+      commonjs({ transformMixedEsModules: true }),
+      json(),
+      recordExternalImports(externalImports),
+    ],
+    onwarn: (warning, defaultHandler) => {
+      if (warning.code !== 'UNRESOLVED_IMPORT') {
+        defaultHandler(warning);
+      }
+    },
+  }).catch(asBundleError);
+  if (externalImports.length > 0) {
+    throw unresolvedImportError(externalImports[0], projectDirectory);
   }
+
+  const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true }).catch(asBundleError);
+
+  return output[0].code;
 }
