@@ -4,7 +4,15 @@ import { readPipedInput } from './piped-input';
 
 export const STDIN_TIMEOUT_MS = 30_000;
 
-export const CLIENT_EXPOSED_PREFIXES = ['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_'] as const;
+export const CLIENT_EXPOSED_PREFIXES = [
+  'NEXT_PUBLIC_',
+  'NUXT_PUBLIC_',
+  'VITE_',
+  'GATSBY_',
+  'PUBLIC_',
+  'REACT_APP_',
+  'NG_APP_',
+] as const;
 
 export type StdinContent = 'value' | 'dotenv';
 

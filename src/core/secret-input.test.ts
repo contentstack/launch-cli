@@ -189,8 +189,8 @@ describe('DEFAULT_SECRET_IO', () => {
 });
 
 describe('CLIENT_EXPOSED_PREFIXES', () => {
-  it('lists the five public prefixes the story names, in order', () => {
-    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual(['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_']);
+  it('lists the seven public prefixes, in order', () => {
+    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual(['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_', 'REACT_APP_', 'NG_APP_']);
   });
 });
 
@@ -207,6 +207,9 @@ describe('clientExposedPrefix', () => {
     ['next_public_x'],
     ['VITE'],
     ['XPUBLIC_X'],
+    ['MY_REACT_APP_X'],
+    ['REACT_APP'],
+    ['NG_APP'],
     [''],
   ])('finds none in %p', (key) => {
     expect(clientExposedPrefix(key)).toBeUndefined();
