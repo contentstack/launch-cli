@@ -416,7 +416,7 @@ describe('launch:functions:serve init', () => {
     await expect(command.init()).resolves.toBeUndefined();
     await command.run();
 
-    expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4000 });
+    expect(command['sharedConfig']).toEqual({ projectBasePath: dataDir, port: 4000, type: 'cloud' });
     expect(constructedWith).toEqual([dataDir]);
     expect(servedPorts).toEqual([4000]);
     expect(stdout).toEqual([]);
