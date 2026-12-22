@@ -10,3 +10,7 @@ export const EDGE_BUNDLE_MAX_BYTES = 1024 * 1024;
 export const EDGE_FUNCTION_PATH = `${CLOUD_FUNCTIONS_DIRECTORY}/${EDGE_FUNCTION_FILE_NAME}`;
 export const EDGE_COMPATIBILITY_DATE = '2024-04-19';
 export const MINIFLARE_VERSION = '4.20260730.0';
+
+export type TerminationSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
+export const TERMINATION_SIGNALS: TerminationSignal[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+export const SIGNAL_EXIT_CODES: Record<TerminationSignal, number> = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };

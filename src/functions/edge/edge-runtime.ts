@@ -2,22 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import { messageOf } from '../core/values';
-import { EDGE_COMPATIBILITY_DATE, MINIFLARE_VERSION } from './constants';
-import { bundleEdgeFunction, NO_EDGE_FUNCTION } from './edge/edge-bundle';
-import { edgeLauncherSource } from './edge/edge-launcher';
+import { messageOf } from '../../core/values';
+import { EDGE_COMPATIBILITY_DATE, MINIFLARE_VERSION, TERMINATION_SIGNALS } from '../constants';
+import { bundleEdgeFunction, NO_EDGE_FUNCTION } from './edge-bundle';
+import { edgeLauncherSource } from './edge-launcher';
 import { createOutboundHandler, edgeRouterSource } from './edge-router';
-import { EdgeRuntimeUnavailableError, PortInUseError } from './function.errors';
+import { EdgeRuntimeUnavailableError, PortInUseError } from '../function.errors';
 import { loadMiniflare } from './load-miniflare';
 import type { EdgeMiniflare, MiniflareModule } from './load-miniflare';
-import { assertLoopbackPortFree } from './loopback-port';
-
-const LOOPBACK_IPV4 = '127.0.0.1';
-const DEFAULT_HTTP_PORT = 80;
-type TerminationSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
-
-const SIGNAL_EXIT_CODES: Record<TerminationSignal, number> = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
-const SIGNALS: TerminationSignal[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+import { assertLoopbackPortFree, LOOPBACK_IPV4 } from '../loopback-port';
 
 const WINDOWS_ON_ARM_MESSAGE =
   'Running edge functions locally is not supported on Windows on Arm: workerd has no build for it. ' +
@@ -101,9 +94,9 @@ function withTemporaryDirectory<T>(directory: string, create: () => T): T {
 }
 
 function withoutNewSignalListeners<T>(create: () => T): T {
-  const before = SIGNALS.map((signal) => process.listeners(signal));
+  const before = TERMINATION_SIGNALS.map((signal) => process.listeners(signal));
   const created = create();
-  SIGNALS.forEach((signal, index) => {
+  TERMINATION_SIGNALS.forEach((signal, index) => {
     process
       .listeners(signal)
       .filter((listener) => !before[index].includes(listener))
@@ -130,7 +123,6 @@ export async function serveEdge({ projectDirectory, port }: EdgeServeOptions): P
   const removeTemporaryDirectory = (): void => rmSync(temporaryDirectory, { recursive: true, force: true });
   const stop = (): Promise<void> => {
     stopping ??= (async () => {
-      SIGNALS.forEach((signal) => process.off(signal, signalHandlers[signal]));
       process.off('exit', removeTemporaryDirectory);
       try {
         await miniflare?.dispose();
@@ -141,17 +133,6 @@ export async function serveEdge({ projectDirectory, port }: EdgeServeOptions): P
 
     return stopping;
   };
-  const exitOn = (signal: TerminationSignal) => () => {
-    stop()
-      .catch((error: unknown) => console.error(messageOf(error)))
-      .finally(() => process.exit(SIGNAL_EXIT_CODES[signal]));
-  };
-  const signalHandlers: Record<TerminationSignal, () => void> = {
-    SIGINT: exitOn('SIGINT'),
-    SIGTERM: exitOn('SIGTERM'),
-    SIGHUP: exitOn('SIGHUP'),
-  };
-  SIGNALS.forEach((signal) => process.on(signal, signalHandlers[signal]));
   process.on('exit', removeTemporaryDirectory);
 
   try {
@@ -167,7 +148,7 @@ export async function serveEdge({ projectDirectory, port }: EdgeServeOptions): P
       withTemporaryDirectory(temporaryDirectory, () => new Miniflare(options)),
     );
     const bound = await miniflare.ready;
-    servingPort = port === 0 ? Number(bound.port || DEFAULT_HTTP_PORT) : port;
+    servingPort = port === 0 ? Number(bound.port) : port;
   } catch (error) {
     await stop().catch(() => undefined);
     throw asPortInUse(error, port);

@@ -542,13 +542,12 @@ function readBodyLikeDeployedFunctions(request: Request, response: Response, nex
 }
 
 import { loadDataURL } from './load-data-url';
-import { IPV6_UNAVAILABLE_CODES, probeWildcard } from './loopback-port';
+import { IPV6_UNAVAILABLE_CODES, LOOPBACK_IPV4, probeWildcard } from './loopback-port';
 
 export function listenFailure(error: NodeJS.ErrnoException, servingPort: number): Error {
   return error.code === 'EADDRINUSE' ? new PortInUseError(servingPort) : error;
 }
 
-const LOOPBACK_IPV4 = '127.0.0.1';
 const LOOPBACK_IPV6 = '::1';
 
 export function servingUrlOf(servingPort: number, host?: string): string {

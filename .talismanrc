@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 40b48ccebd38ad8c002ceaca4f2396c89854cc8cbf71f641f0aa586ad2ccaa58
+  checksum: b8f3eac59cd446b9d443144c082a16b386906889c0533c15bcfb197c9c79ce69
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 2aaf6efb2a0ae03af24fc81b40e381ec1f94935e9065f1ebfbbafb5add50735f
+  checksum: 5c2689b04eb4416a1b4db939d73fdf8e5cbdfd3f139bf55742bc6d47b7ee5a8b
   allowed_patterns:
     - "password-protection"
     - "-p, --password"

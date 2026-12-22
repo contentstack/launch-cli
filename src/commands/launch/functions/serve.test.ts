@@ -15,7 +15,7 @@ jest.mock('../../../functions');
 
 const mockServeEdge = jest.fn();
 const mockEdgeModuleFactory = jest.fn();
-jest.mock('../../../functions/edge-runtime', () => mockEdgeModuleFactory());
+jest.mock('../../../functions/edge/edge-runtime', () => mockEdgeModuleFactory());
 
 const INVALID_PORT_MESSAGE = 'Invalid port number. Use a port between 0 and 65535.';
 const invalidHostMessage = (value: string): string => `Invalid host "${value}". Use an IP address or a hostname.`;
@@ -24,7 +24,7 @@ function labelled(values: string[]): [string, string][] {
   return values.map((value) => [value.length > 40 ? `${value.slice(0, 12)}... (${value.length} characters)` : value, value]);
 }
 const HOST_DESCRIPTION =
-  'Address to listen on, an IP address or a hostname. Defaults to the loopback addresses 127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.';
+  'Address to listen on, an IP address or a hostname. Defaults to the loopback addresses 127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface. Applies to cloud functions only: --type edge always listens on 127.0.0.1.';
 
 const loggedMessages: string[] = [];
 const constructedWith: string[] = [];
@@ -174,6 +174,27 @@ describe('launch:functions:serve flag definitions', () => {
     expect(absent.flags.type).toBeUndefined();
     expect(edge.flags.type).toBe('edge');
     expect(cloud.flags.type).toBe('cloud');
+  });
+
+  it('refuses --host together with --type edge, which always listens on 127.0.0.1', async () => {
+    const failure = await Parser.parse(['--type', 'edge', '--host', '0.0.0.0'], { flags: Functions.flags }).catch(
+      (error: Error & { oclif?: { exit?: number } }) => error,
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('--type=edge');
+    expect((failure as Error).message).toContain('--host');
+    expect((failure as Error & { oclif?: { exit?: number } }).oclif?.exit).toBe(2);
+  });
+
+  it.each([
+    [['--type', 'cloud', '--host', '0.0.0.0'], 'cloud', '0.0.0.0'],
+    [['--host', '0.0.0.0'], undefined, '0.0.0.0'],
+    [['--type', 'edge'], 'edge', undefined],
+  ])('accepts %j', async (argv, type, host) => {
+    const { flags } = await Parser.parse(argv, { flags: Functions.flags });
+
+    expect([flags.type, flags.host]).toEqual([type, host]);
   });
 
   it.each(['Edge', 'both'])('rejects --type %s naming the two options', async (value) => {
@@ -557,6 +578,99 @@ describe('launch:functions:serve type', () => {
     command['sharedConfig'] = { projectBasePath: '/data', port: 4000, type: 'edge' };
 
     await expect(command.run()).rejects.toBe(failure);
+  });
+});
+
+describe('launch:functions:serve ending an edge run', () => {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+  const baseline = Object.fromEntries(signals.map((signal) => [signal, process.listeners(signal)]));
+
+  function edgeCommand(): Functions {
+    const command = new Functions([], {} as never);
+    command['sharedConfig'] = { projectBasePath: '/data', port: 4000, type: 'edge' };
+    return command;
+  }
+
+  function waitForExit(): Promise<number | undefined> {
+    return new Promise((resolve) => {
+      jest.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+        resolve(code);
+      }) as never);
+    });
+  }
+
+  function addedListeners(signal: (typeof signals)[number]): NodeJS.SignalsListener[] {
+    return process.listeners(signal).filter((listener) => !baseline[signal].includes(listener));
+  }
+
+  afterEach(() => {
+    signals.forEach((signal) => addedListeners(signal).forEach((listener) => process.off(signal, listener)));
+  });
+
+  it.each([
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+    ['SIGHUP', 129],
+  ] as const)('stops the edge runtime and then exits %s with %d, leaving no listener behind', async (signal, code) => {
+    const stop = jest.fn().mockResolvedValue(undefined);
+    mockServeEdge.mockResolvedValue({ stop });
+    await edgeCommand().run();
+    const exited = waitForExit();
+
+    process.emit(signal);
+    const exitCode = await exited;
+
+    expect(exitCode).toBe(code);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(signals.flatMap((name) => addedListeners(name))).toEqual([]);
+  });
+
+  it('reports a failure to stop on stderr and still exits with the signal code', async () => {
+    const reported = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockServeEdge.mockResolvedValue({ stop: jest.fn().mockRejectedValue(new Error('dispose failed')) });
+    await edgeCommand().run();
+    const exited = waitForExit();
+
+    process.emit('SIGINT');
+    const exitCode = await exited;
+
+    expect(exitCode).toBe(130);
+    expect(reported.mock.calls).toEqual([['dispose failed']]);
+  });
+
+  it('exits with the signal code when the signal arrives while the runtime is still starting', async () => {
+    let started: (value: { stop: () => Promise<void> }) => void = () => undefined;
+    const stop = jest.fn();
+    mockServeEdge.mockReturnValue(new Promise((resolve) => (started = resolve)));
+    const running = edgeCommand().run();
+    await new Promise((resolve) => setImmediate(resolve));
+    const exited = waitForExit();
+
+    process.emit('SIGTERM');
+    const exitCode = await exited;
+    started({ stop });
+    await running;
+
+    expect(exitCode).toBe(143);
+    expect(stop).not.toHaveBeenCalled();
+    expect(signals.flatMap((name) => addedListeners(name))).toEqual([]);
+  });
+
+  it('leaves no signal listener behind when the runtime fails to start', async () => {
+    mockServeEdge.mockRejectedValue(new Error('workerd failed'));
+
+    await expect(edgeCommand().run()).rejects.toThrow('workerd failed');
+
+    expect(signals.flatMap((name) => addedListeners(name))).toEqual([]);
+  });
+
+  it('adds no signal listener when serving cloud functions', async () => {
+    const command = new Functions([], {} as never);
+    command['sharedConfig'] = { projectBasePath: '/data', port: 4000 };
+
+    await command.run();
+
+    expect(signals.flatMap((name) => addedListeners(name))).toEqual([]);
   });
 });
 

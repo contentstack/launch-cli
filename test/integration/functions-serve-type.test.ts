@@ -22,7 +22,7 @@ let created: Server[];
 function loadedEdgeModules(): string[] {
   return Reflect.ownKeys(require.cache)
     .filter((file): file is string => typeof file === 'string')
-    .filter((file) => /edge-runtime|load-miniflare|node_modules[\\/]miniflare[\\/]/.test(file));
+    .filter((file) => /edge[\\/]edge-runtime|edge[\\/]load-miniflare|node_modules[\\/]miniflare[\\/]/.test(file));
 }
 
 async function serveWithoutEdgeFlag(extra: string[]): Promise<{ stdout: string; port: number }> {

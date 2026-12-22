@@ -2,7 +2,7 @@ import { createServer } from 'node:net';
 
 import { PortInUseError } from './function.errors';
 
-const LOOPBACK_IPV4 = '127.0.0.1';
+export const LOOPBACK_IPV4 = '127.0.0.1';
 const WILDCARD_IPV6 = '::';
 const WILDCARD_IPV4 = '0.0.0.0';
 
@@ -16,16 +16,14 @@ function bindAndRelease(port: number, host: string): Promise<void> {
   });
 }
 
-export async function probeWildcard(port: number): Promise<void> {
-  try {
-    await bindAndRelease(port, WILDCARD_IPV6);
-  } catch (error) {
-    if (!IPV6_UNAVAILABLE_CODES.includes((error as NodeJS.ErrnoException).code)) {
-      throw error;
+export function probeWildcard(port: number): Promise<void> {
+  return bindAndRelease(port, WILDCARD_IPV6).catch((error: NodeJS.ErrnoException) => {
+    if (IPV6_UNAVAILABLE_CODES.includes(error.code)) {
+      return bindAndRelease(port, WILDCARD_IPV4);
     }
 
-    await bindAndRelease(port, WILDCARD_IPV4);
-  }
+    throw error;
+  });
 }
 
 export async function assertLoopbackPortFree(port: number): Promise<void> {

@@ -463,6 +463,7 @@ FLAGS
   -d, --data-dir=<value>  Path to the project folder
       --host=<value>      Address to listen on, an IP address or a hostname. Defaults to the loopback addresses
                           127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.
+                          Applies to cloud functions only: --type edge always listens on 127.0.0.1.
       --port=<value>      [default: 3000, env: PORT] Port number
       --type=<option>     Type of functions to serve
                           <options: cloud|edge>

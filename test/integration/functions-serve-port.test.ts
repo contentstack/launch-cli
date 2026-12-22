@@ -111,6 +111,19 @@ describe('integration: launch:functions:serve port handling', () => {
     expect(readdirSync(projectDir)).toEqual([]);
   });
 
+  it('refuses --host with --type edge as a usage error, serving nothing', async () => {
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--type', 'edge', '--host', '0.0.0.0', '--data-dir', projectDir],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stdout).toBe('');
+    expect(stderr).toContain('--type=edge');
+    expect(stderr).toContain('--host');
+    expect(readdirSync(projectDir)).toEqual([]);
+  });
+
   it('rejects V1 -p as a nonexistent flag, so the port is only ever set with --port', async () => {
     const { error } = await runCommand(['launch:functions:serve', '-p', '4000', '--data-dir', projectDir], config);
 

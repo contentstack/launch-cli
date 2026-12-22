@@ -4,6 +4,8 @@ import { join, relative, resolve as resolvePath } from 'node:path';
 
 import * as ts from 'typescript';
 
+import { MINIFLARE_VERSION } from '../../src/functions/constants';
+
 const projectRoot = resolvePath(__dirname, '..', '..');
 const sourceRoot = join(projectRoot, 'src');
 
@@ -13,7 +15,7 @@ interface PackageJson {
   oclif?: { plugins?: string[] };
 }
 
-const LAZY_EDGE_LOADER = join('src', 'functions', 'load-miniflare.ts');
+const LAZY_EDGE_LOADER = join('src', 'functions', 'edge', 'load-miniflare.ts');
 const MINIFLARE_PIN = '4.20260730.0';
 
 function readPackage(): PackageJson {
@@ -97,6 +99,7 @@ describe('package dependencies', () => {
     const pkg = readPackage();
 
     expect(pkg.optionalDependencies?.miniflare).toBe(MINIFLARE_PIN);
+    expect(MINIFLARE_VERSION).toBe(pkg.optionalDependencies?.miniflare);
     expect(pkg.dependencies?.miniflare).toBeUndefined();
     expect(requiredPackages().get('miniflare')).toEqual([LAZY_EDGE_LOADER]);
   });
@@ -120,12 +123,12 @@ describe('package dependencies', () => {
   });
 
   it('rejects an optional dependency that any other file requires', () => {
-    const required = new Map([['miniflare', [LAZY_EDGE_LOADER, join('src', 'functions', 'edge-runtime.ts')]]]);
+    const required = new Map([['miniflare', [LAZY_EDGE_LOADER, join('src', 'functions', 'edge', 'edge-runtime.ts')]]]);
 
     const undeclared = undeclaredPackages(required, { optionalDependencies: { miniflare: MINIFLARE_PIN } });
 
     expect(undeclared).toEqual([
-      `miniflare (required by ${LAZY_EDGE_LOADER}, ${join('src', 'functions', 'edge-runtime.ts')})`,
+      `miniflare (required by ${LAZY_EDGE_LOADER}, ${join('src', 'functions', 'edge', 'edge-runtime.ts')})`,
     ]);
   });
 

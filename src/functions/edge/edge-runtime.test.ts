@@ -4,13 +4,16 @@ import { join, sep } from 'node:path';
 
 import { serveEdge } from './edge-runtime';
 import { edgeRouterSource } from './edge-router';
-import { edgeLauncherSource } from './edge/edge-launcher';
-import { EdgeBundleError, EdgeRuntimeUnavailableError, PortInUseError } from './function.errors';
+import { edgeLauncherSource } from './edge-launcher';
+import { EdgeBundleError, EdgeRuntimeUnavailableError, PortInUseError } from '../function.errors';
 import { loadMiniflare } from './load-miniflare';
-import { assertLoopbackPortFree } from './loopback-port';
+import { assertLoopbackPortFree } from '../loopback-port';
 
 jest.mock('./load-miniflare', () => ({ loadMiniflare: jest.fn() }));
-jest.mock('./loopback-port', () => ({ assertLoopbackPortFree: jest.fn() }));
+jest.mock('../loopback-port', () => ({
+  ...jest.requireActual('../loopback-port'),
+  assertLoopbackPortFree: jest.fn(),
+}));
 
 const WINDOWS_ON_ARM_MESSAGE =
   'Running edge functions locally is not supported on Windows on Arm: workerd has no build for it. ' +
@@ -50,6 +53,7 @@ class FakeMiniflare {
   constructor(readonly options: RecordedOptions) {
     process.on('SIGINT', ownSignalExit);
     process.on('SIGTERM', ownSignalExit);
+    process.on('SIGHUP', ownSignalExit);
     FakeMiniflare.instances.push(this);
     this.ready = FakeMiniflare.ready();
     this.ready.catch(() => undefined);
@@ -95,14 +99,6 @@ function userWorker(): WorkerOptions {
   return recordedOptions().workers[1];
 }
 
-function waitForExit(): Promise<number | undefined> {
-  return new Promise((resolve) => {
-    jest.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      resolve(code);
-    }) as never);
-  });
-}
-
 function loaderFailure(message: string, code: string): Error {
   return Object.assign(new Error(message), { code });
 }
@@ -140,6 +136,7 @@ beforeEach(() => {
 afterEach(() => {
   process.off('SIGINT', ownSignalExit);
   process.off('SIGTERM', ownSignalExit);
+  process.off('SIGHUP', ownSignalExit);
   Object.defineProperty(process, 'platform', realPlatform);
   Object.defineProperty(process, 'arch', realArch);
   rmSync(scratch, { recursive: true, force: true });
@@ -179,15 +176,6 @@ describe('edge runtime', () => {
     expect(stdout).toEqual(['Serving on http://localhost:80']);
     expect(own.status).toBe(502);
     expect(networkRequests).toEqual([]);
-    await server.stop();
-  });
-
-  it('reads the port from ready when port 0 was asked for, and falls back to 80 when that url has none', async () => {
-    FakeMiniflare.ready = async () => new URL('http://127.0.0.1/');
-
-    const server = await serveEdge({ projectDirectory, port: 0 });
-
-    expect(stdout).toEqual(['Serving on http://localhost:80']);
     await server.stop();
   });
 
@@ -306,26 +294,6 @@ describe('edge runtime', () => {
     expect(FakeMiniflare.instances[0].dispose).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['SIGINT', 130],
-    ['SIGTERM', 143],
-    ['SIGHUP', 129],
-  ] as const)('disposes, removes the temporary folder and then exits %s with %d', async (signal, code) => {
-    await serveEdge({ projectDirectory, port: 3000 });
-    const exited = waitForExit();
-
-    process.emit(signal);
-    const exitCode = await exited;
-
-    expect(exitCode).toBe(code);
-    expect(FakeMiniflare.instances[0].dispose).toHaveBeenCalledTimes(1);
-    expect(foldersUnderTemporaryRoot()).toEqual([]);
-    expect(process.listenerCount('SIGINT')).toBe(stopListeners.SIGINT);
-    expect(process.listenerCount('SIGTERM')).toBe(stopListeners.SIGTERM);
-    expect(process.listenerCount('SIGHUP')).toBe(stopListeners.SIGHUP);
-    expect(process.listenerCount('exit')).toBe(stopListeners.exit);
-  });
-
   it('removes the temporary folder synchronously when the process exits without stopping', async () => {
     const server = await serveEdge({ projectDirectory, port: 3000 });
 
@@ -337,17 +305,18 @@ describe('edge runtime', () => {
     expect(process.listenerCount('exit')).toBe(stopListeners.exit);
   });
 
-  it('takes over the signal exit Miniflare installs, so its own hook cannot exit before the cleanup is done', async () => {
-    await serveEdge({ projectDirectory, port: 3000 });
-    const exited = waitForExit();
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'takes over the %s exit Miniflare installs and adds no signal handling of its own, so the command decides how to end',
+    async (signal) => {
+      const before = process.listenerCount(signal);
+      const server = await serveEdge({ projectDirectory, port: 3000 });
 
-    process.emit('SIGINT');
-    await exited;
-
-    expect(ownSignalExit).not.toHaveBeenCalled();
-    expect(FakeMiniflare.instances[0].dispose).toHaveBeenCalledTimes(1);
-    expect(foldersUnderTemporaryRoot()).toEqual([]);
-  });
+      expect(process.listeners(signal)).not.toContain(ownSignalExit);
+      expect(process.listenerCount(signal)).toBe(before);
+      expect(ownSignalExit).not.toHaveBeenCalled();
+      await server.stop();
+    },
+  );
 
   it('leaves the signal listeners that were there before it started alone', async () => {
     const existing = jest.fn();
@@ -359,21 +328,6 @@ describe('edge runtime', () => {
     expect(process.listeners('SIGTERM')).toContain(existing);
     expect(process.listeners('SIGTERM')).not.toContain(ownSignalExit);
     process.off('SIGTERM', existing);
-  });
-
-  it('reports a failure to dispose on a signal, still removes the folder and still exits with the signal code', async () => {
-    await serveEdge({ projectDirectory, port: 3000 });
-    FakeMiniflare.dispose = async () => {
-      throw new Error('dispose failed');
-    };
-    const exited = waitForExit();
-
-    process.emit('SIGINT');
-    const exitCode = await exited;
-
-    expect(exitCode).toBe(130);
-    expect(stderr).toEqual(['dispose failed']);
-    expect(foldersUnderTemporaryRoot()).toEqual([]);
   });
 
   it('fails with the error Miniflare reports, after disposing it once and removing the temporary folder', async () => {
