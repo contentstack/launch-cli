@@ -138,7 +138,7 @@ describe('launch:variables:set', () => {
     expect(VariablesSet.flags.secret.description).toContain(
       'else standard input when piped, except for a move without a terminal, which keeps the stored value and ignores a piped value.',
     );
-    expect(VariablesSet.flags.yes.description).toBe('move variables to secrets without a prompt');
+    expect(VariablesSet.flags.yes.description).toBe('Move variables to secrets without a prompt');
     expect(VariablesSet.flags.secret).not.toBe(variableFlags.secret);
     expect(VariablesSet.flags.yes).not.toBe(coreFlags.yes);
     expect(variableFlags.secret.description).not.toContain('Moves KEY');

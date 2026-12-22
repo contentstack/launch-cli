@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 14ab1a1d7fb5c2787bc0110224c0fdcc80437bbac29624dffd98abb6ebccf299
+  checksum: 022213cf01de13306edc3e476aa2052006f3f28d4f5c15cab535008a01db3370
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: 8dcb9563c3454c8615327fe8d6f52129139f5e173223ac66a09872c6d033619f
+  checksum: ed73086d55c9501c7091be80cbbd367f115634c56996f98532f8a007ca6db7a0
   allowed_patterns:
     - "password-protection"
     - "-p, --password"
@@ -360,7 +360,7 @@ fileignoreconfig:
 - filename: src/commands/launch/variables/list.test.ts
   checksum: b8410f7346f8933583613db422fd256f4e3937d3744ccfdadef3e388734bcd2b
 - filename: src/commands/launch/variables/set.test.ts
-  checksum: c22628543de45fab21c9e59e7f8b9e5b6a65b43bc4b445d585ac9ef9e7530b11
+  checksum: 9bffed93088e614aa29d1bf611860e7de30b10e0bf2233b341c1430cdef82c3e
 - filename: src/commands/launch/variables/unset.test.ts
   checksum: 734c656a116edd78f9169bd91e75cfecf2939aa7ec51a69650a6d0993365b6cd
 - filename: src/commands/launch/variables/unset.ts
@@ -436,7 +436,7 @@ fileignoreconfig:
 - filename: test/integration/variables-list.test.ts
   checksum: 10926e0de11c324cbf29e7e920be0da6c12fa965a9fa5efc2439fad3d5fad771
 - filename: test/integration/variables-set-unset.test.ts
-  checksum: 5acd22406bb710c2eecb8274bec635cc7df6cdc5c2f44812d9f94d97c18ef722
+  checksum: 5986a3c8179fd47739623efeaa47e78eaaba08024202351f98b73855ca383ca0
 - filename: test/fixtures/deployments-list.json
   checksum: 2f10f24dc0ceb8e85f5201b7c1530c0c540c044ef50b732cc29e07289112316e
 - filename: test/integration/deployments-get.test.ts

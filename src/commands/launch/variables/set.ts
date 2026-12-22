@@ -23,7 +23,7 @@ const SECRET_FLAG_DESCRIPTION =
   "which keeps the stored value and ignores a piped value. A secret is write-only, the value can't be read back. " +
   'Replaces the value if KEY is already a secret. Moves KEY to secrets if it is a variable.';
 
-const YES_FLAG_DESCRIPTION = 'move variables to secrets without a prompt';
+const YES_FLAG_DESCRIPTION = 'Move variables to secrets without a prompt';
 
 export default class VariablesSet extends LaunchCommand<typeof setInputs> {
   static description =

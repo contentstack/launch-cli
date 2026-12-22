@@ -1000,7 +1000,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
           'Moves KEY to secrets if it is a variable.',
       );
       expect(help).toContain('--yes');
-      expect(help).toContain('move variables to secrets without a prompt');
+      expect(help).toContain('Move variables to secrets without a prompt');
       expect(help).not.toContain('Skip the confirmation prompt');
     });
 

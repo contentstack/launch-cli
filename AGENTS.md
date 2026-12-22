@@ -391,7 +391,7 @@ usage error naming the keys, since it would otherwise be saved as a readable var
 sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,
 before the first prompt or standard input read. A new secret and a replaced secret ask no confirmation. A 409 `KEY.CONFLICT` names each `set` key that is
 a held secret (`KEY is a secret.`), else shows the API's own message; the server moves a `secrets` key that has become a variable
-instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first, before any source is read or any prompt is shown, and refuses a
+instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first, before any source is read or any prompt is shown, so a
 `--secret` key that is a held variable is a move (below); a run without
 `--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`,
 `1 variable moved to secrets`), never a value.
@@ -404,8 +404,10 @@ the question. Without a terminal a move needs `--yes` (exit 2 before any write o
 stored value unless `--dotenv`, `--dotenv -` or `--from-stack` gives a new one; a move key missing from a `--dotenv -` stream is not an
 error. The write order is one `PATCH` carrying the secrets and the moves with a new value, then, only after it succeeds, one
 `POST .../secrets/from-variables` (`SecretsApi.moveFromVariables`, keys only) for the moves that keep their stored value. A stored
-value that spans several lines is refused (exit 2, before any question) because the server cannot keep it as a secret; a variable the
-environment lists with no value is not. A move counts once in the 128 entries. When the `POST` fails after the `PATCH` was saved, the
+value that spans several lines is refused (exit 2, before any question) because the server cannot keep it as a secret. A stored value
+that is empty, blank or null is refused the same way (exit 2, before any question or write; `assertStoredValuesNotEmpty` in
+`variable.secrets.ts` throws `emptyMoveError`) when the move keeps it, because an empty value can't become a secret; a new value from
+`--dotenv`, `--dotenv -` or `--from-stack` replaces it, so that move is not refused. A move counts once in the 128 entries. When the `POST` fails after the `PATCH` was saved, the
 summary lines for what was saved print first, then one line per key left a variable (`KEY was not moved to secrets.` when the API
 refused it with a 4xx other than 408, `KEY: the move was not confirmed. Check with launch:variables:list.` for any other
 outcome: no answer, a malformed answer, a 408 or a 5xx), the reason is said once in the
