@@ -101,7 +101,7 @@ function warnWhenMinifiedTooLarge(minifiedBytes: number): void {
 
   const warning =
     `warn: ${EDGE_FUNCTION_PATH} is ${minifiedBytes} bytes after minifying. ` +
-    `Production rejects edge bundles over 1 MiB (${EDGE_BUNDLE_MAX_BYTES} bytes).`;
+    `Production may reject edge bundles over 1 MiB (${EDGE_BUNDLE_MAX_BYTES} bytes).`;
   console.log(styled(warning, 'yellow', process.stdout.isTTY === true));
 }
 

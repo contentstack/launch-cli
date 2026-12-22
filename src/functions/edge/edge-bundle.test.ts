@@ -523,7 +523,7 @@ describe('bundleEdgeFunction', () => {
     expect(printed).toHaveLength(1);
     expect(printed[0]).toContain('functions/[proxy].edge.js');
     expect(printed[0]).toContain('1048577 bytes');
-    expect(printed[0]).toContain('Production rejects edge bundles over 1 MiB');
+    expect(printed[0]).toContain('Production may reject edge bundles over 1 MiB (1048576 bytes).');
   });
 
   it('prints no warning and resolves with the bundle when the minified bundle is exactly 1 MiB', async () => {
@@ -583,7 +583,7 @@ describe('bundleEdgeFunction', () => {
     expect(readFileSync(join(output, 'edge-function.mjs'), 'utf8')).toContain(payload);
     expect(printed).toHaveLength(1);
     expect(printed[0]).toContain('functions/[proxy].edge.js');
-    expect(printed[0]).toContain('Production rejects edge bundles over 1 MiB');
+    expect(printed[0]).toContain('Production may reject edge bundles over 1 MiB (1048576 bytes).');
   });
 
   it('bundles a commonjs package and a json file into the one module', async () => {
