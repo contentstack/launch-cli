@@ -12,7 +12,7 @@ import nock from 'nock';
 
 import cmsFixture from '../fixtures/cms-environment-variables.json';
 import getFixture from '../fixtures/environment-get.json';
-import { answerPrompts, onTerminal } from '../support/terminal';
+import { CTRL_C, answerPrompts, onTerminal } from '../support/terminal';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
 import { gluedValue } from '../support/glued-value';
 import { projectOwnership } from '../support/project-ownership';
@@ -43,6 +43,7 @@ const SCOPE = ['--org', ORG_UID, '--project', PROJECT_UID, '--env', ENV_UID];
 interface Wire {
   order: string[];
   patch: unknown[];
+  moved: unknown[];
   deleted: { body: string; contentType: unknown }[];
 }
 
@@ -74,6 +75,24 @@ function patchEndpoint(wire: Wire, status = 200, body: unknown = undefined) {
           environmentVariables: (sent.set ?? []).map(({ key }) => ({ key })),
         },
       };
+    });
+}
+
+function moveEndpoint(sent: Wire, status = 200, body: unknown = undefined) {
+  return scopedHub()
+    .post(`${ENV_PATH}/secrets/from-variables`, (requestBody) => {
+      sent.order.push('move');
+      sent.moved.push(requestBody);
+      return true;
+    })
+    .reply(status, () => {
+      if (body !== undefined) {
+        return body;
+      }
+
+      const { keys } = sent.moved[sent.moved.length - 1] as { keys: string[] };
+
+      return { secrets: keys.map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' })), count: keys.length };
     });
 }
 
@@ -170,7 +189,7 @@ function filesIn(directory: string, except: string[] = []): string {
 }
 
 function wire(): Wire {
-  return { order: [], patch: [], deleted: [] };
+  return { order: [], patch: [], moved: [], deleted: [] };
 }
 
 describe('integration: launch:variables:set and :unset driven through oclif runCommand', () => {
@@ -941,6 +960,7 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
         environment: envEndpoint(options.variables ?? []),
         secrets: secretsEndpoint(options.secrets ?? []),
         patch: patchEndpoint(sent),
+        move: moveEndpoint(sent),
       };
     }
 
@@ -1331,16 +1351,204 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(onWire).toEqual([]);
     });
 
-    it('exits 2 with "KEY is a variable." for a held variable, before any prompt, writing nothing', async () => {
-      const prompts = answerPrompts({});
-      const wired = endpoints({ variables: ['API_URL'] });
+    it('exits 2 naming the key and --yes for a move without a terminal and without --yes, before any write or stdin read', async () => {
+      const reads = pipeCountingReads();
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'] });
 
-      const { error } = await onTerminal(() => runCommand(setArgs('--secret', 'API_URL'), config));
+      const { error } = await runCommand(setArgs('--secret', 'LEGACY_TOKEN'), config);
 
       expect(error?.oclif?.exit).toBe(2);
-      expect(error?.message).toBe('API_URL is a variable.');
-      expect(prompts.messages).toEqual([]);
-      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone()]).toEqual([true, true, false]);
+      expect(error?.message).toContain('LEGACY_TOKEN');
+      expect(error?.message).toContain('--yes');
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone(), wired.move.isDone()]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(reads).toEqual([]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 2 for a move without --yes even when a --dotenv file gives the key a value', async () => {
+      const value = gluedValue();
+      const path = join(workDir, 'ci.env');
+      writeFileSync(path, `LEGACY_TOKEN=${value}\n`);
+      const reads = pipeCountingReads();
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'] });
+
+      const result = await runCommand(setArgs('--dotenv', path, '--secret', 'LEGACY_TOKEN'), config);
+
+      expect(result.error?.oclif?.exit).toBe(2);
+      expect(result.error?.message).toContain('LEGACY_TOKEN');
+      expect(result.error?.message).toContain('--yes');
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone(), wired.move.isDone()]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(reads).toEqual([]);
+      expect(leaked(value, result)).toBe(false);
+      expect(onWire).toEqual([]);
+    });
+
+    it('moves a variable with --yes without a terminal, never reading stdin and keeping its stored value', async () => {
+      const reads = pipeCountingReads();
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'] });
+
+      const { error, stdout } = await runCommand(setArgs('--secret', 'LEGACY_TOKEN', '--yes'), config);
+
+      expect(error).toBeUndefined();
+      expect(reads).toEqual([]);
+      expect(wired.patch.isDone()).toBe(false);
+      expect(wired.sent.order).toEqual(['move']);
+      expect(wired.sent.moved).toEqual([{ keys: ['LEGACY_TOKEN'] }]);
+      expect(stdout).toContain('✔ 1 variable moved to secrets: LEGACY_TOKEN');
+      expect(onWire).toEqual([]);
+    });
+
+    it('moves a variable on a terminal keeping its value: one PATCH, then one POST with the key only, one line per kind', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      const question = "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.";
+      const prompts = answerPrompts({
+        'Value for STRIPE_KEY (1/2)': stripe,
+        'Value for DB_PASSWORD (2/2)': password,
+        [question]: 'keep',
+      });
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'], secrets: ['DB_PASSWORD'] });
+
+      const { error, stdout, stderr } = await onTerminal(() =>
+        runCommand(setArgs('--var', 'API_URL=https://x', '--secret', 'STRIPE_KEY,DB_PASSWORD,LEGACY_TOKEN'), config),
+      );
+
+      expect(error).toBeUndefined();
+      expect(prompts.messages).toEqual([question, 'Value for STRIPE_KEY (1/2)', 'Value for DB_PASSWORD (2/2)']);
+      expect(wired.sent.order).toEqual(['patch', 'move']);
+      expect(wired.sent.patch).toEqual([
+        {
+          set: [{ key: 'API_URL', value: 'https://x' }],
+          secrets: [
+            { key: 'STRIPE_KEY', value: stripe },
+            { key: 'DB_PASSWORD', value: password },
+          ],
+        },
+      ]);
+      expect(wired.sent.moved).toEqual([{ keys: ['LEGACY_TOKEN'] }]);
+      expect(stdout).toContain('✔ 1 variable set: API_URL\n');
+      expect(stdout).toContain('✔ 1 secret added: STRIPE_KEY\n');
+      expect(stdout).toContain('✔ 1 secret updated: DB_PASSWORD\n');
+      expect(stdout).toContain('✔ 1 variable moved to secrets: LEGACY_TOKEN\n');
+      expect(`${stdout}${stderr}`).not.toContain(stripe);
+      expect(`${stdout}${stderr}`).not.toContain(password);
+      expect(onWire).toEqual([]);
+    });
+
+    it('keeps a move out of the PATCH and moves it afterwards when a --dotenv - stream lacks its key', async () => {
+      const stripe = gluedValue();
+      const password = gluedValue();
+      pipe(`STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\n`);
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'] });
+
+      const result = await runCommand(
+        setArgs('--var', 'API_URL=https://x', '--dotenv', '-', '--secret', 'STRIPE_KEY,DB_PASSWORD,LEGACY_TOKEN', '--yes'),
+        config,
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.error?.message).toBeUndefined();
+      expect(wired.sent.order).toEqual(['patch', 'move']);
+      expect(wired.sent.patch).toEqual([
+        {
+          set: [{ key: 'API_URL', value: 'https://x' }],
+          secrets: [
+            { key: 'STRIPE_KEY', value: stripe },
+            { key: 'DB_PASSWORD', value: password },
+          ],
+        },
+      ]);
+      expect(wired.sent.moved).toEqual([{ keys: ['LEGACY_TOKEN'] }]);
+      expect(leaked(stripe, result)).toBe(false);
+      expect(leaked(password, result)).toBe(false);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 after the PATCH when the move is refused, printing what was saved and the key that stayed a variable', async () => {
+      const value = gluedValue();
+      pipe(`${value}\n`);
+      const sent = wire();
+      envEndpoint(['LEGACY_TOKEN']);
+      secretsEndpoint([]);
+      patchEndpoint(sent);
+      moveEndpoint(sent, 403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE' }], status: 403 });
+
+      const result = await runCommand(
+        setArgs('--var', 'API_URL=https://x', '--secret', 'NEW_KEY,LEGACY_TOKEN', '--yes'),
+        config,
+      );
+      const reason = 'Permission is needed to change the secrets of this environment.';
+
+      expect(sent.order).toEqual(['patch', 'move']);
+      expect(result.error?.oclif?.exit).toBe(1);
+      expect(result.error?.message).toBe(reason);
+      expect(result.stdout).toContain('✔ 1 variable set: API_URL');
+      expect(result.stdout).toContain('✔ 1 secret added: NEW_KEY');
+      expect(result.stdout).toContain('LEGACY_TOKEN was not moved to secrets.');
+      expect(result.stdout).not.toContain('✔ 1 variable moved to secrets');
+      expect(`${result.stdout}${result.stderr}`.split(reason)).toHaveLength(2);
+      expect(leaked(value, result)).toBe(false);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 with the run-again wording and no move when the PATCH of a run with a move is a concurrent update', async () => {
+      pipe(`${gluedValue()}\n`);
+      const sent = wire();
+      envEndpoint(['LEGACY_TOKEN']);
+      secretsEndpoint([]);
+      patchEndpoint(sent, 409, {
+        errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }],
+        status: 409,
+      });
+      const move = moveEndpoint(sent);
+
+      const { error, stdout } = await runCommand(setArgs('--secret', 'NEW_KEY,LEGACY_TOKEN', '--yes'), config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe(
+        'The change was not saved because another update to this environment was in progress. Run the command again.',
+      );
+      expect(sent.order).toEqual(['patch']);
+      expect(move.isDone()).toBe(false);
+      expect(stdout).not.toMatch(/ set| added| updated| moved/);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 with the run-again wording when the move itself is a concurrent update', async () => {
+      const sent = wire();
+      envEndpoint(['LEGACY_TOKEN']);
+      secretsEndpoint([]);
+      const patch = patchEndpoint(sent);
+      moveEndpoint(sent, 409, { errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }] });
+
+      const { error, stdout } = await runCommand(setArgs('--secret', 'LEGACY_TOKEN', '--yes'), config);
+
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toMatch(/Run the command again\.$/);
+      expect(patch.isDone()).toBe(false);
+      expect(sent.order).toEqual(['move']);
+      expect(stdout).not.toContain('✔ 1 variable moved to secrets');
+    });
+
+    it('exits 3 when Ctrl-C answers the move question, writing nothing', async () => {
+      const question = "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.";
+      answerPrompts({ [question]: CTRL_C });
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'] });
+
+      const { error } = await onTerminal(() => runCommand(setArgs('--secret', 'LEGACY_TOKEN'), config));
+
+      expect(error?.oclif?.exit).toBe(3);
+      expect([wired.patch.isDone(), wired.move.isDone()]).toEqual([false, false]);
       expect(onWire).toEqual([]);
     });
 

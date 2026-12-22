@@ -139,33 +139,43 @@ describe('variable summary', () => {
 });
 
 describe('secret run summary', () => {
-  it('says set, added and updated on separate lines, in that order', () => {
-    const lines = secretRunLines({ set: ['API_URL'], added: ['STRIPE_KEY'], updated: ['DB_PASSWORD'] }, false);
+  it('says set, added, updated and moved to secrets on separate lines, in that order', () => {
+    const lines = secretRunLines(
+      { set: ['API_URL'], added: ['STRIPE_KEY'], updated: ['DB_PASSWORD'], moved: ['LEGACY_TOKEN'] },
+      false,
+    );
 
     expect(lines).toEqual([
       '✔ 1 variable set: API_URL',
       '✔ 1 secret added: STRIPE_KEY',
       '✔ 1 secret updated: DB_PASSWORD',
+      '✔ 1 variable moved to secrets: LEGACY_TOKEN',
     ]);
   });
 
   it('uses the plural and lists every key of a kind', () => {
-    const lines = secretRunLines({ set: ['A', 'B'], added: ['C', 'D'], updated: ['E', 'F'] }, false);
+    const lines = secretRunLines({ set: ['A', 'B'], added: ['C', 'D'], updated: ['E', 'F'], moved: ['G', 'H'] }, false);
 
-    expect(lines).toEqual(['✔ 2 variables set: A, B', '✔ 2 secrets added: C, D', '✔ 2 secrets updated: E, F']);
+    expect(lines).toEqual([
+      '✔ 2 variables set: A, B',
+      '✔ 2 secrets added: C, D',
+      '✔ 2 secrets updated: E, F',
+      '✔ 2 variables moved to secrets: G, H',
+    ]);
   });
 
   it.each([
-    [{ set: [], added: ['A', 'B'], updated: [] }, ['✔ 2 secrets added: A, B']],
-    [{ set: ['A'], added: [], updated: [] }, ['✔ 1 variable set: A']],
-    [{ set: [], added: [], updated: ['A'] }, ['✔ 1 secret updated: A']],
-    [{ set: [], added: [], updated: [] }, []],
+    [{ set: [], added: ['A', 'B'], updated: [], moved: [] }, ['✔ 2 secrets added: A, B']],
+    [{ set: ['A'], added: [], updated: [], moved: [] }, ['✔ 1 variable set: A']],
+    [{ set: [], added: [], updated: ['A'], moved: [] }, ['✔ 1 secret updated: A']],
+    [{ set: [], added: [], updated: [], moved: ['A'] }, ['✔ 1 variable moved to secrets: A']],
+    [{ set: [], added: [], updated: [], moved: [] }, []],
   ])('prints no line for a kind with no keys (%j)', (keys, expected) => {
     expect(secretRunLines(keys, false)).toEqual(expected);
   });
 
   it('colours every line green only on a terminal', () => {
-    const keys = { set: ['A'], added: ['B'], updated: ['C'] };
+    const keys = { set: ['A'], added: ['B'], updated: ['C'], moved: ['D'] };
 
     expect(secretRunLines(keys, true)).toEqual(secretRunLines(keys, false).map((line) => `\u001b[32m${line}\u001b[39m`));
   });

@@ -1,7 +1,7 @@
 import { UsageError } from '../core/errors';
 import type { ServiceContext } from '../core/service-context';
 import { emptyValueError } from '../core/secret-input';
-import { SecretKeyConflictError, notVariablesError } from './variable.errors';
+import { SecretKeyConflictError, moveNeedsConfirmationMessage, multiLineMoveError } from './variable.errors';
 import type { Assignment } from './variable.parse';
 
 export const MAX_ENTRIES = 128;
@@ -95,11 +95,17 @@ export function assertNoDotenvOnTerminal(envFiles: string[] | undefined, service
   }
 }
 
-export function assertNotVariables(keys: string[], heldVariables: Set<string>): void {
-  const variables = keys.filter((key) => heldVariables.has(key));
+export function assertMovesConfirmable(moves: string[], services: ServiceContext, yes: boolean | undefined): void {
+  if (moves.length > 0 && !services.isTTY && yes !== true) {
+    throw new UsageError(moveNeedsConfirmationMessage(moves));
+  }
+}
 
-  if (variables.length > 0) {
-    throw notVariablesError(variables);
+export function assertStoredValuesSingleLine(keys: string[], stored: Map<string, string>): void {
+  const multiLine = keys.filter((key) => /[\r\n]/.test(stored.get(key) ?? ''));
+
+  if (multiLine.length > 0) {
+    throw multiLineMoveError(multiLine);
   }
 }
 

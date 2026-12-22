@@ -15,8 +15,20 @@ export function someNotSetError(keys: string[]): UsageError {
     : new UsageError(`At least one of ${keys.join(', ')} is not set in this environment.`);
 }
 
-export function notVariablesError(keys: string[]): UsageError {
-  return new UsageError(keys.map((key) => `${key} is a variable.`).join('\n'));
+export function moveNeedsConfirmationMessage(keys: string[]): string {
+  const one = keys.length === 1;
+
+  return (
+    `${keys.join(', ')} ${one ? 'is a variable' : 'are variables'}. ` +
+    `Moving ${one ? 'it' : 'them'} to secrets needs confirmation. ` +
+    'Pass --yes to confirm without an interactive terminal.'
+  );
+}
+
+export function multiLineMoveError(keys: string[]): UsageError {
+  return keys.length === 1
+    ? new UsageError(`${keys[0]} can't become a secret because its value spans several lines.`)
+    : new UsageError(`${keys.join(', ')} can't become secrets because their values span several lines.`);
 }
 
 export class SecretKeyConflictError extends LaunchError {

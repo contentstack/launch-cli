@@ -12,13 +12,14 @@ import {
   assertByteLimit,
   assertDistinctSecrets,
   assertEntryLimit,
+  assertMovesConfirmable,
   assertNoBareVariables,
   assertNoDotenvOnTerminal,
   assertNotAlsoVariable,
   assertNotHeldSecrets,
-  assertNotVariables,
   assertPipedValues,
   assertSecretValue,
+  assertStoredValuesSingleLine,
   assertStreamKeysNamed,
   withoutTrailingNewline,
 } from './variable.secrets';
@@ -202,17 +203,56 @@ describe('assertNoDotenvOnTerminal', () => {
   });
 });
 
-describe('assertNotVariables', () => {
-  it('accepts keys that are not held variables', () => {
-    expect(caught(() => assertNotVariables(['A', 'B'], new Set(['C'])))).toBeUndefined();
+describe('assertMovesConfirmable', () => {
+  it.each([
+    ['no move without a terminal or --yes', [], false, undefined],
+    ['a move on a terminal without --yes', ['A'], true, undefined],
+    ['a move without a terminal with --yes', ['A'], false, true],
+  ])('accepts %s', (_label, moves, isTTY, yes) => {
+    expect(caught(() => assertMovesConfirmable(moves, terminal(isTTY), yes))).toBeUndefined();
   });
 
-  it('names each key that is a held variable on its own line', () => {
-    const error = caught(() => assertNotVariables(['A', 'B', 'C'], new Set(['A', 'C', 'D']))) as UsageError;
+  it.each([[undefined], [false]])('refuses a move without a terminal when --yes is %p, naming the keys and --yes', (yes) => {
+    const error = caught(() => assertMovesConfirmable(['A', 'B'], terminal(false), yes)) as UsageError;
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe('A is a variable.\nC is a variable.');
+    expect(error.message).toBe(
+      'A, B are variables. Moving them to secrets needs confirmation. ' +
+        'Pass --yes to confirm without an interactive terminal.',
+    );
+  });
+});
+
+describe('assertStoredValuesSingleLine', () => {
+  it('accepts keys whose stored value is one line, has no value field or is not stored', () => {
+    const stored = new Map([['A', `${gluedValue()} ${gluedValue()}`]]);
+
+    expect(caught(() => assertStoredValuesSingleLine(['A', 'B'], stored))).toBeUndefined();
+  });
+
+  it.each([['\n'], ['\r'], ['\r\n']])('names a key whose stored value has a line break (%j), never the value', (lineBreak) => {
+    const first = gluedValue();
+    const second = gluedValue();
+    const stored = new Map([['A', `${first}${lineBreak}${second}`]]);
+    const error = caught(() => assertStoredValuesSingleLine(['A'], stored)) as UsageError;
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toBe("A can't become a secret because its value spans several lines.");
+    expect(error.message).not.toContain(first);
+    expect(error.message).not.toContain(second);
+  });
+
+  it('names every key that has a line break in the plural', () => {
+    const stored = new Map([
+      ['A', `${gluedValue()}\n${gluedValue()}`],
+      ['B', gluedValue()],
+      ['C', `${gluedValue()}\r${gluedValue()}`],
+    ]);
+    const error = caught(() => assertStoredValuesSingleLine(['A', 'B', 'C'], stored)) as UsageError;
+
+    expect(error.message).toBe("A, C can't become secrets because their values span several lines.");
   });
 });
 
