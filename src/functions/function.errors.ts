@@ -1,4 +1,4 @@
-import { CLOUD_FUNCTIONS_DIRECTORY } from './constants';
+import { CLOUD_FUNCTIONS_DIRECTORY, EDGE_FUNCTION_PATH } from './constants';
 
 enum CloudFunctionErrorTypes {
   TOP_LEVEL_DYNAMIC_ROUTE_ERROR = 'TopLevelDynamicRouteError',
@@ -10,7 +10,8 @@ enum CloudFunctionErrorTypes {
   INVALID_HOST_ERROR = 'InvalidHostError',
   FUNCTION_LOAD_ERROR = 'FunctionLoadError',
   MISSING_PACKAGE_ERROR = 'MissingPackageError',
-  LAUNCH_JSON_ERROR = 'LaunchJsonError'
+  LAUNCH_JSON_ERROR = 'LaunchJsonError',
+  EDGE_BUNDLE_ERROR = 'EdgeBundleError',
 }
 
 export class TopLevelDynamicRouteError extends Error {
@@ -87,12 +88,16 @@ export class FunctionLoadError extends Error {
   }
 }
 
+export function missingPackageMessage(importer: string, packageName: string): string {
+  return `${importer} imports "${packageName}", which is not installed. Run npm install in the project.`;
+}
+
 export class MissingPackageError extends Error {
   constructor(
     readonly importer: string,
     packageName: string,
   ) {
-    super(`${importer} imports "${packageName}", which is not installed. Run npm install in the project.`);
+    super(missingPackageMessage(importer, packageName));
     this.name = CloudFunctionErrorTypes.MISSING_PACKAGE_ERROR;
   }
 }
@@ -101,5 +106,12 @@ export class LaunchJsonError extends Error {
   constructor(message: string) {
     super(`launch.json error: ${message}`);
     this.name = CloudFunctionErrorTypes.LAUNCH_JSON_ERROR;
+  }
+}
+
+export class EdgeBundleError extends Error {
+  constructor(reason: string) {
+    super(`Could not bundle ${EDGE_FUNCTION_PATH}: ${reason}`);
+    this.name = CloudFunctionErrorTypes.EDGE_BUNDLE_ERROR;
   }
 }

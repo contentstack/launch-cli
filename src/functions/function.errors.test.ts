@@ -1,10 +1,12 @@
 import {
+  EdgeBundleError,
   ExistingDynamicRouteAtSameLevelError,
   FunctionsDirectoryNotFoundError,
   IndistinctDynamicRouteNamesInPathError,
   InvalidFilepathNamingError,
   InvalidHostError,
   LaunchJsonError,
+  MissingPackageError,
   TopLevelDynamicRouteError,
 } from './function.errors';
 
@@ -34,7 +36,9 @@ describe('cloud function errors', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('IndistinctDynamicRouteNamesInPathError');
-    expect(error.message).toBe('The function path /api/[id]/[id] uses the same parameter name more than once. Give each [param] a unique name.');
+    expect(error.message).toBe(
+      'The function path /api/[id]/[id] uses the same parameter name more than once. Give each [param] a unique name.',
+    );
   });
 
   it('names and describes a conflicting dynamic route at the same level', () => {
@@ -74,5 +78,24 @@ describe('cloud function errors', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('LaunchJsonError');
     expect(error.message).toBe('launch.json error: file size exceeds 5MB');
+  });
+
+  it('names a missing package and tells the user to install it', () => {
+    const error = new MissingPackageError('functions/hello.js', 'left-pad');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('MissingPackageError');
+    expect(error.importer).toBe('functions/hello.js');
+    expect(error.message).toBe(
+      'functions/hello.js imports "left-pad", which is not installed. Run npm install in the project.',
+    );
+  });
+
+  it('names an edge bundle failure and puts the reason after the file it could not bundle', () => {
+    const error = new EdgeBundleError('the minifier returned no code.');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('EdgeBundleError');
+    expect(error.message).toBe('Could not bundle functions/[proxy].edge.js: the minifier returned no code.');
   });
 });
