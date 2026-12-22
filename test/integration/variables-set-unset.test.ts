@@ -163,11 +163,14 @@ function cmsEndpoint(sent: Wire) {
     });
 }
 
-function envEndpoint(variableKeys: string[]) {
+function envEndpoint(variableKeys: string[], stored: Record<string, string> = {}) {
   return scopedHub()
     .get(ENV_PATH)
     .reply(200, {
-      environment: { ...getFixture.environment, environmentVariables: variableKeys.map((key) => ({ key })) },
+      environment: {
+        ...getFixture.environment,
+        environmentVariables: variableKeys.map((key) => ({ key, ...(key in stored ? { value: stored[key] } : {}) })),
+      },
     });
 }
 
@@ -952,12 +955,14 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       return reads;
     }
 
-    function endpoints(options: { variables?: string[]; secrets?: string[]; patch?: Wire } = {}) {
+    function endpoints(
+      options: { variables?: string[]; secrets?: string[]; patch?: Wire; stored?: Record<string, string> } = {},
+    ) {
       const sent = options.patch ?? wire();
 
       return {
         sent,
-        environment: envEndpoint(options.variables ?? []),
+        environment: envEndpoint(options.variables ?? [], options.stored),
         secrets: secretsEndpoint(options.secrets ?? []),
         patch: patchEndpoint(sent),
         move: moveEndpoint(sent),
@@ -1538,6 +1543,65 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       expect(patch.isDone()).toBe(false);
       expect(sent.order).toEqual(['move']);
       expect(stdout).not.toContain('✔ 1 variable moved to secrets');
+    });
+
+    it('exits 2 naming the key when the stored value of a move is empty, before any write or stdin read', async () => {
+      const reads = pipeCountingReads();
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'], stored: { LEGACY_TOKEN: '' } });
+
+      const { error } = await runCommand(setArgs('--secret', 'LEGACY_TOKEN', '--yes'), config);
+
+      expect(error?.oclif?.exit).toBe(2);
+      expect(error?.message).toBe("LEGACY_TOKEN can't become a secret because its stored value is empty.");
+      expect([wired.environment.isDone(), wired.secrets.isDone(), wired.patch.isDone(), wired.move.isDone()]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(reads).toEqual([]);
+      expect(onWire).toEqual([]);
+    });
+
+    it('moves a variable whose stored value is empty in the one PATCH when a --dotenv file gives a new value', async () => {
+      const value = gluedValue();
+      const path = join(workDir, 'ci.env');
+      writeFileSync(path, `LEGACY_TOKEN=${value}\n`);
+      const wired = endpoints({ variables: ['LEGACY_TOKEN'], stored: { LEGACY_TOKEN: '' } });
+
+      const result = await runCommand(setArgs('--dotenv', path, '--secret', 'LEGACY_TOKEN', '--yes'), config);
+
+      expect(result.error).toBeUndefined();
+      expect(wired.sent.order).toEqual(['patch']);
+      expect(wired.sent.patch).toEqual([{ secrets: [{ key: 'LEGACY_TOKEN', value }] }]);
+      expect(wired.move.isDone()).toBe(false);
+      expect(result.stdout).toContain('✔ 1 variable moved to secrets: LEGACY_TOKEN');
+      expect(leaked(value, result)).toBe(false);
+      expect(onWire).toEqual([]);
+    });
+
+    it('exits 1 saying what was saved and that the move did not happen when the move is a concurrent update after the PATCH', async () => {
+      pipe(`${gluedValue()}\n`);
+      const sent = wire();
+      envEndpoint(['LEGACY_TOKEN']);
+      secretsEndpoint([]);
+      patchEndpoint(sent);
+      moveEndpoint(sent, 409, { errors: [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE' }] });
+
+      const { error, stdout, stderr } = await runCommand(setArgs('--secret', 'NEW_KEY,LEGACY_TOKEN', '--yes'), config);
+
+      expect(sent.order).toEqual(['patch', 'move']);
+      expect(error?.oclif?.exit).toBe(1);
+      expect(error?.message).toBe(
+        "Another change to this environment's variables and secrets landed at the same moment. " +
+          'What this run saved stays saved, but the move to secrets did not happen. ' +
+          'Run the command again for the keys that were not moved.',
+      );
+      expect(`${stdout}${stderr}`).not.toContain('nothing was changed');
+      expect(stdout).toContain('✔ 1 secret added: NEW_KEY');
+      expect(stdout).toContain('LEGACY_TOKEN was not moved to secrets.');
+      expect(stdout).not.toContain('✔ 1 variable moved to secrets');
+      expect(onWire).toEqual([]);
     });
 
     it('exits 3 when Ctrl-C answers the move question, writing nothing', async () => {

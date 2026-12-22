@@ -26,6 +26,7 @@ import {
   assertNotHeldSecrets,
   assertPipedValues,
   assertSecretValue,
+  assertStoredValuesNotEmpty,
   assertStoredValuesSingleLine,
   assertStreamKeysNamed,
   withoutTrailingNewline,
@@ -35,6 +36,7 @@ import { importFromStack, readSavedToken } from './variable.stack';
 import type { SavedToken } from './variable.stack';
 import { secretRunLines, variablesSetLine } from './variable.summary';
 import { promptMessage } from './variable.values';
+import { asMoveFailureAfterSave } from '../secrets/secrets.errors';
 import { LaunchApiError } from '../transport/errors';
 import type { SecretInput } from './variables.api';
 import { setVariables } from './variable.writer';
@@ -249,7 +251,10 @@ export class VariableSetter {
 
     const unvalued = moves.filter((key) => !sourced.has(key));
 
-    assertStoredValuesSingleLine(unvalued, storedValuesOf(environment.environmentVariables ?? []));
+    const stored = storedValuesOf(environment.environmentVariables ?? []);
+
+    assertStoredValuesSingleLine(unvalued, stored);
+    assertStoredValuesNotEmpty(unvalued, stored);
 
     const lacking = keys.filter((key) => !sourced.has(key) && !moves.includes(key));
 
@@ -287,6 +292,8 @@ export class VariableSetter {
 
     await setVariables(api.variables, scope, variables, { secrets, lister: api.secrets });
 
+    const patchSaved = variables.length > 0 || secrets.length > 0;
+
     const summary = (moved: string[]) =>
       secretRunLines(
         {
@@ -304,7 +311,7 @@ export class VariableSetter {
         summary(moved.filter((key) => !keeping.includes(key))).forEach((line) => ux.print(line));
         keeping.forEach((key) => ux.print(styled(notMovedLine(key, error), 'red', colour)));
 
-        throw error;
+        throw patchSaved ? asMoveFailureAfterSave(error) : error;
       });
     }
 

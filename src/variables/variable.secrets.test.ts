@@ -19,6 +19,7 @@ import {
   assertNotHeldSecrets,
   assertPipedValues,
   assertSecretValue,
+  assertStoredValuesNotEmpty,
   assertStoredValuesSingleLine,
   assertStreamKeysNamed,
   withoutTrailingNewline,
@@ -253,6 +254,41 @@ describe('assertStoredValuesSingleLine', () => {
     const error = caught(() => assertStoredValuesSingleLine(['A', 'B', 'C'], stored)) as UsageError;
 
     expect(error.message).toBe("A, C can't become secrets because their values span several lines.");
+  });
+});
+
+describe('assertStoredValuesNotEmpty', () => {
+  it.each([
+    ['a space', ' '],
+    ['a line break', '\n'],
+    ['text', gluedValue()],
+  ])('accepts a key whose stored value is %s, has no value field or is not stored', (_label, value) => {
+    const stored = new Map([['A', value]]);
+
+    expect(caught(() => assertStoredValuesNotEmpty(['A', 'B'], stored))).toBeUndefined();
+  });
+
+  it('accepts a stored empty value for a key that is not being checked', () => {
+    expect(caught(() => assertStoredValuesNotEmpty(['B'], new Map([['A', '']])))).toBeUndefined();
+  });
+
+  it('names a key whose stored value is empty', () => {
+    const error = caught(() => assertStoredValuesNotEmpty(['A'], new Map([['A', '']]))) as UsageError;
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toBe("A can't become a secret because its stored value is empty.");
+  });
+
+  it('names every key whose stored value is empty in the plural', () => {
+    const stored = new Map([
+      ['A', ''],
+      ['B', gluedValue()],
+      ['C', ''],
+    ]);
+    const error = caught(() => assertStoredValuesNotEmpty(['A', 'B', 'C'], stored)) as UsageError;
+
+    expect(error.message).toBe("A, C can't become secrets because their stored values are empty.");
   });
 });
 

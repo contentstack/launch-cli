@@ -1,6 +1,8 @@
 import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError } from '../transport/errors';
 import type { ErrorMessages } from '../transport/errors';
 
+const CONCURRENT_UPDATE_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE';
+
 const ERROR_CODE_NAMESPACE = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
 
 const SCOPE_NOT_FOUND_MESSAGE = 'The project or environment was not found.';
@@ -14,7 +16,7 @@ const VARIABLE_KEY_NOT_FOUND_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KE
 
 export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
   [`${ERROR_CODE_NAMESPACE}.KEY.NOT_FOUND`]: 'No secret with that key exists in this environment.',
-  'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE':
+  [CONCURRENT_UPDATE_CODE]:
     "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. " +
     'Run the command again.',
   [VARIABLE_KEY_NOT_FOUND_CODE]: 'A key to move to secrets is no longer a variable in this environment.',
@@ -76,6 +78,27 @@ function reworded(error: LaunchApiError): LaunchApiError {
 
 export function asWriteFailure(error: unknown): unknown {
   return error instanceof LaunchApiError ? reworded(error) : error;
+}
+
+const MOVE_AFTER_SAVE_MESSAGES: ErrorMessages = {
+  [CONCURRENT_UPDATE_CODE]:
+    "Another change to this environment's variables and secrets landed at the same moment. " +
+    'What this run saved stays saved, but the move to secrets did not happen. ' +
+    'Run the command again for the keys that were not moved.',
+};
+
+export function asMoveFailureAfterSave(error: unknown): unknown {
+  if (!(error instanceof LaunchApiError) || error.status !== 409 || error.code !== CONCURRENT_UPDATE_CODE) {
+    return error;
+  }
+
+  return new LaunchApiError(
+    error.status,
+    [{ code: error.code }],
+    MOVE_AFTER_SAVE_MESSAGES,
+    error.rawErrors,
+    error.enveloped,
+  );
 }
 
 export function createPipeExample(command: string): string {

@@ -31,6 +31,12 @@ export function multiLineMoveError(keys: string[]): UsageError {
     : new UsageError(`${keys.join(', ')} can't become secrets because their values span several lines.`);
 }
 
+export function emptyMoveError(keys: string[]): UsageError {
+  return keys.length === 1
+    ? new UsageError(`${keys[0]} can't become a secret because its stored value is empty.`)
+    : new UsageError(`${keys.join(', ')} can't become secrets because their stored values are empty.`);
+}
+
 export class SecretKeyConflictError extends LaunchError {
   readonly exitCode = EXIT_RUNTIME;
 

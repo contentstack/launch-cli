@@ -19,7 +19,8 @@ const setInputs = inputs({
 
 const SECRET_FLAG_DESCRIPTION =
   'Secret KEY, repeatable or as A,B. The value is never a flag: it comes from --dotenv or --from-stack, ' +
-  "else a hidden prompt, else standard input when piped. A secret is write-only, the value can't be read back. " +
+  'else a hidden prompt, else standard input when piped, except for a move without a terminal, ' +
+  "which keeps the stored value and ignores a piped value. A secret is write-only, the value can't be read back. " +
   'Replaces the value if KEY is already a secret. Moves KEY to secrets if it is a variable.';
 
 const YES_FLAG_DESCRIPTION = 'move variables to secrets without a prompt';

@@ -1,7 +1,12 @@
 import { UsageError } from '../core/errors';
 import type { ServiceContext } from '../core/service-context';
 import { emptyValueError } from '../core/secret-input';
-import { SecretKeyConflictError, moveNeedsConfirmationMessage, multiLineMoveError } from './variable.errors';
+import {
+  SecretKeyConflictError,
+  emptyMoveError,
+  moveNeedsConfirmationMessage,
+  multiLineMoveError,
+} from './variable.errors';
 import type { Assignment } from './variable.parse';
 
 export const MAX_ENTRIES = 128;
@@ -106,6 +111,14 @@ export function assertStoredValuesSingleLine(keys: string[], stored: Map<string,
 
   if (multiLine.length > 0) {
     throw multiLineMoveError(multiLine);
+  }
+}
+
+export function assertStoredValuesNotEmpty(keys: string[], stored: Map<string, string>): void {
+  const empty = keys.filter((key) => stored.get(key) === '');
+
+  if (empty.length > 0) {
+    throw emptyMoveError(empty);
   }
 }
 

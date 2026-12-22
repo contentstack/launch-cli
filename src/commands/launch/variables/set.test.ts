@@ -135,10 +135,15 @@ describe('launch:variables:set', () => {
 
   it('words --secret and --yes for the move on its own copies and leaves the shared flags as they were', () => {
     expect(VariablesSet.flags.secret.description?.endsWith('Moves KEY to secrets if it is a variable.')).toBe(true);
+    expect(VariablesSet.flags.secret.description).toContain(
+      'else standard input when piped, except for a move without a terminal, which keeps the stored value and ignores a piped value.',
+    );
     expect(VariablesSet.flags.yes.description).toBe('move variables to secrets without a prompt');
     expect(VariablesSet.flags.secret).not.toBe(variableFlags.secret);
     expect(VariablesSet.flags.yes).not.toBe(coreFlags.yes);
     expect(variableFlags.secret.description).not.toContain('Moves KEY');
+    expect(variableFlags.secret.description).not.toContain('except for a move');
+    expect(variableFlags.secret.description).toContain('else standard input when piped');
     expect(coreFlags.yes.description).toBe('Skip the confirmation prompt');
   });
 });
