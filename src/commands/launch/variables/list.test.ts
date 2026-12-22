@@ -1,6 +1,6 @@
 import { REDACTED } from '../../../core/redact';
 import type { UxLike } from '../../../core/prompt';
-import { LaunchApiError } from '../../../transport/errors';
+import { LaunchApiError, refusalError } from '../../../transport/errors';
 import VariablesList from './list';
 
 function refused(status: number, message: string): LaunchApiError {
@@ -167,6 +167,32 @@ describe('launch:variables:list', () => {
 
   it('fails when the secrets read is answered with a status other than 403 or 404', async () => {
     const failure = refused(500, 'The secrets read failed.');
+    const { command, lines } = commandUnderTest(
+      { environmentVariables: [{ key: 'A', value: 'a1' }] },
+      undefined,
+      undefined,
+      async () => Promise.reject(failure),
+    );
+
+    await expect(command.run()).rejects.toBe(failure);
+    expect(lines).toEqual([]);
+  });
+
+  it.each([[429], [503]])('fails when the secrets read is answered with a %i', async (status) => {
+    const failure = refused(status, 'The secrets read failed.');
+    const { command, lines } = commandUnderTest(
+      { environmentVariables: [{ key: 'A', value: 'a1' }] },
+      undefined,
+      undefined,
+      async () => Promise.reject(failure),
+    );
+
+    await expect(command.run()).rejects.toBe(failure);
+    expect(lines).toEqual([]);
+  });
+
+  it('fails with a session-expired 403 from the secrets read and prints no table', async () => {
+    const failure = refusalError(403, { error_message: 'The access token is invalid or expired' }, {});
     const { command, lines } = commandUnderTest(
       { environmentVariables: [{ key: 'A', value: 'a1' }] },
       undefined,

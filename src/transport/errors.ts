@@ -277,3 +277,11 @@ export function diagnoseTransportError(error: unknown): unknown {
 
   return error;
 }
+
+export function isForbiddenOrMissing(error: unknown): error is LaunchApiError {
+  return (
+    error instanceof LaunchApiError &&
+    (error.status === 403 || error.status === 404) &&
+    error.message !== SESSION_TIMED_OUT_MESSAGE
+  );
+}

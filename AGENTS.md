@@ -351,8 +351,10 @@ concurrent change to another key. The server merges under a compare-and-swap and
 only, which the CLI ignores. `unset` reads the environment once, before it asks, to name it in the
 question and to work out whether each `--key` is a variable or a secret, and reads `GET .../secrets` only when at least one
 `--key` is not a held variable (a variables-only unset makes no secrets read, so a refused or missing secrets route cannot block it),
-and refuses a key that is neither with exit 2 before any prompt (a secrets read the API answers with an error counts as holding
-no secrets, so a mistyped key is reported as not set instead of the read's permission message); a key that disappears after that
+and refuses a key that is neither with exit 2 before any prompt (a secrets read the API answers with a 403 or 404, other than the
+session-timed-out 403, counts as holding no secrets, so a mistyped key is reported as not set instead of the read's permission message;
+any other failure of that read, such as a 5xx, a 429, the session-timed-out 403 or a failure with no API answer, fails the run with exit 1 and writes nothing, via
+`isForbiddenOrMissing` in `src/transport/errors.ts`, which `variables:list` shares); a key that disappears after that
 read comes back as 404 `KEY.NOT_FOUND`, which `VariablesApi.patch` rewords to the same not-set usage error
 (`variable.errors.ts`). A 409 `CONCURRENT_UPDATE` (the server gave up after its retries) exits 1 with advice to run the
 command again; `PATCH_EMPTY` and `CONFLICTING_KEYS` cannot be sent by this CLI and read as a CLI bug. A PUT or
@@ -398,10 +400,11 @@ hint names `launch:variables:set --secret <KEY>`, the empty-value error and the 
 `variables:list` fetches the environment and `GET .../secrets` and prints one `KEY | TYPE | VALUE | UPDATED` table: a
 variable row is `variable`, masked, with the environment's `updatedAt`; a secret row is `secret`, `(write-only)`, with the
 secret's own `updatedAt` (`-` when absent). `pageOfVariables` pages both lists in memory together, variables first, so
-`--limit`/`--skip` and the `Showing a-b of n` footer count both; a secrets read the API answers with an error (403, 404) still prints the
+`--limit`/`--skip` and the `Showing a-b of n` footer count both; a secrets read the API answers with a 403 or 404 (not the session-timed-out 403, which fails the run) still prints the
 variables table, then a yellow warning line with the read-failure wording and exit 0. `variables:unset --key` sends the variable keys in one `PATCH .../variables {unset}` (none when there are
 none) and each secret key as its own `DELETE .../secrets/<key>`, one result line per key. A declined unset names each key by kind (`Variable DEBUG and secret DB_PASSWORD not removed.`), and a refused variables PATCH
-names each variable (`Variable DEBUG was not removed.`) while the reason is said once, in the error. A secret delete the API refuses
+names each variable (`Variable DEBUG was not removed.`) while the reason is said once, in the error; when a secret delete then fails with no API answer
+the run stops with `SecretsRemovalStoppedError`, so the patch's refusal reason is printed on its own line before it. A secret delete the API refuses
 is reported and the rest are still attempted (`SecretsNotRemovedError`, exit 1); when the variables PATCH was refused as well, one
 `RemovalFailedError` (exit 1) names the variables and the secrets left in place; a delete that fails without an API answer
 stops the run (`SecretsRemovalStoppedError`, which also lists the variables already removed). These error classes live in

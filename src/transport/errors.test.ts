@@ -4,7 +4,7 @@ import { configHandler } from '@contentstack/cli-utilities';
 
 import { EXIT_RUNTIME } from '../core/constants';
 import { LaunchError } from '../core/errors';
-import { LaunchApiError, LaunchNetworkError, NETWORK_ERROR_CODES, PROXY_ERROR_CODES, diagnoseTransportError, messageForCode, parseErrorEnvelope, refusalError } from './errors';
+import { LaunchApiError, LaunchNetworkError, NETWORK_ERROR_CODES, PROXY_ERROR_CODES, SESSION_TIMED_OUT_MESSAGE, diagnoseTransportError, isForbiddenOrMissing, messageForCode, parseErrorEnvelope, refusalError } from './errors';
 
 const MESSAGES = {
   'launch.RESOURCE.DUPLICATE_NAME': 'Something of that name already exists.',
@@ -663,5 +663,28 @@ describe('refusalError', () => {
     const error = refusalError(status, { error_message: 'access token is invalid or expired' }, MESSAGES);
 
     expect(error.message).toBe('The request failed. Try again; if it keeps happening, contact support.');
+  });
+});
+
+describe('isForbiddenOrMissing', () => {
+  it.each([403, 404])('is true for a %i the API answered', (status) => {
+    expect(isForbiddenOrMissing(parseErrorEnvelope(status, { errors: [{ code: 'launch.X', message: 'text' }] }, {}))).toBe(true);
+  });
+
+  it.each([400, 401, 409, 429, 500, 503])('is false for a %i', (status) => {
+    expect(isForbiddenOrMissing(parseErrorEnvelope(status, {}, {}))).toBe(false);
+  });
+
+  it('is false for a session-expired 403, so the user is told to log in', () => {
+    const expired = refusalError(403, { error_message: 'The access token is invalid or expired' }, {});
+
+    expect(expired.message).toBe(SESSION_TIMED_OUT_MESSAGE);
+    expect(isForbiddenOrMissing(expired)).toBe(false);
+  });
+
+  it('is false for a failure that is not an API answer', () => {
+    expect(isForbiddenOrMissing(new LaunchNetworkError('down', undefined, true))).toBe(false);
+    expect(isForbiddenOrMissing(new Error('boom'))).toBe(false);
+    expect(isForbiddenOrMissing(undefined)).toBe(false);
   });
 });

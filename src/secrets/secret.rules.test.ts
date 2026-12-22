@@ -22,8 +22,8 @@ import {
 } from './secret.rules';
 
 describe('CLIENT_EXPOSED_PREFIXES', () => {
-  it('lists the five public prefixes the story names, in order', () => {
-    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual(['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_']);
+  it('lists the seven public prefixes, in order', () => {
+    expect([...CLIENT_EXPOSED_PREFIXES]).toEqual(['NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'VITE_', 'GATSBY_', 'PUBLIC_', 'REACT_APP_', 'NG_APP_']);
   });
 });
 

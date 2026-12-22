@@ -2,7 +2,7 @@ import { UsageError } from '../core/errors';
 import type { UxLike } from '../core/prompt';
 import type { ServiceContext } from '../core/service-context';
 import type { Environment } from '../environments/types';
-import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
+import { LaunchApiError, LaunchNetworkError, refusalError } from '../transport/errors';
 import type { PatchVariablesParams } from './variables.api';
 import { RemovalFailedError, SecretsNotRemovedError, SecretsRemovalStoppedError } from './variable.errors';
 import { VariableRemover } from './variable.unset';
@@ -466,7 +466,7 @@ describe('variable remover', () => {
     expect(printed).toHaveLength(2);
   });
 
-  it.each([403, 404, 500])(
+  it.each([403, 404])(
     'reports a key that is not a held variable as not set, before it asks, when the secrets read is answered with a %i',
     async (status) => {
       const refused = new LaunchApiError(status, [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.READ_FORBIDDEN' }], {
@@ -484,6 +484,48 @@ describe('variable remover', () => {
       expect(removals).toEqual([]);
     },
   );
+
+  it.each([
+    ['a 500', new LaunchApiError(500, [], {})],
+    ['a 503', new LaunchApiError(503, [], {})],
+    ['a 429', new LaunchApiError(429, [], {})],
+    ['a session-expired 403', refusalError(403, { error_message: 'The access token is invalid or expired' }, {})],
+    ['a failure without an API answer', new LaunchNetworkError('connection reset', undefined, false)],
+  ])('fails with the secrets read failure, naming no key as not set and writing nothing, for %s', async (_label, secretsReadFailure) => {
+    const { remover, order, patches, removals, printed } = harnessed({ secretsReadFailure });
+
+    const failure = await remover.remove({ ...SCOPE, keys: ['DEBUG', 'DB_PASSWORD'] }).catch((error: unknown) => error);
+
+    expect(failure).toBe(secretsReadFailure);
+    expect(order).toEqual(['get', 'list']);
+    expect(patches).toEqual([]);
+    expect(removals).toEqual([]);
+    expect(printed).toEqual([]);
+  });
+
+  it('prints the reason the variables patch was refused when a secret delete then stops without an API answer', async () => {
+    const refusedPatch = new LaunchApiError(409, [], {});
+    const { remover, printed } = harnessed({
+      patchFailure: refusedPatch,
+      secretFailures: { DB_PASSWORD: new LaunchNetworkError('connection reset', undefined, false) },
+    });
+
+    await expect(remover.remove({ ...SCOPE, keys: ['DEBUG', 'DB_PASSWORD'] })).rejects.toBeInstanceOf(
+      SecretsRemovalStoppedError,
+    );
+    expect(printed).toEqual(['Variable DEBUG was not removed.', refusedPatch.message]);
+  });
+
+  it('prints no patch reason when the patch worked and a secret delete stops without an API answer', async () => {
+    const { remover, printed } = harnessed({
+      secretFailures: { DB_PASSWORD: new LaunchNetworkError('connection reset', undefined, false) },
+    });
+
+    await expect(remover.remove({ ...SCOPE, keys: ['DEBUG', 'DB_PASSWORD'] })).rejects.toBeInstanceOf(
+      SecretsRemovalStoppedError,
+    );
+    expect(printed).toHaveLength(1);
+  });
 
   it('removes a key whose value the API did not return, since only the key is sent', async () => {
     const { remover, patches } = harnessed({ held: { name: 'staging', environmentVariables: [{ key: 'HIDDEN' }] } });
