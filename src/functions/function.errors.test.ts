@@ -1,5 +1,6 @@
 import {
   EdgeBundleError,
+  EdgeRuntimeUnavailableError,
   ExistingDynamicRouteAtSameLevelError,
   FunctionsDirectoryNotFoundError,
   IndistinctDynamicRouteNamesInPathError,
@@ -97,5 +98,13 @@ describe('cloud function errors', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('EdgeBundleError');
     expect(error.message).toBe('Could not bundle functions/[proxy].edge.js: the minifier returned no code.');
+  });
+
+  it('names an edge runtime that cannot run and keeps the message it was given', () => {
+    const error = new EdgeRuntimeUnavailableError('workerd is not available.');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('EdgeRuntimeUnavailableError');
+    expect(error.message).toBe('workerd is not available.');
   });
 });

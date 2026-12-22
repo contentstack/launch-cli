@@ -12,6 +12,7 @@ enum CloudFunctionErrorTypes {
   MISSING_PACKAGE_ERROR = 'MissingPackageError',
   LAUNCH_JSON_ERROR = 'LaunchJsonError',
   EDGE_BUNDLE_ERROR = 'EdgeBundleError',
+  EDGE_RUNTIME_UNAVAILABLE_ERROR = 'EdgeRuntimeUnavailableError',
 }
 
 export class TopLevelDynamicRouteError extends Error {
@@ -113,5 +114,12 @@ export class EdgeBundleError extends Error {
   constructor(reason: string) {
     super(`Could not bundle ${EDGE_FUNCTION_PATH}: ${reason}`);
     this.name = CloudFunctionErrorTypes.EDGE_BUNDLE_ERROR;
+  }
+}
+
+export class EdgeRuntimeUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = CloudFunctionErrorTypes.EDGE_RUNTIME_UNAVAILABLE_ERROR;
   }
 }

@@ -18,7 +18,7 @@ export const serveFlags = {
   }),
   'data-dir': coreFlags['data-dir'],
   type: Flags.string({
-    options: ['cloud'],
+    options: ['cloud', 'edge'],
     description: 'Type of functions to serve',
   }),
 };

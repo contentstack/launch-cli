@@ -457,7 +457,7 @@ Serve cloud functions locally
 
 ```
 USAGE
-  $ csdx launch:functions:serve [--port <value>] [--host <value>] [-d <value>] [--type cloud]
+  $ csdx launch:functions:serve [--port <value>] [--host <value>] [-d <value>] [--type cloud|edge]
 
 FLAGS
   -d, --data-dir=<value>  Path to the project folder
@@ -465,7 +465,7 @@ FLAGS
                           127.0.0.1 and ::1. Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.
       --port=<value>      [default: 3000, env: PORT] Port number
       --type=<option>     Type of functions to serve
-                          <options: cloud>
+                          <options: cloud|edge>
 
 DESCRIPTION
   Serve cloud functions locally
@@ -474,6 +474,8 @@ EXAMPLES
   $ csdx launch:functions:serve
 
   $ csdx launch:functions:serve --type cloud
+
+  $ csdx launch:functions:serve --type edge
 
   $ csdx launch:functions:serve --port <port-number>
 
