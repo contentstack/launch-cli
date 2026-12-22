@@ -1,4 +1,6 @@
+import { coreFlags } from '../../../core/catalog';
 import type { UxLike } from '../../../core/prompt';
+import { variableFlags } from '../../../variables/variable.inputs';
 import { aliasRequiresFromStack, secretTakesKeyOnly, singleDotenv } from '../../../variables/variable.rules';
 import { VariableSetter } from '../../../variables/variable.set';
 import VariablesSet from './set';
@@ -81,6 +83,22 @@ describe('launch:variables:set', () => {
     ]);
   });
 
+  it('hands --yes to the setter next to the other fields, and nothing for it when the flag is absent', async () => {
+    const requests: Record<string, unknown>[] = [];
+    jest.spyOn(VariableSetter.prototype, 'set').mockImplementation(async (request) => {
+      requests.push({ ...request });
+    });
+
+    await commandUnderTest({ org: 'o', project: 'p', env: 'e', secret: ['LEGACY_TOKEN'], yes: true }).command.run();
+    await commandUnderTest({ org: 'o', project: 'p', env: 'e', secret: ['LEGACY_TOKEN'] }).command.run();
+
+    expect(requests).toEqual([
+      expect.objectContaining({ secrets: ['LEGACY_TOKEN'], yes: true, dataDir: '/work' }),
+      expect.objectContaining({ secrets: ['LEGACY_TOKEN'] }),
+    ]);
+    expect(requests[1]).toHaveProperty('yes', undefined);
+  });
+
   it('propagates a malformed --var as a usage error before any request', async () => {
     const { command, updates } = commandUnderTest({ org: 'o', project: 'p', env: 'e', var: ['A='] });
 
@@ -98,6 +116,7 @@ describe('launch:variables:set', () => {
       dotenv: {},
       'from-stack': {},
       alias: {},
+      yes: {},
     });
     expect(Object.keys(VariablesSet.flags).sort()).toEqual([
       'alias',
@@ -108,8 +127,18 @@ describe('launch:variables:set', () => {
       'project',
       'secret',
       'var',
+      'yes',
     ]);
     expect(VariablesSet.rules).toEqual([aliasRequiresFromStack, secretTakesKeyOnly, singleDotenv]);
     expect(Object.keys(VariablesSet.flags).sort()).toEqual(Object.keys(VariablesSet.inputs).sort());
+  });
+
+  it('words --secret and --yes for the move on its own copies and leaves the shared flags as they were', () => {
+    expect(VariablesSet.flags.secret.description?.endsWith('Moves KEY to secrets if it is a variable.')).toBe(true);
+    expect(VariablesSet.flags.yes.description).toBe('move variables to secrets without a prompt');
+    expect(VariablesSet.flags.secret).not.toBe(variableFlags.secret);
+    expect(VariablesSet.flags.yes).not.toBe(coreFlags.yes);
+    expect(variableFlags.secret.description).not.toContain('Moves KEY');
+    expect(coreFlags.yes.description).toBe('Skip the confirmation prompt');
   });
 });

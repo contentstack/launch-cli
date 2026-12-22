@@ -1,7 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import { UsageError } from '../core/errors';
-import { LaunchApiError, parseErrorEnvelope } from '../transport/errors';
+import {
+  LaunchApiError,
+  LaunchNetworkError,
+  SESSION_TIMED_OUT_MESSAGE,
+  parseErrorEnvelope,
+  refusalError,
+} from '../transport/errors';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import { SECRETS_ERROR_MESSAGES } from './secrets.errors';
 import { SecretsApi, secretsPath } from './secrets.api';
@@ -211,6 +217,123 @@ describe('SecretsApi.remove', () => {
     expect((failure as TypeError).name).toBe('TypeError');
     expect((failure as TypeError & { code?: string }).code).toBe('ECUSTOM');
     expect((failure as Error & { cause?: unknown }).cause).toBe(cause);
+  });
+});
+
+describe('SecretsApi.moveFromVariables', () => {
+  it('POSTs only the keys to the from-variables path with the scope headers and the secrets wording', async () => {
+    const { client, requests, messages } = fakeRestClient(async () => ({
+      secrets: [
+        { key: 'LEGACY_TOKEN', updatedAt: '2026-12-03T07:53:26.577Z' },
+        { key: 'OTHER', updatedAt: '2026-12-03T07:53:26.577Z' },
+      ],
+      count: 2,
+    }));
+
+    const moved = await new SecretsApi(client).moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN', 'OTHER'] });
+
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        path: `/projects/${PROJECT}/environments/${ENVIRONMENT}/secrets/from-variables`,
+        orgUid: ORG,
+        projectUid: PROJECT,
+        body: { keys: ['LEGACY_TOKEN', 'OTHER'] },
+      },
+    ]);
+    expect(messages).toEqual([SECRETS_ERROR_MESSAGES]);
+    expect(moved).toEqual([
+      { key: 'LEGACY_TOKEN', updatedAt: '2026-12-03T07:53:26.577Z' },
+      { key: 'OTHER', updatedAt: '2026-12-03T07:53:26.577Z' },
+    ]);
+  });
+
+  it('keeps what it can read of each entry and drops an entry that is not an object, with no count in the answer', async () => {
+    const { client } = fakeRestClient(async () => ({
+      secrets: [{ key: 'LEGACY_TOKEN' }, 'junk', { key: '   ', updatedAt: '' }],
+    }));
+
+    await expect(new SecretsApi(client).moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })).resolves.toEqual([
+      { key: 'LEGACY_TOKEN', updatedAt: undefined },
+      { key: undefined, updatedAt: undefined },
+    ]);
+  });
+
+  it.each([[undefined], [null], [{}], [{ secrets: null }], [{ secrets: {} }], [[]], ['text']])(
+    'raises the malformed-response error and returns nothing when the answer has no secrets array (%p)',
+    async (answer) => {
+      const { client } = fakeRestClient(async () => answer);
+
+      const failure = await new SecretsApi(client)
+        .moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(LaunchApiError);
+      expect((failure as LaunchApiError).message).toBe(
+        'Launch returned an unexpected response. Try again; if it keeps happening, update the CLI or contact support.',
+      );
+    },
+  );
+
+  it('rewords a permission refusal of the move in the write wording', async () => {
+    const { client } = fakeRestClient(async () => {
+      throw parseErrorEnvelope(403, { errors: [{ code: 'launch.FORBIDDEN_RESOURCE' }] }, SECRETS_ERROR_MESSAGES);
+    });
+
+    const failure = await new SecretsApi(client)
+      .moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as LaunchApiError).status).toBe(403);
+    expect((failure as LaunchApiError).message).toBe('Permission is needed to change the secrets of this environment.');
+  });
+
+  it('lets a session-expired 403 of the move propagate as the same error', async () => {
+    const expired = refusalError(403, { error_message: 'The access token is invalid or expired' }, SECRETS_ERROR_MESSAGES);
+    const { client } = fakeRestClient(async () => Promise.reject(expired));
+
+    const failure = await new SecretsApi(client)
+      .moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(expired);
+    expect((failure as LaunchApiError).message).toBe(SESSION_TIMED_OUT_MESSAGE);
+  });
+
+  it('lets a failure with no API answer propagate as the same instance, with its name, message and retryable flag', async () => {
+    const original = new LaunchNetworkError('Launch could not be reached.', new Error('socket closed'), false);
+    const { client } = fakeRestClient(async () => Promise.reject(original));
+
+    const failure = await new SecretsApi(client)
+      .moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(original);
+    expect((failure as LaunchNetworkError).name).toBe('LaunchNetworkError');
+    expect((failure as LaunchNetworkError).message).toBe('Launch could not be reached.');
+    expect((failure as LaunchNetworkError).retryable).toBe(false);
+  });
+
+  it.each([
+    [
+      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND',
+      'A key to move to secrets is no longer a variable in this environment.',
+    ],
+    ['launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
+  ])('words a 404 of the move with code %s as %j, not as a missing secret', async (code, message) => {
+    const { client } = fakeRestClient(async () => {
+      throw parseErrorEnvelope(404, { errors: [{ code, message: 'raw' }] }, SECRETS_ERROR_MESSAGES);
+    });
+
+    const failure = await new SecretsApi(client)
+      .moveFromVariables({ ...SCOPE, keys: ['LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as LaunchApiError).status).toBe(404);
+    expect((failure as LaunchApiError).code).toBe(code);
+    expect((failure as LaunchApiError).message).toBe(message);
   });
 });
 

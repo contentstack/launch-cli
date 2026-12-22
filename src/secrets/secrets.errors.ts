@@ -10,12 +10,14 @@ const READ_REJECTED_CODE = `${ERROR_CODE_NAMESPACE}.READ_REJECTED`;
 const READ_NOT_AVAILABLE_CODE = `${ERROR_CODE_NAMESPACE}.READ_NOT_AVAILABLE`;
 const SCOPE_NOT_FOUND_CODE = 'launch.ENVIRONMENT.NOT_FOUND';
 const PROJECT_NOT_FOUND_CODE = 'launch.PROJECT.NOT_FOUND';
+const VARIABLE_KEY_NOT_FOUND_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND';
 
 export const SECRETS_ERROR_MESSAGES: ErrorMessages = {
   [`${ERROR_CODE_NAMESPACE}.KEY.NOT_FOUND`]: 'No secret with that key exists in this environment.',
   'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE':
     "Another change to this environment's variables and secrets landed at the same moment, so nothing was changed. " +
     'Run the command again.',
+  [VARIABLE_KEY_NOT_FOUND_CODE]: 'A key to move to secrets is no longer a variable in this environment.',
   [SCOPE_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
   [PROJECT_NOT_FOUND_CODE]: SCOPE_NOT_FOUND_MESSAGE,
   [READ_NOT_AVAILABLE_CODE]: 'Secrets are not available for this environment.',

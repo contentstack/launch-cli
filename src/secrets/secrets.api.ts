@@ -4,7 +4,7 @@ import { assertArray } from '../transport/envelope';
 import type { RestApiClient, RestRequest } from '../transport/rest-client';
 import { assertSecretKey } from './secret.rules';
 import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure } from './secrets.errors';
-import type { SecretKeyParams, SecretSummary } from './types';
+import type { SecretKeyParams, SecretKeysParams, SecretSummary } from './types';
 
 export * from './types';
 
@@ -59,5 +59,21 @@ export class SecretsApi {
     }).catch((error: unknown) => {
       throw asWriteFailure(error);
     });
+  }
+
+  async moveFromVariables({ org, project, environment, keys }: SecretKeysParams): Promise<SecretSummary[]> {
+    const response = await this.request<unknown>({
+      method: 'POST',
+      path: `${secretsPath({ org, project, environment })}/from-variables`,
+      orgUid: org,
+      projectUid: project,
+      body: { keys },
+    }).catch((error: unknown) => {
+      throw asWriteFailure(error);
+    });
+
+    assertArray(response, 'secrets', 'secret move');
+
+    return (response as { secrets: unknown[] }).secrets.flatMap(summaryOf);
   }
 }

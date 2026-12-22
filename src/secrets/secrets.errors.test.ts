@@ -19,6 +19,10 @@ describe('SECRETS_ERROR_MESSAGES', () => {
     ],
     ['launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
     ['launch.PROJECT.NOT_FOUND', 'The project or environment was not found.'],
+    [
+      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND',
+      'A key to move to secrets is no longer a variable in this environment.',
+    ],
   ])('words %s in the CLI own words, whatever text the API sent', (code, message) => {
     const error = failure(409, { errors: [{ code, message: 'text from the API' }] });
 
@@ -129,6 +133,12 @@ describe('asWriteFailure', () => {
     ],
     ['a 404 secret not found', 404, `${PREFIX}.KEY.NOT_FOUND`, 'No secret with that key exists in this environment.'],
     ['a 404 environment not found', 404, 'launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
+    [
+      'a 404 key that is no longer a variable',
+      404,
+      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND',
+      'A key to move to secrets is no longer a variable in this environment.',
+    ],
   ])('keeps the catalog wording and the code for %s', (_label, status, code, message) => {
     const error = asWriteFailure(failure(status, { errors: [{ code, message: 'text from the API' }] }));
 

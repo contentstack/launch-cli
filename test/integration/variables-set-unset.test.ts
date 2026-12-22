@@ -965,6 +965,43 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
       nock.emitter.removeAllListeners('no match');
     });
 
+    it('documents the move and --yes in the help of launch:variables:set', async () => {
+      const { error, stdout } = await runCommand(['launch:variables:set', '--help'], config);
+      const help = stdout.replace(/\s+/g, ' ');
+
+      expect(error).toBeUndefined();
+      expect(help).toContain(
+        "write-only, the value can't be read back. Replaces the value if KEY is already a secret. " +
+          'Moves KEY to secrets if it is a variable.',
+      );
+      expect(help).toContain('--yes');
+      expect(help).toContain('move variables to secrets without a prompt');
+      expect(help).not.toContain('Skip the confirmation prompt');
+    });
+
+    it.each([['launch:projects:create'], ['launch:env:create']])(
+      'keeps the move out of the --secret help of %s',
+      async (command) => {
+        const { error, stdout } = await runCommand([command, '--help'], config);
+        const help = stdout.replace(/\s+/g, ' ');
+
+        expect(error).toBeUndefined();
+        expect(help).toContain('--secret');
+        expect(help).not.toContain('Moves KEY to secrets');
+        expect(help).not.toContain('move variables to secrets');
+      },
+    );
+
+    it('leaves the --yes help of launch:projects:delete as it was', async () => {
+      const { error, stdout } = await runCommand(['launch:projects:delete', '--help'], config);
+      const help = stdout.replace(/\s+/g, ' ');
+
+      expect(error).toBeUndefined();
+      expect(help).toContain('--yes');
+      expect(help).toContain('Skip the confirmation prompt');
+      expect(help).not.toContain('move variables to secrets');
+    });
+
     it('names the held secret and exits 1 when an auto-detected .env holds its key, printing no value', async () => {
       const value = gluedValue();
       const sent = wire();

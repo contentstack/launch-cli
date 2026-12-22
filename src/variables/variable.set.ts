@@ -42,6 +42,7 @@ export interface SetVariablesRequest extends EnvironmentParams {
   fromStack?: boolean;
   alias?: string;
   secrets?: string[];
+  yes?: boolean;
 }
 
 export const NO_CHANGES_LINE = 'No changes made.';
