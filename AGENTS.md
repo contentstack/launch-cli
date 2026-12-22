@@ -384,17 +384,34 @@ from `--dotenv <file>`, `--dotenv -` (the dotenv text on standard input, read on
 is a file named `-`) or `--from-stack`, else a masked `Value for KEY (1/2)` prompt on a terminal, else one piped value
 (`readWithin`: 30 s for the first byte to arrive, after which the producer may take as long as it likes to finish). Every check runs before the first write and, where possible, before the first prompt, in
 `src/variables/variable.secrets.ts`: a key twice, a key in both `--var` and `--secret`, a bare `--var KEY` or a second key that needs
-standard input without a terminal (each exit 2), a `--secret` key that is a held variable (`KEY is a variable.`), an empty,
+standard input without a terminal (each exit 2), a move without a terminal and without `--yes` (exit 2), a held variable that moves while keeping a stored value that spans several lines (exit 2), an empty,
 multi-line or over-10000-character value (the server's per-value cap), the combined 128 entries and, per request, 14336 bytes of the keys and values this run sends (the
 server stays the authority on the environment-wide size). With `--dotenv -`, any key of the stream that `--secret` does not name is a
 usage error naming the keys, since it would otherwise be saved as a readable variable; a `--dotenv <file>` or `--from-stack` keeps
 sending its other keys as variables. The client-exposed-prefix warning for a `--secret` key prints once the key checks have passed,
-before the first prompt or standard input read, and there is no confirmation or `--yes`. A 409 `KEY.CONFLICT` names each `set` key that is
+before the first prompt or standard input read. A new secret and a replaced secret ask no confirmation. A 409 `KEY.CONFLICT` names each `set` key that is
 a held secret (`KEY is a secret.`), else shows the API's own message; the server moves a `secrets` key that has become a variable
-instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first, before any source is read or any prompt is shown, and refuses a
-`--secret` key that is a held variable on the spot; a run without
-`--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`), never a
-value. `src/core/secret-input.ts` holds the secret input pieces `variables` uses (`readWithin`, the stdin timeout error, whose
+instead of refusing it, so a 409 never names one. A `--secret` run reads the environment and `GET .../secrets` first, before any source is read or any prompt is shown, so a
+`--secret` key that is a held variable is a move (below); a run without
+`--secret` reads nothing. The summary is one line per kind (`1 variable set`, `1 secret added`, `1 secret updated`,
+`1 variable moved to secrets`), never a value.
+
+A `--secret` key that is a held variable is a **move** to secrets, not an error, and `variables:set` declares `--yes` for it.
+On a terminal each move asks first (`variable.move.ts`): a three-choice list (keep the current value, enter a new value, cancel)
+when no source gives the value, a plain confirm when `--dotenv` or `--from-stack` does; cancel or no leaves that key exactly as
+stored and drops its source value, the run goes on, and a run with nothing left prints the yellow `No changes made.` `--yes` skips
+the question. Without a terminal a move needs `--yes` (exit 2 before any write or stdin read), never reads standard input and keeps the
+stored value unless `--dotenv`, `--dotenv -` or `--from-stack` gives a new one; a move key missing from a `--dotenv -` stream is not an
+error. The write order is one `PATCH` carrying the secrets and the moves with a new value, then, only after it succeeds, one
+`POST .../secrets/from-variables` (`SecretsApi.moveFromVariables`, keys only) for the moves that keep their stored value. A stored
+value that spans several lines is refused (exit 2, before any question) because the server cannot keep it as a secret. A stored value
+that is empty, blank or null is refused the same way (exit 2, before any question or write; `assertStoredValuesNotEmpty` in
+`variable.secrets.ts` throws `emptyMoveError`) when the move keeps it, because an empty value can't become a secret; a new value from
+`--dotenv`, `--dotenv -` or `--from-stack` replaces it, so that move is not refused. A move counts once in the 128 entries. When the `POST` fails after the `PATCH` was saved, the
+summary lines for what was saved print first, then one line per key left a variable (`KEY was not moved to secrets.` when the API
+refused it with a 4xx other than 408, `KEY: the move was not confirmed. Check with launch:variables:list.` for any other
+outcome: no answer, a malformed answer, a 408 or a 5xx), the reason is said once in the
+error, and the exit code is 1. `src/core/secret-input.ts` holds the secret input pieces `variables` uses (`readWithin`, the stdin timeout error, whose
 hint names `launch:variables:set --secret <KEY>`, the empty-value error and the client-exposed-prefix warning) because
 `variables` may not import `secrets`.
 
@@ -432,7 +449,7 @@ framework detection, the upload and the create POST), but after the lookups the 
 `..`, and a key also given by `--var` or by `--from-stack` (`STACK_VARIABLE_KEYS`). `prepareSecretInput`
 (`src/variables/variable.secrets.ts`), which `EnvironmentCreator` and `ProjectCreator` run first, refuses a key that
 is also in the `--dotenv` file (an empty value counts), more than one secret without a terminal (the error, `SECRETS_WITHOUT_TERMINAL_MESSAGE`, says to create it with one `--secret`, then names
-`launch:variables:set --secret <KEY>` for each remaining key; that flag is planned, delivered by CL-8991, and does not exist yet), a bare `--var KEY` beside a secret without a terminal (both read
+`launch:variables:set --secret <KEY>` for each remaining key; that flag was delivered by CL-8991), a bare `--var KEY` beside a secret without a terminal (both read
 standard input), and an empty or multi-line piped value. It reads the one piped value before those requests, so a
 stalled pipe ends in `SecretInputTimeoutError` with nothing created; raised from a create command it says to pipe the value into
 that same command (`launch:env:create` or `launch:projects:create`) with `--secret <KEY>` (`createPipeExample`). On a terminal the values are asked

@@ -32,7 +32,7 @@ export interface EnvironmentPasswordProtection {
 
 export interface EnvironmentVariable {
   key?: string;
-  value?: string;
+  value?: string | null;
 }
 
 export interface Environment {

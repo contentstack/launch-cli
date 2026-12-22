@@ -2,9 +2,16 @@ import { EXIT_RUNTIME } from '../core/constants';
 import { SessionExpiredError } from '../core/errors';
 import { SecretInputTimeoutError } from '../core/secret-input';
 import { LaunchApiError, LaunchNetworkError, SESSION_TIMED_OUT_MESSAGE, parseErrorEnvelope, refusalError } from '../transport/errors';
-import { SECRETS_ERROR_MESSAGES, asReadFailure, asWriteFailure, createPipeExample } from './secrets.errors';
+import {
+  SECRETS_ERROR_MESSAGES,
+  asMoveFailureAfterSave,
+  asReadFailure,
+  asWriteFailure,
+  createPipeExample,
+} from './secrets.errors';
 
 const PREFIX = 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS';
+const CONCURRENT_UPDATE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE';
 
 function failure(status: number, body: unknown): LaunchApiError {
   return parseErrorEnvelope(status, body, SECRETS_ERROR_MESSAGES);
@@ -19,6 +26,10 @@ describe('SECRETS_ERROR_MESSAGES', () => {
     ],
     ['launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
     ['launch.PROJECT.NOT_FOUND', 'The project or environment was not found.'],
+    [
+      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND',
+      'A key to move to secrets is no longer a variable in this environment.',
+    ],
   ])('words %s in the CLI own words, whatever text the API sent', (code, message) => {
     const error = failure(409, { errors: [{ code, message: 'text from the API' }] });
 
@@ -129,6 +140,12 @@ describe('asWriteFailure', () => {
     ],
     ['a 404 secret not found', 404, `${PREFIX}.KEY.NOT_FOUND`, 'No secret with that key exists in this environment.'],
     ['a 404 environment not found', 404, 'launch.ENVIRONMENT.NOT_FOUND', 'The project or environment was not found.'],
+    [
+      'a 404 key that is no longer a variable',
+      404,
+      'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.KEY.NOT_FOUND',
+      'A key to move to secrets is no longer a variable in this environment.',
+    ],
   ])('keeps the catalog wording and the code for %s', (_label, status, code, message) => {
     const error = asWriteFailure(failure(status, { errors: [{ code, message: 'text from the API' }] }));
 
@@ -240,4 +257,78 @@ describe('SecretInputTimeoutError from a create command', () => {
       expect(error.message).not.toContain('--yes');
     },
   );
+});
+
+describe('asMoveFailureAfterSave', () => {
+  it('passes a failure that is not an API error through untouched', () => {
+    const error = new Error('socket closed');
+
+    expect(asMoveFailureAfterSave(error)).toBe(error);
+  });
+
+  it.each([
+    [409, 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.KEY.CONFLICT'],
+    [500, CONCURRENT_UPDATE],
+    [429, CONCURRENT_UPDATE],
+  ])('passes a %i answer with the code %s through untouched', (status, code) => {
+    const error = failure(status, { errors: [{ code, message: 'text from the API' }] });
+
+    expect(asMoveFailureAfterSave(error)).toBe(error);
+  });
+
+  it.each([
+    ['its message', { errors: [{ code: 'launch.UNKNOWN', message: `Conflict: ${CONCURRENT_UPDATE}` }] }],
+    ['a later entry message', { errors: [{ code: 'launch.UNKNOWN', message: 'bad request' }, { message: CONCURRENT_UPDATE }] }],
+    ['a field-named entry message', { errors: [{ environment: { message: CONCURRENT_UPDATE } }] }],
+  ])('words a 409 whose concurrent update code arrives only in %s as saved changes', (_label, body) => {
+    const error = failure(409, body);
+
+    const reworded = asMoveFailureAfterSave(error) as LaunchApiError;
+
+    expect(reworded).not.toBe(error);
+    expect(reworded).toBeInstanceOf(LaunchApiError);
+    expect(reworded.message).toBe(
+      "Another change to this environment's variables and secrets landed at the same moment. " +
+        'What this run saved stays saved, but the move to secrets did not happen. ' +
+        'Run the command again for the keys that were not moved.',
+    );
+    expect(reworded.status).toBe(409);
+    expect(reworded.code).toBe(CONCURRENT_UPDATE);
+    expect(reworded.rawErrors).toBe(error.rawErrors);
+    expect(reworded.enveloped).toBe(error.enveloped);
+  });
+
+  it.each([
+    ['an unrelated message', { errors: [{ code: 'launch.UNKNOWN', message: 'The environment is busy' }] }],
+    ['no errors', { errors: [] }],
+    ['a non-envelope body', 'conflict'],
+  ])('passes a 409 with %s through as the same instance', (_label, body) => {
+    const error = failure(409, body);
+
+    expect(asMoveFailureAfterSave(error)).toBe(error);
+  });
+
+  it('passes a non-409 answer that names the concurrent update code only in its message through untouched', () => {
+    const error = failure(500, { errors: [{ code: 'launch.UNKNOWN', message: CONCURRENT_UPDATE }] });
+
+    expect(asMoveFailureAfterSave(error)).toBe(error);
+  });
+
+  it('words a 409 concurrent update as saved changes and a move that did not happen, keeping what the API sent', () => {
+    const error = failure(409, { errors: [{ code: CONCURRENT_UPDATE, message: 'text from the API' }] });
+
+    const reworded = asMoveFailureAfterSave(error) as LaunchApiError;
+
+    expect(reworded).toBeInstanceOf(LaunchApiError);
+    expect(reworded.message).toBe(
+      "Another change to this environment's variables and secrets landed at the same moment. " +
+        'What this run saved stays saved, but the move to secrets did not happen. ' +
+        'Run the command again for the keys that were not moved.',
+    );
+    expect(reworded.status).toBe(409);
+    expect(reworded.code).toBe(CONCURRENT_UPDATE);
+    expect(reworded.exitCode).toBe(EXIT_RUNTIME);
+    expect(reworded.rawErrors).toBe(error.rawErrors);
+    expect(reworded.enveloped).toBe(error.enveloped);
+  });
 });

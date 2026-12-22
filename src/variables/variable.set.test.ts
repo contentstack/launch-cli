@@ -10,7 +10,10 @@ import type { UxLike } from '../core/prompt';
 import type { SecretValueIo } from '../core/secret-input';
 import { SecretInputTimeoutError } from '../core/secret-input';
 import type { ServiceContext } from '../core/service-context';
+import type { SecretKeysParams } from '../secrets/secrets.api';
+import { SECRETS_ERROR_MESSAGES } from '../secrets/secrets.errors';
 import type { PatchVariablesParams } from './variables.api';
+import { LaunchApiError, LaunchNetworkError } from '../transport/errors';
 import { SecretKeyConflictError } from './variable.errors';
 import { DEFAULT_VARIABLE_IO } from './variable.io';
 import { VariableSetter } from './variable.set';
@@ -252,17 +255,19 @@ describe('variable setter with --from-stack', () => {
   });
 });
 
+const CONCURRENT_UPDATE_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE';
+
 interface SecretRun {
   files?: Record<string, string>;
   terminal?: Record<string, unknown>;
-  heldVariables?: (string | undefined)[];
+  heldVariables?: (string | undefined | { key: string; value: string | null })[];
   heldSecrets?: (string | undefined)[];
   dotenvStdin?: string;
   keyStdin?: string;
   stdinTimeoutMs?: number;
   readsNeverEnd?: boolean;
   dotenvReadsNeverEnd?: boolean;
-  fail?: { environment?: Error; secrets?: Error; patch?: Error; keyStdin?: Error };
+  fail?: { environment?: Error; secrets?: Error; patch?: Error; move?: Error; keyStdin?: Error };
   stack?: { saved: SavedToken; template: { key: string; value: string }[] };
 }
 
@@ -270,6 +275,7 @@ function secretSetter(run: SecretRun = {}) {
   const asked: { message: string; payload: Record<string, unknown> }[] = [];
   const events: string[] = [];
   const patches: PatchVariablesParams[] = [];
+  const moves: SecretKeysParams[] = [];
   const reads = { dotenvStdin: 0, keyStdin: 0, closed: 0 };
   const answers = run.terminal;
   const ux: UxLike = {
@@ -293,9 +299,12 @@ function secretSetter(run: SecretRun = {}) {
           if (run.fail?.environment) {
             throw run.fail.environment;
           }
-          return run.heldVariables === undefined
-            ? {}
-            : { environmentVariables: run.heldVariables.map((key) => ({ key })) };
+          if (run.heldVariables === undefined) {
+            return {};
+          }
+          return {
+            environmentVariables: run.heldVariables.map((held) => (typeof held === 'object' ? held : { key: held })),
+          };
         },
       },
       secrets: {
@@ -305,6 +314,14 @@ function secretSetter(run: SecretRun = {}) {
             throw run.fail.secrets;
           }
           return (run.heldSecrets ?? []).map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' }));
+        },
+        moveFromVariables: async (params: SecretKeysParams) => {
+          events.push('move');
+          moves.push(params);
+          if (run.fail?.move) {
+            throw run.fail.move;
+          }
+          return params.keys.map((key) => ({ key, updatedAt: '2026-12-03T07:53:26.577Z' }));
         },
       },
       variables: {
@@ -354,7 +371,7 @@ function secretSetter(run: SecretRun = {}) {
   };
   const setter = new VariableSetter(services, io, () => run.stack?.saved, secretIo);
 
-  return { setter, asked, events, patches, reads };
+  return { setter, asked, events, patches, moves, reads };
 }
 
 function messagesOf(asked: { message: string }[]): string[] {
@@ -769,49 +786,668 @@ describe('variable setter with --secret', () => {
     ).rejects.toThrow('A, B were passed to --secret more than once.');
   });
 
-  it('refuses a --secret key that is a held variable before any prompt or write', async () => {
-    const { setter, asked, events } = secretSetter({ terminal: {}, heldVariables: ['API_URL', 'OTHER'] });
+  it('asks one three-choice question for a move on a terminal, and a plain masked prompt for a new key', async () => {
+    const value = gluedValue();
+    const { setter, asked, patches, moves } = secretSetter({
+      terminal: {
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": 'keep',
+        'Value for NEW_KEY': value,
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
 
-    const failure = await setter
-      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['API_URL'] })
-      .catch((error: unknown) => error);
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'] });
 
-    expect(failure).toBeInstanceOf(UsageError);
-    expect((failure as Error).message).toBe('API_URL is a variable.');
-    expect(asked).toEqual([]);
-    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+    expect(messagesOf(asked)).toEqual([
+      "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.",
+      'Value for NEW_KEY',
+    ]);
+    expect(asked[0].payload).toMatchObject({
+      type: 'list',
+      choices: [
+        { name: 'Move and keep the current value', value: 'keep' },
+        { name: 'Move and enter a new value', value: 'new' },
+        { name: 'Cancel', value: 'cancel' },
+      ],
+    });
+    expect(asked[1].payload).toMatchObject({ type: 'password', mask: '*' });
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'NEW_KEY', value }] }]);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN'] }]);
   });
 
-  it('refuses a --secret key that is a held variable before it asks for the value of a bare --var key', async () => {
-    const { setter, asked, events, patches } = secretSetter({
-      terminal: { 'Value for API_URL': 'https://example.test' },
-      heldVariables: ['DEBUG'],
+  it('moves a variable with a new value typed at a masked prompt, in the one patch, and calls no move', async () => {
+    const value = gluedValue();
+    const { setter, asked, patches, moves, events } = secretSetter({
+      terminal: {
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": 'new',
+        'Value for LEGACY_TOKEN': value,
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'] });
+
+    expect(asked[1].payload).toMatchObject({ type: 'password', mask: '*' });
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'LEGACY_TOKEN', value }] }]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets', 'patch']);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 variable moved to secrets: LEGACY_TOKEN',
+    ]);
+    expect(events.join('\n')).not.toContain(value);
+  });
+
+  it('leaves a variable as it is when the move is cancelled and goes on with the other keys', async () => {
+    const value = gluedValue();
+    const { setter, patches, moves, events } = secretSetter({
+      terminal: {
+        'Value for STRIPE_KEY': value,
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": 'cancel',
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY', 'LEGACY_TOKEN'] }),
+    ).resolves.toBeUndefined();
+
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'STRIPE_KEY', value }] }]);
+    expect(moves).toEqual([]);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual(['print:✔ 1 secret added: STRIPE_KEY']);
+  });
+
+  it('prints No changes made and succeeds when the only move is cancelled', async () => {
+    const { setter, patches, moves, events } = secretSetter({
+      terminal: {
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": 'cancel',
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'] })).resolves.toBeUndefined();
+
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual(['print:No changes made.']);
+  });
+
+  it('asks a plain yes or no when a source gives the value, and moves with that value on yes', async () => {
+    const value = gluedValue();
+    const { setter, asked, patches, moves } = secretSetter({
+      files: { 'a.env': `API_URL=https://x\nLEGACY_TOKEN=${value}` },
+      terminal: {
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": true,
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['LEGACY_TOKEN'] });
+
+    expect(messagesOf(asked)).toEqual([
+      "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.",
+    ]);
+    expect(asked[0].payload).toMatchObject({ type: 'confirm', default: false });
+    expect(asked[0].payload).not.toHaveProperty('choices');
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_URL', value: 'https://x' }],
+        secrets: [{ key: 'LEGACY_TOKEN', value }],
+      },
+    ]);
+    expect(moves).toEqual([]);
+  });
+
+  it.each([[false], [undefined], [null]])(
+    'leaves the variable as stored and drops its source value when the plain question is answered %p',
+    async (answer) => {
+      const value = gluedValue();
+      const { setter, patches, moves, events } = secretSetter({
+        files: { 'a.env': `API_URL=https://x\nLEGACY_TOKEN=${value}` },
+        terminal: {
+          "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": answer,
+        },
+        heldVariables: ['LEGACY_TOKEN'],
+      });
+
+      await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['LEGACY_TOKEN'] });
+
+      expect(patches).toEqual([{ ...SCOPE, set: [{ key: 'API_URL', value: 'https://x' }] }]);
+      expect(moves).toEqual([]);
+      expect(events.filter((event) => event.startsWith('print:'))).toEqual(['print:✔ 1 variable set: API_URL']);
+      expect(events.join('\n')).not.toContain(value);
+    },
+  );
+
+  it('asks only the numbered value prompts for a new and a held secret with --yes, and never moves', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, asked, patches, moves } = secretSetter({
+      terminal: { 'Value for STRIPE_KEY (1/2)': stripe, 'Value for DB_PASSWORD (2/2)': password },
+      heldSecrets: ['DB_PASSWORD'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['STRIPE_KEY', 'DB_PASSWORD'], yes: true });
+
+    expect(messagesOf(asked)).toEqual(['Value for STRIPE_KEY (1/2)', 'Value for DB_PASSWORD (2/2)']);
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        secrets: [
+          { key: 'STRIPE_KEY', value: stripe },
+          { key: 'DB_PASSWORD', value: password },
+        ],
+      },
+    ]);
+    expect(moves).toEqual([]);
+  });
+
+  it('counts a move once in the 128-entry limit, because it changes kind', async () => {
+    const held = [...Array.from({ length: 126 }, (_, index) => `V${index}`), 'LEGACY_TOKEN'];
+    const allowed = secretSetter({ heldVariables: held, heldSecrets: ['S0'] });
+    const refused = secretSetter({ keyStdin: `${gluedValue()}\n`, heldVariables: held, heldSecrets: ['S0'] });
+
+    await allowed.setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'], yes: true });
+    const failure = await refused.setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN', 'NEW_KEY'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(allowed.moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN'] }]);
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'This change would leave 129 variables and secrets in the environment, and the limit is 128. ' +
+        'Nothing was changed.',
+    );
+    expect(refused.patches).toEqual([]);
+    expect(refused.moves).toEqual([]);
+  });
+
+  it('sends no move and prints no result line when the patch is refused', async () => {
+    const refusal = new LaunchApiError(400, [{ code: 'launch.ENVIRONMENT.ENVIRONMENT_SECRETS.VALUE.INVALID' }]);
+    const { setter, moves, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: ['LEGACY_TOKEN'],
+      fail: { patch: refusal },
     });
 
     const failure = await setter
-      .set({ ...SCOPE, ...NO_SOURCES, vars: ['API_URL'], secrets: ['DEBUG'] })
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
       .catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(UsageError);
-    expect((failure as Error).message).toBe('DEBUG is a variable.');
-    expect(asked).toEqual([]);
-    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+    expect(failure).toBe(refusal);
+    expect(moves).toEqual([]);
+    expect(wire(events).slice(-1)).toEqual(['patch']);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([]);
+  });
+
+  it('prints what the patch saved, then a line per key not moved, and rethrows when the move is refused', async () => {
+    const value = gluedValue();
+    const refusal = new LaunchApiError(403, [{ code: 'launch.FORBIDDEN_RESOURCE' }]);
+    const { setter, patches, moves, events } = secretSetter({
+      files: { 'a.env': `API_URL=https://x\nVALUED_TOKEN=${value}` },
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: ['LEGACY_TOKEN', 'VALUED_TOKEN', 'OTHER_TOKEN'],
+      fail: { move: refusal },
+    });
+
+    const failure = await setter
+      .set({
+        ...SCOPE,
+        ...NO_SOURCES,
+        envFiles: ['a.env'],
+        secrets: ['NEW_KEY', 'LEGACY_TOKEN', 'VALUED_TOKEN', 'OTHER_TOKEN'],
+        yes: true,
+      })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(refusal);
+    expect(patches).toHaveLength(1);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN', 'OTHER_TOKEN'] }]);
+    expect(wire(events).slice(-2)).toEqual(['patch', 'move']);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 variable set: API_URL',
+      'print:✔ 1 secret added: NEW_KEY',
+      'print:✔ 1 variable moved to secrets: VALUED_TOKEN',
+      'print:LEGACY_TOKEN was not moved to secrets.',
+      'print:OTHER_TOKEN was not moved to secrets.',
+    ]);
+    expect(events.join('\n')).not.toContain(value);
+  });
+
+  it('keeps the stored value of a move that a --dotenv - stream lacks, or holds with an empty value, without an error', async () => {
+    const stripe = gluedValue();
+    const password = gluedValue();
+    const { setter, reads, patches, moves } = secretSetter({
+      dotenvStdin: `STRIPE_KEY=${stripe}\nDB_PASSWORD=${password}\nLEGACY_TOKEN=\n`,
+      heldVariables: ['LEGACY_TOKEN', 'MISSING_TOKEN'],
+    });
+
+    await setter.set({
+      ...SCOPE,
+      ...NO_SOURCES,
+      vars: ['API_URL=https://x'],
+      envFiles: ['-'],
+      secrets: ['STRIPE_KEY', 'DB_PASSWORD', 'LEGACY_TOKEN', 'MISSING_TOKEN'],
+      yes: true,
+    });
+
+    expect(reads).toEqual({ dotenvStdin: 1, keyStdin: 0, closed: 0 });
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_URL', value: 'https://x' }],
+        secrets: [
+          { key: 'STRIPE_KEY', value: stripe },
+          { key: 'DB_PASSWORD', value: password },
+        ],
+      },
+    ]);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN', 'MISSING_TOKEN'] }]);
+  });
+
+  it('still refuses a --dotenv - key that --secret does not name beside a move', async () => {
+    const { setter, patches, moves } = secretSetter({
+      dotenvStdin: `API_URL=https://x\n`,
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await expect(
+      setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['-'], secrets: ['LEGACY_TOKEN'], yes: true }),
+    ).rejects.toThrow('The dotenv text on standard input holds API_URL, which is not named in --secret');
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+  });
+
+  it.each([[undefined], [null], ['']])('cancels the run when the move question answers %p, writing nothing', async (answer) => {
+    const { setter, patches, moves } = secretSetter({
+      terminal: {
+        "LEGACY_TOKEN is a variable. Move it to secrets? Its value can't be read back afterwards.": answer,
+      },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'] })).rejects.toBeInstanceOf(
+      CancelledError,
+    );
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+  });
+
+  it('says the move was not confirmed, never that it did not happen, when the move call gets no API answer', async () => {
+    const outage = new LaunchNetworkError('Could not reach Launch.', undefined, false);
+    const { setter, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: ['LEGACY_TOKEN', 'OTHER_TOKEN'],
+      fail: { move: outage },
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN', 'OTHER_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(outage);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 secret added: NEW_KEY',
+      'print:LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.',
+      'print:OTHER_TOKEN: the move was not confirmed. Check with launch:variables:list.',
+    ]);
+  });
+
+  it.each([
+    [200, 'the answer was malformed', 'LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.'],
+    [399, 'just below the 4xx range', 'LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.'],
+    [408, 'the request timed out', 'LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.'],
+    [500, 'the server failed', 'LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.'],
+    [504, 'the gateway timed out', 'LEGACY_TOKEN: the move was not confirmed. Check with launch:variables:list.'],
+    [400, 'the request was refused', 'LEGACY_TOKEN was not moved to secrets.'],
+    [403, 'the permission was refused', 'LEGACY_TOKEN was not moved to secrets.'],
+    [404, 'the key was gone', 'LEGACY_TOKEN was not moved to secrets.'],
+    [409, 'the environment changed', 'LEGACY_TOKEN was not moved to secrets.'],
+    [499, 'the last status of the 4xx range', 'LEGACY_TOKEN was not moved to secrets.'],
+  ])('words a move answered with status %i (%s) as: %s', async (status, _reason, line) => {
+    const answer = new LaunchApiError(status, [{ code: 'launch.TEST' }]);
+    const { setter, events } = secretSetter({ heldVariables: ['LEGACY_TOKEN'], fail: { move: answer } });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(answer);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([`print:${line}`]);
+  });
+
+  it('says what was saved and that the move did not happen when the move call is a 409 concurrent update after a saved patch', async () => {
+    const answer = new LaunchApiError(409, [{ code: CONCURRENT_UPDATE_CODE }], SECRETS_ERROR_MESSAGES);
+    const { setter, patches, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: ['LEGACY_TOKEN'],
+      fail: { move: answer },
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LaunchApiError);
+    expect((failure as LaunchApiError).status).toBe(409);
+    expect((failure as LaunchApiError).code).toBe(CONCURRENT_UPDATE_CODE);
+    expect((failure as Error).message).toBe(
+      "Another change to this environment's variables and secrets landed at the same moment. " +
+        'What this run saved stays saved, but the move to secrets did not happen. ' +
+        'Run the command again for the keys that were not moved.',
+    );
+    expect((failure as Error).message).not.toContain('nothing was changed');
+    expect(patches).toHaveLength(1);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 secret added: NEW_KEY',
+      'print:LEGACY_TOKEN was not moved to secrets.',
+    ]);
+  });
+
+  it('keeps the nothing-was-changed wording of a 409 concurrent update on a move that followed no patch', async () => {
+    const answer = new LaunchApiError(409, [{ code: CONCURRENT_UPDATE_CODE }], SECRETS_ERROR_MESSAGES);
+    const { setter, patches } = secretSetter({ heldVariables: ['LEGACY_TOKEN'], fail: { move: answer } });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBe(answer);
+    expect((failure as Error).message).toContain('nothing was changed');
     expect(patches).toEqual([]);
   });
 
-  it('reads the environment and the secrets before it prints a client-exposed warning, so a refused key prints none', async () => {
-    const { setter, events } = secretSetter({ terminal: {}, heldVariables: ['VITE_KEY'] });
+  it('moves a held variable with --yes on a terminal without a question or a value prompt, and sends no patch', async () => {
+    const { setter, asked, patches, moves, events } = secretSetter({ terminal: {}, heldVariables: ['LEGACY_TOKEN'] });
 
-    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['VITE_KEY'] }).catch((error: unknown) => error);
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'], yes: true });
 
-    expect(events.some((event) => event.startsWith('print:Warning'))).toBe(false);
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN'] }]);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 variable moved to secrets: LEGACY_TOKEN',
+    ]);
   });
 
-  it('names each --secret key that is a held variable on its own line', async () => {
-    const { setter } = secretSetter({ terminal: {}, heldVariables: ['A', 'B'] });
+  it('takes the piped value for a new secret, keeps the stored value of a move and moves it after the patch', async () => {
+    const value = gluedValue();
+    const { setter, reads, patches, moves, events } = secretSetter({
+      keyStdin: `${value}\n`,
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true });
+
+    expect(reads.keyStdin).toBe(1);
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'NEW_KEY', value }] }]);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN'] }]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets', 'patch', 'move']);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 secret added: NEW_KEY',
+      'print:✔ 1 variable moved to secrets: LEGACY_TOKEN',
+    ]);
+  });
+
+  it('does not count a move as a key that needs a value from standard input', async () => {
+    const { setter, reads, patches, moves } = secretSetter({ heldVariables: ['LEGACY_TOKEN'] });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['A_KEY', 'B_KEY', 'LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'A_KEY, B_KEY each need a value, and only one value can be piped in. ' +
+        'Pipe KEY=value lines into --dotenv - instead, or use --dotenv <path>.',
+    );
+    expect(reads.keyStdin).toBe(0);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+  });
+
+  it('moves a held variable with the value of a --dotenv file in the one patch and calls no move, reporting it as moved', async () => {
+    const value = gluedValue();
+    const { setter, asked, reads, patches, moves, events } = secretSetter({
+      files: { 'a.env': `API_URL=https://x\nLEGACY_TOKEN=${value}` },
+      heldVariables: ['LEGACY_TOKEN'],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['LEGACY_TOKEN'], yes: true });
+
+    expect(asked).toEqual([]);
+    expect(reads.keyStdin).toBe(0);
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [{ key: 'API_URL', value: 'https://x' }],
+        secrets: [{ key: 'LEGACY_TOKEN', value }],
+      },
+    ]);
+    expect(moves).toEqual([]);
+    expect(events.filter((event) => event.startsWith('print:'))).toEqual([
+      'print:✔ 1 variable set: API_URL',
+      'print:✔ 1 variable moved to secrets: LEGACY_TOKEN',
+    ]);
+    expect(events.join('\n')).not.toContain(value);
+  });
+
+  it('moves a held variable with the delivery token of --from-stack in the one patch', async () => {
+    const token = gluedValue();
+    const { setter, patches, moves, events } = secretSetter({
+      heldVariables: ['CONTENTSTACK_DELIVERY_TOKEN'],
+      stack: {
+        saved: { token, apiKey: 'blt9', environment: 'staging' },
+        template: [{ key: 'CONTENTSTACK_API_HOST', value: 'api.example.test' }],
+      },
+    });
+
+    await setter.set({
+      ...SCOPE,
+      ...NO_SOURCES,
+      fromStack: true,
+      alias: 'prod',
+      secrets: ['CONTENTSTACK_DELIVERY_TOKEN'],
+      yes: true,
+    });
+
+    expect(patches).toEqual([
+      {
+        ...SCOPE,
+        set: [
+          { key: 'CONTENTSTACK_API_HOST', value: 'api.example.test' },
+          { key: 'CONTENTSTACK_API_KEY', value: 'blt9' },
+          { key: 'CONTENTSTACK_ENVIRONMENT', value: 'staging' },
+        ],
+        secrets: [{ key: 'CONTENTSTACK_DELIVERY_TOKEN', value: token }],
+      },
+    ]);
+    expect(moves).toEqual([]);
+    expect(events).toContain('print:✔ 1 variable moved to secrets: CONTENTSTACK_DELIVERY_TOKEN');
+  });
+
+  it.each([['\n'], ['\r']])(
+    'refuses to move a variable whose stored value has a line break (%j), saving nothing and reading no stdin',
+    async (lineBreak) => {
+      const first = gluedValue();
+      const second = gluedValue();
+      const { setter, reads, patches, moves, events } = secretSetter({
+        keyStdin: `${gluedValue()}\n`,
+        heldVariables: [{ key: 'LEGACY_TOKEN', value: `${first}${lineBreak}${second}` }],
+      });
+
+      const failure = await setter
+        .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(UsageError);
+      expect((failure as UsageError).exitCode).toBe(2);
+      expect((failure as Error).message).toBe(
+        "LEGACY_TOKEN can't become a secret because its value spans several lines.",
+      );
+      expect((failure as Error).message).not.toContain(first);
+      expect((failure as Error).message).not.toContain(second);
+      expect(reads.keyStdin).toBe(0);
+      expect(patches).toEqual([]);
+      expect(moves).toEqual([]);
+      expect(wire(events)).toEqual(['get environment', 'list secrets']);
+    },
+  );
+
+  it('refuses to move a variable whose stored value is empty, saving nothing and reading no stdin', async () => {
+    const { setter, reads, patches, moves, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: '' }],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe("LEGACY_TOKEN can't become a secret because its stored value is empty.");
+    expect(reads.keyStdin).toBe(0);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it.each([
+    ['spaces', '   '],
+    ['a tab', '\t'],
+    ['null', null],
+  ])('refuses to move a variable whose stored value is %s, saving nothing and reading no stdin', async (_label, stored) => {
+    const { setter, reads, patches, moves, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: stored }],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe("LEGACY_TOKEN can't become a secret because its stored value is empty.");
+    expect(reads.keyStdin).toBe(0);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it('refuses a terminal move whose stored value is empty before asking anything', async () => {
+    const { setter, asked, patches, moves, events } = secretSetter({
+      terminal: { 'Value for NEW_KEY': gluedValue() },
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: '' }],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe("LEGACY_TOKEN can't become a secret because its stored value is empty.");
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it('moves a variable whose stored value is empty when a source gives a new value', async () => {
+    const value = gluedValue();
+    const { setter, patches, moves } = secretSetter({
+      files: { 'a.env': `LEGACY_TOKEN=${value}` },
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: '' }],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['LEGACY_TOKEN'], yes: true });
+
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'LEGACY_TOKEN', value }] }]);
+    expect(moves).toEqual([]);
+  });
+
+  it('refuses a terminal move whose stored value has a line break before asking anything', async () => {
+    const first = gluedValue();
+    const second = gluedValue();
+    const { setter, asked, patches, moves, events } = secretSetter({
+      terminal: { 'Value for NEW_KEY': gluedValue() },
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: `${first}\n${second}` }],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(
+      "LEGACY_TOKEN can't become a secret because its value spans several lines.",
+    );
+    expect((failure as Error).message).not.toContain(first);
+    expect((failure as Error).message).not.toContain(second);
+    expect(asked).toEqual([]);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it('moves a variable whose stored value has a line break when a source gives a single-line value', async () => {
+    const value = gluedValue();
+    const { setter, patches, moves } = secretSetter({
+      files: { 'a.env': `LEGACY_TOKEN=${value}` },
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: `${gluedValue()}\n${gluedValue()}` }],
+    });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, envFiles: ['a.env'], secrets: ['LEGACY_TOKEN'], yes: true });
+
+    expect(patches).toEqual([{ ...SCOPE, secrets: [{ key: 'LEGACY_TOKEN', value }] }]);
+    expect(moves).toEqual([]);
+  });
+
+  it('moves a variable the service lists without a value field, leaving the stored value to the server', async () => {
+    const { setter, patches, moves } = secretSetter({ heldVariables: ['LEGACY_TOKEN'] });
+
+    await setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['LEGACY_TOKEN'], yes: true });
+
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([{ ...SCOPE, keys: ['LEGACY_TOKEN'] }]);
+  });
+
+  it.each([
+    ['no source', {}],
+    ['a --dotenv file that gives it a value', { files: { 'a.env': `VITE_KEY=${gluedValue()}` }, envFiles: ['a.env'] }],
+  ])('refuses a move without a terminal and without --yes (%s), naming the key and --yes before any read or write', async (_label, extra) => {
+    const { envFiles, ...run } = extra as { files?: Record<string, string>; envFiles?: string[] };
+    const { setter, reads, patches, moves, events } = secretSetter({
+      ...run,
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: ['VITE_KEY'],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles, secrets: ['VITE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe(
+      'VITE_KEY is a variable. Moving it to secrets needs confirmation. ' +
+        'Pass --yes to confirm without an interactive terminal.',
+    );
+    expect(reads).toEqual({ dotenvStdin: 0, keyStdin: 0, closed: 0 });
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(events).toEqual(['get environment', 'list secrets']);
+  });
+
+  it('names every held variable among the --secret keys when a move without a terminal lacks --yes', async () => {
+    const { setter } = secretSetter({ heldVariables: ['A', 'B'] });
 
     await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['A', 'C', 'B'] })).rejects.toThrow(
-      'A is a variable.\nB is a variable.',
+      'A, B are variables. Moving them to secrets needs confirmation. ' +
+        'Pass --yes to confirm without an interactive terminal.',
     );
   });
 

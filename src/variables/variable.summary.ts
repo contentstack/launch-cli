@@ -39,6 +39,7 @@ export interface SecretRunKeys {
   set: string[];
   added: string[];
   updated: string[];
+  moved: string[];
 }
 
 function runLine(keys: string[], noun: 'variable' | 'secret', state: string, outputIsTTY: boolean): string[] {
@@ -51,10 +52,11 @@ function runLine(keys: string[], noun: 'variable' | 'secret', state: string, out
   return [styled(`✔ ${keys.length} ${label} ${state}: ${keys.join(', ')}`, 'green', outputIsTTY)];
 }
 
-export function secretRunLines({ set, added, updated }: SecretRunKeys, outputIsTTY: boolean): string[] {
+export function secretRunLines({ set, added, updated, moved }: SecretRunKeys, outputIsTTY: boolean): string[] {
   return [
     ...runLine(set, 'variable', 'set', outputIsTTY),
     ...runLine(added, 'secret', 'added', outputIsTTY),
     ...runLine(updated, 'secret', 'updated', outputIsTTY),
+    ...runLine(moved, 'variable', 'moved to secrets', outputIsTTY),
   ];
 }

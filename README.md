@@ -751,12 +751,12 @@ _See code: [src/commands/launch/variables/list.ts](https://github.com/contentsta
 
 ## `csdx launch:variables:set`
 
-Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints a warning first
+Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already exists is replaced, without a prompt. A --secret key that is a variable moves to secrets after a confirmation, or without one with --yes, which a run without a terminal needs; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints a warning first
 
 ```
 USAGE
   $ csdx launch:variables:set [--config <value>] [-d <value>] [--org <value>] [--project <value>] [--env <value>] [--var
-    <value>...] [--secret <value>...] [--dotenv <value>...] [--from-stack] [-a <value>]
+    <value>...] [--secret <value>...] [--dotenv <value>...] [--from-stack] [-a <value>] [--yes]
 
 FLAGS
   -a, --alias=<value>      Alias of a delivery token saved with csdx auth:tokens:add, used with --from-stack without a
@@ -770,17 +770,21 @@ FLAGS
                            terminal
       --org=<value>        Organization UID
       --project=<value>    Project name or UID
-      --secret=<value>...  Secret KEY, repeatable or as A,B: write-only, the value can't be read back. Replaces the
-                           value if KEY is already a secret. The value is never a flag: it comes from --dotenv or
-                           --from-stack, else a hidden prompt, else standard input when piped
+      --secret=<value>...  Secret KEY, repeatable or as A,B. The value is never a flag: it comes from --dotenv or
+                           --from-stack, else a hidden prompt, else standard input when piped, except for a move without
+                           a terminal, which keeps the stored value and ignores a piped value. A secret is write-only,
+                           the value can't be read back. Replaces the value if KEY is already a secret. Moves KEY to
+                           secrets if it is a variable.
       --var=<value>...     Environment variable as KEY=VALUE, repeatable: a variable, the value can be read in the UI. A
                            KEY with no value is asked at a hidden prompt, or read from standard input when piped
+      --yes                Move variables to secrets without a prompt
 
 DESCRIPTION
   Add or change environment variables from --var, --dotenv or a detected .env file; later sources win. Mark a key as a
   secret with --secret KEY: its value is write-only and is never a flag. A new secret is added, and one that already
-  exists is replaced, with no confirmation and no --yes; a key with a client-exposed prefix such as NEXT_PUBLIC_ prints
-  a warning first
+  exists is replaced, without a prompt. A --secret key that is a variable moves to secrets after a confirmation, or
+  without one with --yes, which a run without a terminal needs; a key with a client-exposed prefix such as NEXT_PUBLIC_
+  prints a warning first
 
 EXAMPLES
   $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --var API_URL=https://example.test DEBUG=true
@@ -794,6 +798,8 @@ EXAMPLES
   $ printf '%s' "$STRIPE_KEY" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --secret STRIPE_KEY
 
   $ printf 'STRIPE_KEY=%s\nDB_PASSWORD=%s\n' "$STRIPE_KEY" "$DB_PASSWORD" | csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --dotenv - --secret STRIPE_KEY,DB_PASSWORD
+
+  $ csdx launch:variables:set --org <org-uid> --project <name-or-uid> --env <name-or-uid> --secret LEGACY_TOKEN --yes
 ```
 
 _See code: [src/commands/launch/variables/set.ts](https://github.com/contentstack/launch-cli/blob/v2.0.0-beta/src/commands/launch/variables/set.ts)_
