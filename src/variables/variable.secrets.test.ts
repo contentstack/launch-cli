@@ -258,14 +258,32 @@ describe('assertStoredValuesSingleLine', () => {
 });
 
 describe('assertStoredValuesNotEmpty', () => {
-  it.each([
-    ['a space', ' '],
-    ['a line break', '\n'],
-    ['text', gluedValue()],
-  ])('accepts a key whose stored value is %s, has no value field or is not stored', (_label, value) => {
-    const stored = new Map([['A', value]]);
+  it('accepts a key whose stored value is text, has no value field or is not stored', () => {
+    const stored = new Map([['A', gluedValue()]]);
 
     expect(caught(() => assertStoredValuesNotEmpty(['A', 'B'], stored))).toBeUndefined();
+  });
+
+  it('accepts a key whose stored value has text around spaces', () => {
+    const stored = new Map([['A', ` ${gluedValue()} `]]);
+
+    expect(caught(() => assertStoredValuesNotEmpty(['A'], stored))).toBeUndefined();
+  });
+
+  it.each([
+    ['empty', ''],
+    ['spaces', '   '],
+    ['a tab', '\t'],
+    ['a line break', '\n'],
+    ['null', null],
+  ])('refuses a key whose stored value is %s with exit code 2', (_label, value) => {
+    const stored = new Map<string, string | null>([['A', value]]);
+
+    const error = caught(() => assertStoredValuesNotEmpty(['A'], stored)) as UsageError;
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toBe("A can't become a secret because its stored value is empty.");
   });
 
   it('accepts a stored empty value for a key that is not being checked', () => {
@@ -281,10 +299,10 @@ describe('assertStoredValuesNotEmpty', () => {
   });
 
   it('names every key whose stored value is empty in the plural', () => {
-    const stored = new Map([
-      ['A', ''],
+    const stored = new Map<string, string | null>([
+      ['A', '  '],
       ['B', gluedValue()],
-      ['C', ''],
+      ['C', null],
     ]);
     const error = caught(() => assertStoredValuesNotEmpty(['A', 'B', 'C'], stored)) as UsageError;
 

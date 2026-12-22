@@ -1,5 +1,6 @@
 import { SESSION_TIMED_OUT_MESSAGE, LaunchApiError } from '../transport/errors';
 import type { ErrorMessages } from '../transport/errors';
+import { isRecord } from '../core/values';
 
 const CONCURRENT_UPDATE_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURRENT_UPDATE';
 
@@ -87,14 +88,27 @@ const MOVE_AFTER_SAVE_MESSAGES: ErrorMessages = {
     'Run the command again for the keys that were not moved.',
 };
 
+function mentionsConcurrentUpdate(text: unknown): boolean {
+  return typeof text === 'string' && text.includes(CONCURRENT_UPDATE_CODE);
+}
+
+function namesConcurrentUpdate(error: LaunchApiError): boolean {
+  return (
+    error.code === CONCURRENT_UPDATE_CODE ||
+    mentionsConcurrentUpdate(error.message) ||
+    error.errors.some((entry) => entry.code === CONCURRENT_UPDATE_CODE || mentionsConcurrentUpdate(entry.message)) ||
+    error.rawErrors.some((entry) => isRecord(entry) && mentionsConcurrentUpdate(entry.message))
+  );
+}
+
 export function asMoveFailureAfterSave(error: unknown): unknown {
-  if (!(error instanceof LaunchApiError) || error.status !== 409 || error.code !== CONCURRENT_UPDATE_CODE) {
+  if (!(error instanceof LaunchApiError) || error.status !== 409 || !namesConcurrentUpdate(error)) {
     return error;
   }
 
   return new LaunchApiError(
     error.status,
-    [{ code: error.code }],
+    [{ code: CONCURRENT_UPDATE_CODE }],
     MOVE_AFTER_SAVE_MESSAGES,
     error.rawErrors,
     error.enveloped,

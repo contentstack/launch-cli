@@ -59,7 +59,9 @@ function keysOf(entries: { key?: string | undefined }[]): Set<string> {
   return new Set(entries.flatMap(({ key }) => (key === undefined ? [] : [key])));
 }
 
-function storedValuesOf(entries: { key?: string | undefined; value?: string | undefined }[]): Map<string, string> {
+function storedValuesOf(
+  entries: { key?: string | undefined; value?: string | null | undefined }[],
+): Map<string, string | null> {
   return new Map(
     entries.flatMap(({ key, value }) => (key === undefined || value === undefined ? [] : [[key, value] as const])),
   );

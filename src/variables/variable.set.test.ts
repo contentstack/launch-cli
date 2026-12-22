@@ -260,7 +260,7 @@ const CONCURRENT_UPDATE_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURR
 interface SecretRun {
   files?: Record<string, string>;
   terminal?: Record<string, unknown>;
-  heldVariables?: (string | undefined | { key: string; value: string })[];
+  heldVariables?: (string | undefined | { key: string; value: string | null })[];
   heldSecrets?: (string | undefined)[];
   dotenvStdin?: string;
   keyStdin?: string;
@@ -1298,6 +1298,29 @@ describe('variable setter with --secret', () => {
     const { setter, reads, patches, moves, events } = secretSetter({
       keyStdin: `${gluedValue()}\n`,
       heldVariables: [{ key: 'LEGACY_TOKEN', value: '' }],
+    });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, secrets: ['NEW_KEY', 'LEGACY_TOKEN'], yes: true })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).exitCode).toBe(2);
+    expect((failure as Error).message).toBe("LEGACY_TOKEN can't become a secret because its stored value is empty.");
+    expect(reads.keyStdin).toBe(0);
+    expect(patches).toEqual([]);
+    expect(moves).toEqual([]);
+    expect(wire(events)).toEqual(['get environment', 'list secrets']);
+  });
+
+  it.each([
+    ['spaces', '   '],
+    ['a tab', '\t'],
+    ['null', null],
+  ])('refuses to move a variable whose stored value is %s, saving nothing and reading no stdin', async (_label, stored) => {
+    const { setter, reads, patches, moves, events } = secretSetter({
+      keyStdin: `${gluedValue()}\n`,
+      heldVariables: [{ key: 'LEGACY_TOKEN', value: stored }],
     });
 
     const failure = await setter

@@ -106,7 +106,7 @@ export function assertMovesConfirmable(moves: string[], services: ServiceContext
   }
 }
 
-export function assertStoredValuesSingleLine(keys: string[], stored: Map<string, string>): void {
+export function assertStoredValuesSingleLine(keys: string[], stored: Map<string, string | null>): void {
   const multiLine = keys.filter((key) => /[\r\n]/.test(stored.get(key) ?? ''));
 
   if (multiLine.length > 0) {
@@ -114,8 +114,8 @@ export function assertStoredValuesSingleLine(keys: string[], stored: Map<string,
   }
 }
 
-export function assertStoredValuesNotEmpty(keys: string[], stored: Map<string, string>): void {
-  const empty = keys.filter((key) => stored.get(key) === '');
+export function assertStoredValuesNotEmpty(keys: string[], stored: Map<string, string | null>): void {
+  const empty = keys.filter((key) => stored.has(key) && (stored.get(key) ?? '').trim() === '');
 
   if (empty.length > 0) {
     throw emptyMoveError(empty);
