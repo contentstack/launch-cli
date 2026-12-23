@@ -253,7 +253,7 @@ fileignoreconfig:
     - "a project name passed on argv to the project resolver"
     - "expect\\(Object.keys\\(DEPENDENCIES\\)\\).toEqual\\(\\['project', 'env'\\]\\)"
 - filename: AGENTS.md
-  checksum: 022213cf01de13306edc3e476aa2052006f3f28d4f5c15cab535008a01db3370
+  checksum: b8f3eac59cd446b9d443144c082a16b386906889c0533c15bcfb197c9c79ce69
   allowed_patterns:
     - "Do not add an exemption to a guard to make a new file pass"
     - "passes its own error wording to `client.request\\(req, MESSAGES\\)`"
@@ -302,7 +302,7 @@ fileignoreconfig:
 - filename: src/functions/cloud-functions.test.ts
   checksum: 1936c84eb57081753d2d7cd304920a1bf4339c60b5ce0fc3a6f688a2bfda11ee
 - filename: src/functions/function.errors.ts
-  checksum: 889a00fd2a930eb258db0afab0bda11a7649614607837add792d3792a996af6e
+  checksum: 08ba82a3845d36e960b4780e8bf0327ec194ef2b5d80269544b7eefb4afe292f
 - filename: src/transport/proxy.test.ts
   checksum: 06db291bb40ec55774179b02e3e1a9644bbaa116ec511c163e8d6012aebb3868
 - filename: test/integration/project-upload-proxy.test.ts
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: src/commands/launch/env/update.test.ts
   checksum: 82c76af721bfdfd8eb7cf49494ffbe15d98b988e98bca1015b9d34b42b5226bd
 - filename: README.md
-  checksum: ed73086d55c9501c7091be80cbbd367f115634c56996f98532f8a007ca6db7a0
+  checksum: 5c2689b04eb4416a1b4db939d73fdf8e5cbdfd3f139bf55742bc6d47b7ee5a8b
   allowed_patterns:
     - "password-protection"
     - "-p, --password"

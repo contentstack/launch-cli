@@ -3,18 +3,27 @@ import { existsSync, statSync } from 'node:fs';
 
 import { EXIT_RUNTIME, EXIT_USAGE } from '../../../core/constants';
 import { failureOutputOf, reportFailure } from '../../../core/failure';
+import { messageOf } from '../../../core/values';
+import { SIGNAL_EXIT_CODES, TERMINATION_SIGNALS } from '../../../functions/constants';
+import type { EdgeServer } from '../../../functions/edge/edge-runtime';
 import Contentfly from '../../../functions';
-import { InvalidHostError, PortInUseError } from '../../../functions/function.errors';
+import {
+  EdgeBundleError,
+  EdgeRuntimeUnavailableError,
+  InvalidHostError,
+  PortInUseError,
+} from '../../../functions/function.errors';
 import { isValidHost, isValidPort, serveFlags } from '../../../functions/function.inputs';
 import { Logger } from '../../../functions/function.logger';
 
 export default class Functions extends Command {
   static description = 'Serve cloud functions locally';
-  private sharedConfig!: { projectBasePath: string; port: number; host?: string };
+  private sharedConfig!: { projectBasePath: string; port: number; host?: string; type?: string };
 
   static examples = [
     '$ csdx launch:functions:serve',
     '$ csdx launch:functions:serve --type cloud',
+    '$ csdx launch:functions:serve --type edge',
     '$ csdx launch:functions:serve --port <port-number>',
     '$ csdx launch:functions:serve --data-dir <project-folder>',
     '$ csdx launch:functions:serve --data-dir <project-folder> --port <port-number>',
@@ -54,20 +63,56 @@ export default class Functions extends Command {
       projectBasePath,
       port: Number(port),
       ...(host === undefined ? {} : { host }),
+      ...(flags.type === undefined ? {} : { type: flags.type }),
     };
   }
 
   async run(): Promise<void> {
     try {
-      await new Contentfly(this.sharedConfig.projectBasePath).serveCloudFunctions(
-        this.sharedConfig.port,
-        this.sharedConfig.host
-      );
+      await this.serve();
     } catch (error) {
       if (error instanceof PortInUseError) {
         this.error(error.message, { exit: EXIT_USAGE });
       }
 
+      if (error instanceof EdgeBundleError || error instanceof EdgeRuntimeUnavailableError) {
+        this.error(error.message, { exit: EXIT_RUNTIME });
+      }
+
+      throw error;
+    }
+  }
+
+  private async serve(): Promise<void> {
+    const { projectBasePath, port, host, type } = this.sharedConfig;
+    if (type === 'edge') {
+      await this.serveEdge(projectBasePath, port);
+      return;
+    }
+
+    await new Contentfly(projectBasePath).serveCloudFunctions(port, host);
+  }
+
+  private async serveEdge(projectDirectory: string, port: number): Promise<void> {
+    let server: EdgeServer | undefined;
+    const handlers = TERMINATION_SIGNALS.map((signal) => {
+      const handler = (): void => {
+        removeHandlers();
+        (server?.stop() ?? Promise.resolve())
+          .catch((error: unknown) => console.error(messageOf(error)))
+          .finally(() => process.exit(SIGNAL_EXIT_CODES[signal]));
+      };
+
+      return { signal, handler };
+    });
+    const removeHandlers = (): void => handlers.forEach(({ signal, handler }) => process.off(signal, handler));
+    handlers.forEach(({ signal, handler }) => process.on(signal, handler));
+
+    try {
+      const { serveEdge } = await import('../../../functions/edge/edge-runtime');
+      server = await serveEdge({ projectDirectory, port });
+    } catch (error) {
+      removeHandlers();
       throw error;
     }
   }

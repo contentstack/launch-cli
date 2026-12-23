@@ -14,11 +14,13 @@ export const serveFlags = {
   host: Flags.string({
     description:
       'Address to listen on, an IP address or a hostname. Defaults to the loopback addresses 127.0.0.1 and ::1. ' +
-      'Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface.',
+      'Use 0.0.0.0 to listen on every IPv4 interface, or :: on every interface. ' +
+      'Applies to cloud functions only: --type edge always listens on 127.0.0.1.',
+    relationships: [{ type: 'none', flags: [{ name: 'type', when: async (flags) => flags.type === 'edge' }] }],
   }),
   'data-dir': coreFlags['data-dir'],
   type: Flags.string({
-    options: ['cloud'],
+    options: ['cloud', 'edge'],
     description: 'Type of functions to serve',
   }),
 };

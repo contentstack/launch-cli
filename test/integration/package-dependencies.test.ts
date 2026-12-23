@@ -4,13 +4,19 @@ import { join, relative, resolve as resolvePath } from 'node:path';
 
 import * as ts from 'typescript';
 
+import { MINIFLARE_VERSION } from '../../src/functions/constants';
+
 const projectRoot = resolvePath(__dirname, '..', '..');
 const sourceRoot = join(projectRoot, 'src');
 
 interface PackageJson {
   dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   oclif?: { plugins?: string[] };
 }
+
+const LAZY_EDGE_LOADER = join('src', 'functions', 'edge', 'load-miniflare.ts');
+const MINIFLARE_PIN = '4.20260730.0';
 
 function readPackage(): PackageJson {
   return JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')) as PackageJson;
@@ -52,8 +58,8 @@ function requiredPackages(): Map<string, string[]> {
   for (const path of runtimeSources(sourceRoot)) {
     const emitted = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: options, fileName: path });
 
-    for (const match of emitted.outputText.matchAll(/require\("([^"]+)"\)/g)) {
-      const specifier = match[1];
+    for (const match of emitted.outputText.matchAll(/require\((["'])([^"']+)\1\)/g)) {
+      const specifier = match[2];
 
       if (specifier.startsWith('.') || isBuiltin(specifier)) {
         continue;
@@ -67,18 +73,71 @@ function requiredPackages(): Map<string, string[]> {
   return found;
 }
 
+function undeclaredPackages(required: Map<string, string[]>, pkg: PackageJson): string[] {
+  const dependencies = Object.keys(pkg.dependencies ?? {});
+  const optional = Object.keys(pkg.optionalDependencies ?? {});
+
+  return [...required.entries()]
+    .filter(
+      ([name, files]) =>
+        !dependencies.includes(name) &&
+        !(optional.includes(name) && files.every((file) => file === LAZY_EDGE_LOADER)),
+    )
+    .map(([name, files]) => `${name} (required by ${files.join(', ')})`);
+}
+
 describe('package dependencies', () => {
   it('declares every package the compiled runtime code requires as a production dependency', () => {
-    const declared = Object.keys(readPackage().dependencies ?? {});
-
     const required = requiredPackages();
-    const undeclared = [...required.entries()]
-      .filter(([name]) => !declared.includes(name))
-      .map(([name, files]) => `${name} (required by ${files.join(', ')})`);
 
     expect(required.has('tslib')).toBe(true);
     expect(required.has('@oclif/core')).toBe(true);
+    expect(undeclaredPackages(required, readPackage())).toEqual([]);
+  });
+
+  it('pins miniflare exactly under optionalDependencies, required only by the lazy edge loader', () => {
+    const pkg = readPackage();
+
+    expect(pkg.optionalDependencies?.miniflare).toBe(MINIFLARE_PIN);
+    expect(MINIFLARE_VERSION).toBe(pkg.optionalDependencies?.miniflare);
+    expect(pkg.dependencies?.miniflare).toBeUndefined();
+    expect(requiredPackages().get('miniflare')).toEqual([LAZY_EDGE_LOADER]);
+  });
+
+  it('accepts a package required only by the lazy edge loader when it is an optional dependency', () => {
+    const required = new Map([['miniflare', [LAZY_EDGE_LOADER]]]);
+
+    const undeclared = undeclaredPackages(required, { optionalDependencies: { miniflare: MINIFLARE_PIN } });
+
     expect(undeclared).toEqual([]);
+  });
+
+  it('rejects the lazily loaded package once it is removed from optionalDependencies', () => {
+    const { optionalDependencies, ...withoutOptional } = readPackage();
+    const required = requiredPackages();
+
+    const undeclared = undeclaredPackages(required, withoutOptional);
+
+    expect(optionalDependencies?.miniflare).toBe(MINIFLARE_PIN);
+    expect(undeclared).toEqual([`miniflare (required by ${LAZY_EDGE_LOADER})`]);
+  });
+
+  it('rejects an optional dependency that any other file requires', () => {
+    const required = new Map([['miniflare', [LAZY_EDGE_LOADER, join('src', 'functions', 'edge', 'edge-runtime.ts')]]]);
+
+    const undeclared = undeclaredPackages(required, { optionalDependencies: { miniflare: MINIFLARE_PIN } });
+
+    expect(undeclared).toEqual([
+      `miniflare (required by ${LAZY_EDGE_LOADER}, ${join('src', 'functions', 'edge', 'edge-runtime.ts')})`,
+    ]);
+  });
+
+  it('still rejects any other undeclared package', () => {
+    const required = new Map([['left-pad', [join('src', 'x.ts')]]]);
+
+    const undeclared = undeclaredPackages(required, { optionalDependencies: { miniflare: MINIFLARE_PIN } });
+
+    expect(undeclared).toEqual([`left-pad (required by ${join('src', 'x.ts')})`]);
   });
 
   it('declares every oclif plugin as a production dependency', () => {

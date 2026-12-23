@@ -72,7 +72,7 @@ describe('integration: launch:functions:serve port handling', () => {
     expect(readdirSync(projectDir)).toEqual([]);
   });
 
-  it.each(['edge', 'Cloud', 'CLOUD'])('rejects --type %s as a usage error, serves nothing and creates no logs folder', async (value) => {
+  it.each(['Edge', 'Cloud', 'CLOUD', 'both'])('rejects --type %s as a usage error, serves nothing and creates no logs folder', async (value) => {
     const { error, stdout, stderr } = await runCommand(
       ['launch:functions:serve', '--type', value, '--data-dir', projectDir],
       config,
@@ -81,7 +81,7 @@ describe('integration: launch:functions:serve port handling', () => {
     expect(error?.oclif?.exit).toBe(2);
     expect(stdout).toBe('');
     expect(stderr).toBe(
-      `error: Expected --type=${value} to be one of: cloud.\nRun the command with --help to see its flags.\n`,
+      `error: Expected --type=${value} to be one of: cloud, edge.\nRun the command with --help to see its flags.\n`,
     );
     expect(existsSync(join(projectDir, 'logs'))).toBe(false);
   });
@@ -94,13 +94,13 @@ describe('integration: launch:functions:serve port handling', () => {
 
     expect(error?.oclif?.exit).toBe(2);
     expect(stdout).toBe('');
-    expect(stderr).toBe('error: Flag --type expects one of these values: cloud\n');
+    expect(stderr).toBe('error: Flag --type expects one of these values: cloud, edge\n');
     expect(existsSync(join(projectDir, 'logs'))).toBe(false);
   });
 
-  it('accepts --type cloud and still prints the invalid port once to stderr, exits 1 and creates no logs folder', async () => {
+  it.each(['cloud', 'edge'])('accepts --type %s and still prints the invalid port once to stderr, exits 1 and creates no logs folder', async (type) => {
     const { error, stdout, stderr } = await runCommand(
-      ['launch:functions:serve', '--type', 'cloud', '--port', '70000', '--data-dir', projectDir],
+      ['launch:functions:serve', '--type', type, '--port', '70000', '--data-dir', projectDir],
       config,
     );
 
@@ -108,6 +108,19 @@ describe('integration: launch:functions:serve port handling', () => {
     expect(stdout).toBe('');
     expect(stderr).toBe(`error: ${INVALID_PORT_MESSAGE}\n`);
     expect(existsSync(join(projectDir, 'logs'))).toBe(false);
+    expect(readdirSync(projectDir)).toEqual([]);
+  });
+
+  it('refuses --host with --type edge as a usage error, serving nothing', async () => {
+    const { error, stdout, stderr } = await runCommand(
+      ['launch:functions:serve', '--type', 'edge', '--host', '0.0.0.0', '--data-dir', projectDir],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stdout).toBe('');
+    expect(stderr).toContain('--type=edge');
+    expect(stderr).toContain('--host');
     expect(readdirSync(projectDir)).toEqual([]);
   });
 

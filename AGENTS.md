@@ -181,7 +181,10 @@ src/
                 the opening and not-found lines, behind launch:site:open
   functions/    the cloud-function runtime and the serve flags, treated as a resource; edge/
                 holds loadLaunchJson, which checks <data-dir>/launch.json with the deployment's rules,
-                and edge-bundle.ts and edge-launcher.ts, which build and wrap the local edge function
+                and edge-bundle.ts and edge-launcher.ts, which build and wrap the local edge function;
+                edge-runtime.ts starts that function in workerd through Miniflare for --type edge,
+                edge-router.ts holds the router worker and the outbound handler, and
+                load-miniflare.ts is the one place Miniflare is imported
   resources.ts  the composition root: it assembles the catalog, the resolution table,
                 the dependency map and the api surface out of the resources
   commands/     thin oclif commands - wire and call
@@ -733,8 +736,33 @@ The approved differences from V1 are these, and only these:
 - **A busy port** raises `PortInUseError` and exits 2 with a clean message (V1 crashed on an
   unhandled `error` event), and **filepath validation is linear-time** (V1's regex took 41
   seconds on a plausible 40-character filename).
-- **`--type` is new.** Its one option is `cloud` and it has no default, so `--type cloud` serves
+- **`--type` is new.** Its options are `cloud` and `edge` and it has no default, so `--type cloud` serves
   exactly what no `--type` serves. Any other value is oclif's parse error and exits 2.
+- **`--type edge` runs `functions/[proxy].edge.js` in workerd** (CL-9538), through Miniflare. `serve.ts` loads
+  `src/functions/edge/edge-runtime.ts` with a dynamic `import()` only for `--type edge`, and that module reaches Miniflare only
+  through `loadMiniflare` (`src/functions/edge/load-miniflare.ts`), so `--type cloud` and no `--type` never load either. `miniflare` is an exact
+  pin under `optionalDependencies`, and `test/integration/package-dependencies.test.ts` accepts a package there only when
+  `load-miniflare.ts` is the one file requiring it. Miniflare pins its own `undici`, `ws` and `sharp` exactly, at versions
+  Snyk reports as fixable, so `overrides.miniflare` in `package.json` raises those three for this repository's own install and
+  its Snyk gate. npm applies `overrides` only when the repository is the root of the install, so a plugin installed from the
+  registry still gets the `undici`, `ws` and `sharp` that miniflare pins. Drop the override once a miniflare release pins
+  patched versions of all three. Miniflare runs a router worker (`src/functions/edge/edge-router.ts`, first, the entry on
+  `127.0.0.1:<port>`) in front of a `user` worker (the launcher around the bundle, compatibility date
+  `EDGE_COMPATIBILITY_DATE`, no compatibility flags, binding `HTTPStreamingEnabled: 'true'`). The router sets
+  `CF-Connecting-IP` to `127.0.0.1` and answers `500 Internal server error CFL-0001` when the user worker throws or returns
+  no `Response`; a project with no valid edge function runs the router alone, which answers every request `502 No origin.
+  Run with --origin <url> or without --type to reach your app.` The user worker's `outboundService` answers a request to the
+  serve host and port with the same 502, so `fetch(request)` never loops into the edge, and sends every other url to the real
+  network. Everything lives in one folder under the OS temp folder (the bundle, the worker modules and Miniflare's own
+  temporary folder, which `serveEdge` redirects there while it constructs Miniflare); nothing is written in the project, with no
+  persistence and `cf: false`. `serveEdge` is a library module: it starts the runtime and returns `{ stop }`, never calls `process.exit`
+  and installs no signal handler. `stop()` disposes Miniflare and removes the folder, and a synchronous `exit` listener removes
+  the folder if the process ends any other way. `serve.ts` owns the process end: it listens for SIGINT/SIGTERM/SIGHUP before
+  starting the runtime, calls `stop()` and then exits 130/143/129, reporting a failed stop on stderr. `serveEdge` also removes the
+  signal listeners Miniflare installs for itself, because they exit the process at once, before an asynchronous cleanup can finish. Failures: Windows on Arm, checked before anything loads, a missing
+  `miniflare` and a bundle failure exit 1; a port in use exits 2 (`assertLoopbackPortFree` probes `127.0.0.1` first, after the same macOS-only wildcard probe the cloud path uses, so
+  workerd never prints its own fatal error). `--type edge` always listens on `127.0.0.1`, so `--host` carries an oclif `relationships` rule that refuses it with `--type edge` (exit 2); the help text says `--host` applies to cloud functions only.
+  The outbound handler is built from Miniflare's own `fetch` because the global `fetch` does not accept Miniflare's `Request`.
 - **A launch.json mistake reads as it does in the deployment log** (CL-9537). `loadLaunchJson`
   applies the deployment's rules and throws `LaunchJsonError` with `launch.json error: ` and the
   deployment's own text, so these messages follow the deployment rather than the CLI's wording
@@ -1232,7 +1260,7 @@ silently pass.
 `--since` with the default deployment type is refused. Write the next rule when a command needs it; a rule
 kept alive only by its own test proves nothing.
 
-**Built ahead of use.** Six pieces of production code have no caller yet, on purpose, each held
+**Built ahead of use.** Four pieces of production code have no caller yet, on purpose, each held
 for a named ticket whose shape it already fits. Nothing else in `src` is uncalled; add to this list
 rather than leave an orphan unexplained.
 
@@ -1242,11 +1270,9 @@ rather than leave an orphan unexplained.
 | `exactlyOneOf` | the next command that requires one of several flags and cannot prompt for it - `cache:purge` now uses `atMostOneOf` because it asks on a terminal | "exactly one of these flags", judging what the user supplied; `oneOfMessage` is shared with `atMostOneOf` and `cache:purge`'s no-terminal refusal |
 | `atLeastOneOf` | no ticket yet - its caller, `projects:update`, now prompts for missing fields instead | "at least one of these flags" for the next command that must not prompt - and it judges what the user supplied, not defaults |
 | `loadLaunchJson` (`src/functions/edge/launch-json.ts`) | CL-9540 (apply launch.json redirects and rewrites before the local edge function) | `loadLaunchJson(dataDir)` returns `{ redirects, rewrites }` or throws one `LaunchJsonError`, which is what serve needs before it routes a request |
-| `findEdgeFunction`, `bundleEdgeFunction` (`src/functions/edge/edge-bundle.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `bundleEdgeFunction({ projectDirectory, outputDirectory })` resolves to `{ file }` or `NO_EDGE_FUNCTION`, or rejects with an `EdgeBundleError` (`function.errors.ts`) whose message always starts `Could not bundle functions/[proxy].edge.js:`, whatever failed (an import, a syntax error, the size measurement), which is what serve needs to start or skip the edge. An import of a Node.js built-in says so; an import of a package the project lacks uses `MissingPackageError`'s wording (`missingPackageMessage`). A project folder reached through a link is resolved with `realpathSync` first, so the file named in the message is relative to the real folder |
-| `createEdgeLauncher`, `edgeLauncherSource` (`src/functions/edge/edge-launcher.ts`) | CL-9538 part 2 (Miniflare wiring and `serve --type edge`) | `edgeLauncherSource(bundleSpecifier)` returns the worker module Miniflare loads around the bundle, and `createEdgeLauncher(handler)` is the `fetch` that module exports |
 
-`createEdgeLauncher` must stay self-contained. `edgeLauncherSource` writes `createEdgeLauncher.toString()` into the worker
-module, so anything the function uses that is not declared inside it is a free variable there and a `ReferenceError` in
+`createEdgeLauncher` and `createEdgeRouter` (`src/functions/edge/edge-router.ts`) must stay self-contained. `edgeLauncherSource` and
+`edgeRouterSource` write `createEdgeLauncher.toString()` and `createEdgeRouter.toString()` into a worker module, so anything the function uses that is not declared inside it is a free variable there and a `ReferenceError` in
 workerd: no imports, no module-level constants or helpers, and no syntax that makes `tsc` emit a helper (`tslib` is not in
 the worker), such as object rest, `for await` or an async generator. `edge-launcher.test.ts` runs the generated module in a
 child `node`, and `test/integration/compiled-edge-launcher.test.ts` does the same with the commonjs output `tsc` emits.

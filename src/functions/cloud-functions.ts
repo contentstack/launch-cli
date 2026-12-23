@@ -11,7 +11,7 @@ import type { Express } from 'express-serve-static-core';
 import { ReadStream, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import type { Server } from 'http';
 import { isBuiltin } from 'module';
-import { createServer, isIP } from 'net';
+import { isIP } from 'net';
 import type { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -542,16 +542,13 @@ function readBodyLikeDeployedFunctions(request: Request, response: Response, nex
 }
 
 import { loadDataURL } from './load-data-url';
+import { IPV6_UNAVAILABLE_CODES, LOOPBACK_IPV4, probeWildcard } from './loopback-port';
 
 export function listenFailure(error: NodeJS.ErrnoException, servingPort: number): Error {
   return error.code === 'EADDRINUSE' ? new PortInUseError(servingPort) : error;
 }
 
-const LOOPBACK_IPV4 = '127.0.0.1';
 const LOOPBACK_IPV6 = '::1';
-const WILDCARD_IPV6 = '::';
-const WILDCARD_IPV4 = '0.0.0.0';
-const IPV6_UNAVAILABLE_CODES: (string | undefined)[] = ['EAFNOSUPPORT', 'EADDRNOTAVAIL'];
 
 export function servingUrlOf(servingPort: number, host?: string): string {
   if (host === undefined) {
@@ -581,26 +578,6 @@ async function listenOnLoopbackIPv6(app: Express, port: number): Promise<Server 
     }
 
     throw error;
-  }
-}
-
-function bindAndRelease(port: number, host: string): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', (error) => probe.close(() => reject(error)));
-    probe.listen(port, host, () => probe.close(() => resolve()));
-  });
-}
-
-async function probeWildcard(port: number): Promise<void> {
-  try {
-    await bindAndRelease(port, WILDCARD_IPV6);
-  } catch (error) {
-    if (!IPV6_UNAVAILABLE_CODES.includes((error as NodeJS.ErrnoException).code)) {
-      throw error;
-    }
-
-    await bindAndRelease(port, WILDCARD_IPV4);
   }
 }
 
