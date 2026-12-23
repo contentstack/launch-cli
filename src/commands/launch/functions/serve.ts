@@ -11,6 +11,7 @@ import {
   EdgeBundleError,
   EdgeRuntimeUnavailableError,
   InvalidHostError,
+  LaunchJsonError,
   PortInUseError,
 } from '../../../functions/function.errors';
 import { isValidHost, isValidPort, serveFlags } from '../../../functions/function.inputs';
@@ -75,7 +76,11 @@ export default class Functions extends Command {
         this.error(error.message, { exit: EXIT_USAGE });
       }
 
-      if (error instanceof EdgeBundleError || error instanceof EdgeRuntimeUnavailableError) {
+      if (
+        error instanceof EdgeBundleError ||
+        error instanceof EdgeRuntimeUnavailableError ||
+        error instanceof LaunchJsonError
+      ) {
         this.error(error.message, { exit: EXIT_RUNTIME });
       }
 

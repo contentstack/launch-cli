@@ -7,7 +7,12 @@ import { join } from 'node:path';
 import { itWithoutRoot as itReadOnly, makeReadOnly, restoreWritable } from '../../../../test/support/read-only';
 import { EXIT_RUNTIME, EXIT_USAGE } from '../../../core/constants';
 import Contentfly from '../../../functions/index';
-import { EdgeBundleError, EdgeRuntimeUnavailableError, PortInUseError } from '../../../functions/function.errors';
+import {
+  EdgeBundleError,
+  EdgeRuntimeUnavailableError,
+  LaunchJsonError,
+  PortInUseError,
+} from '../../../functions/function.errors';
 import { Logger } from '../../../functions/function.logger';
 import Functions from './serve';
 
@@ -549,6 +554,7 @@ describe('launch:functions:serve type', () => {
   it.each([
     ['a bundle failure', new EdgeBundleError('functions/[proxy].edge.js imports "fs", a Node.js built-in module.')],
     ['an edge runtime that cannot run', new EdgeRuntimeUnavailableError('Running edge functions locally needs it.')],
+    ['an invalid launch.json', new LaunchJsonError('Error while parsing launch.json data')],
   ])('fails with its message and exit 1 for %s', async (_label, error) => {
     mockServeEdge.mockRejectedValue(error);
     const command = new Functions([], {} as never);
