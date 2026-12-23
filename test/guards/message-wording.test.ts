@@ -69,6 +69,8 @@ const CL_9513_FILES = [
   'variables/variable.unset.ts',
 ];
 
+const CL_9934_FILES = ['variables/variable.files.ts'];
+
 const OUTSIDE_APPROVED_TEXT: [string, string][] = [
   ['functions/cloud-functions.ts', 'Invalid redirect arguments. Please use a single argument URL'],
   ['functions/cloud-functions.ts', "or use a status code and URL, e.g. res.redirect(307, '/destination')."],
@@ -152,6 +154,23 @@ const CL_9513_RULES: [string, (line: string) => boolean][] = [
   ['puts a path in single quotes', putsPathInSingleQuotes],
 ];
 
+function offendersIn(files: string[], breaks: (line: string) => boolean): string[] {
+  return productionSources()
+    .filter((source) => files.includes(source.path))
+    .flatMap((source) =>
+      source.text.split('\n').flatMap((text, index) => {
+        const line = text.trim();
+
+        const exempt = OUTSIDE_APPROVED_TEXT.some(([path, fragment]) => path === source.path && line.includes(fragment));
+
+        return COMMENT_LINE.test(line) || exempt || !breaks(line)
+          ? []
+          : [{ path: source.path, line: index + 1, text: line }];
+      }),
+    )
+    .map(describeOccurrence);
+}
+
 describe('guard: user-facing wording follows one style', () => {
   it.each(RULES)('has no message in src that %s', (_rule, pattern) => {
     const offenders = productionSources()
@@ -165,25 +184,14 @@ describe('guard: user-facing wording follows one style', () => {
   it('lists only source files that exist', () => {
     const known = productionSources().map((source) => source.path);
 
-    expect(CL_9513_FILES.filter((path) => !known.includes(path))).toEqual([]);
+    expect([...CL_9513_FILES, ...CL_9934_FILES].filter((path) => !known.includes(path))).toEqual([]);
   });
 
   it.each(CL_9513_RULES)('has no message in a file CL-9513 touched that %s', (_rule, breaks) => {
-    const offenders = productionSources()
-      .filter((source) => CL_9513_FILES.includes(source.path))
-      .flatMap((source) =>
-        source.text.split('\n').flatMap((text, index) => {
-          const line = text.trim();
+    expect(offendersIn(CL_9513_FILES, breaks)).toEqual([]);
+  });
 
-          const exempt = OUTSIDE_APPROVED_TEXT.some(([path, fragment]) => path === source.path && line.includes(fragment));
-
-          return COMMENT_LINE.test(line) || exempt || !breaks(line)
-            ? []
-            : [{ path: source.path, line: index + 1, text: line }];
-        }),
-      )
-      .map(describeOccurrence);
-
-    expect(offenders).toEqual([]);
+  it.each(CL_9513_RULES)('has no message in a file CL-9934 touched that %s', (_rule, breaks) => {
+    expect(offendersIn(CL_9934_FILES, breaks)).toEqual([]);
   });
 });

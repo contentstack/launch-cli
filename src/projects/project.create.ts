@@ -16,6 +16,7 @@ import type { WatchTiming } from '../deployments/deployment.watcher';
 import { EnvironmentBuilder } from '../environments/environment.builder';
 import { ENVIRONMENT_NAME_MAX_LENGTH } from '../environments/environment.inputs';
 import { withoutRepositoryFlags } from '../environments/environment.rules';
+import { refuseFolders } from '../variables/variable.files';
 import { DEFAULT_SECRET_INTAKE_IO, prepareSecretInput } from '../variables/variable.secret-intake';
 import type { SecretIntakeIo } from '../variables/variable.secret-intake';
 import { repositoryLabel } from '../git/git.presenter';
@@ -70,6 +71,8 @@ export class ProjectCreator {
 
   async create(request: CreateRequest): Promise<void> {
     this.refuseLinkedFolder(request);
+
+    refuseFolders(request.envFiles ?? [], this.io.variables);
 
     const variableIo = await prepareSecretInput(request, this.services, this.io, 'launch:projects:create');
     const choice = await this.projectType(request);
