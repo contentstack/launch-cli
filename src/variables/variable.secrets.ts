@@ -12,6 +12,7 @@ import type { Assignment } from './variable.parse';
 export const MAX_ENTRIES = 128;
 
 export const MAX_BYTES = 14 * 1024;
+const ENTRY_OVERHEAD_BYTES = 4;
 
 export const MAX_VALUE_LENGTH = 10_000;
 
@@ -167,12 +168,15 @@ export function assertEntryLimit(held: Held, variableKeys: string[], secretKeys:
 }
 
 export function assertByteLimit(entries: { key: string; value: string }[]): void {
-  const total = entries.reduce((sum, { key, value }) => sum + Buffer.byteLength(key) + Buffer.byteLength(value), 0);
+  const total = entries.reduce(
+    (sum, entry) => sum + Buffer.byteLength(entry.key) + Buffer.byteLength(entry.value) + ENTRY_OVERHEAD_BYTES,
+    0,
+  );
 
-  if (total > MAX_BYTES) {
+  if (total >= MAX_BYTES) {
     throw new UsageError(
-      `This request is ${total} bytes of keys and values, and one request is limited to ${MAX_BYTES} bytes (14 KB). ` +
-        'Nothing was changed.',
+      `This request counts ${total} bytes, which includes ${ENTRY_OVERHEAD_BYTES} bytes for each entry, ` +
+        `and one request must stay under ${MAX_BYTES} bytes (14 KB). Nothing was changed.`,
     );
   }
 }
