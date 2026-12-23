@@ -18,6 +18,7 @@ export type HandleRules = (request: Request, rules: RouteRule[], isRedirect: boo
 export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
   const REGEX_CHARACTERS = /[*?()]/;
   const PARAM_PLACEHOLDER = 'launch-param-placeholder';
+  const AUTHORITY = /^([^/?#]*:)?\/\/[^/?#]*/;
   const NO_ORIGIN_MESSAGE = 'No origin. Run with --origin <url> or without --type to reach your app.';
 
   function fillParams(destination: string, params: Record<string, string>, valueOf: (value: string) => string): string {
@@ -49,6 +50,41 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
     } catch {
       return false;
     }
+  }
+
+  function authorityOf(destination: string): string {
+    const found = AUTHORITY.exec(destination);
+
+    return found ? found[0] : '';
+  }
+
+  function refusalOf(destination: string, params: Record<string, string>, requestUrl: URL, newUrl: URL): string | null {
+    const authority = authorityOf(destination);
+    if (authority !== '' && fillParams(authority, params, () => PARAM_PLACEHOLDER) !== authority) {
+      return 'takes its scheme or host from the request';
+    }
+
+    const protocol = authority === '' ? newUrl.protocol : new URL(authority, requestUrl).protocol;
+    if (protocol !== 'http:' && protocol !== 'https:') {
+      return 'is not an http or https url';
+    }
+
+    if (authority === '' && newUrl.origin !== requestUrl.origin) {
+      return 'takes its scheme or host from the request';
+    }
+
+    return null;
+  }
+
+  function targetOf(destination: string, params: Record<string, string>, requestUrl: URL, newUrl: URL): URL {
+    const authority = authorityOf(destination);
+    if (authority === '') {
+      return newUrl;
+    }
+
+    return new URL(
+      new URL(authority, requestUrl).origin + fillParams(destination.slice(authority.length), params, (value) => value),
+    );
   }
 
   function pathNameOf(source: string): string {
@@ -110,13 +146,21 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
         return new Response(null, { status: rule.statusCode, headers });
       }
 
-      if (newUrl.origin === requestUrl.origin) {
+      const reason = refusalOf(destination, params, requestUrl, newUrl);
+      if (reason !== null) {
+        console.warn(`Route rules: refused rewrite "${rule.source}": its destination ${reason}`);
+
+        return null;
+      }
+
+      const target = targetOf(destination, params, requestUrl, newUrl);
+      if (target.origin === requestUrl.origin) {
         return new Response(NO_ORIGIN_MESSAGE, { status: 502 });
       }
 
       const rewritten = new Request(request);
       setHeaders(rewritten.headers, rule.request);
-      const fetched = await fetch(newUrl.href, rewritten);
+      const fetched = await fetch(target.href, rewritten);
       const answer = new Response(fetched.body, fetched);
       setHeaders(answer.headers, rule.response);
 

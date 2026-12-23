@@ -384,29 +384,93 @@ const HOST_CASES: [string, RouteRule, string, string][] = [
     'https://api.partner.com//attacker.example/collect',
   ],
   [
+    'a captured value with an at sign after a static host',
+    { source: '/api/:path(.*)', destination: 'https://api.partner.com/:path' },
+    'https://example.com/api/x@attacker.example',
+    'https://api.partner.com/x@attacker.example',
+  ],
+  [
+    'a captured value in the query',
+    { source: '/find/:term', destination: 'https://backend.test/search?term=:term' },
+    'https://example.com/find/shoes',
+    'https://backend.test/search?term=shoes',
+  ],
+  [
+    'a captured value in the hash',
+    { source: '/find/:term', destination: 'https://backend.test/page#:term' },
+    'https://example.com/find/shoes',
+    'https://backend.test/page#shoes',
+  ],
+  [
+    'a static port in the destination',
+    { source: '/svc/:path(.*)', destination: 'https://backend.test:8443/:path' },
+    'https://example.com/svc/logo.png',
+    'https://backend.test:8443/logo.png',
+  ],
+  [
+    'an upper case scheme in the destination',
+    { source: '/old', destination: 'HTTPS://backend.test/new' },
+    'https://example.com/old',
+    'https://backend.test/new',
+  ],
+  [
+    'a destination without a scheme, written with two slashes',
+    { source: '/old', destination: '//backend.test/new' },
+    'https://example.com/old',
+    'https://backend.test/new',
+  ],
+];
+
+const REQUEST_HOST_REFUSALS: [string, RouteRule, string][] = [
+  [
     'a captured value in the host',
     { source: '/assets/:region/:file(.*)', destination: 'https://:region.cdn.example.com/:file' },
     'https://example.com/assets/eu/logo.png',
-    'https://eu.cdn.example.com/logo.png',
   ],
   [
     'a captured subdomain whatever the visitor subdomain is',
     { source: '/t/:tenant/:p(.*)', destination: 'https://:tenant.customer.com/:p' },
     'https://x.customer.com/t/eu/a',
-    'https://eu.customer.com/a',
   ],
   [
     'a whole host taken from the request',
     { source: '/proxy/:host/:path(.*)', destination: 'https://:host/:path' },
     'https://example.com/proxy/cdn.example.com/logo.png',
-    'https://cdn.example.com/logo.png',
   ],
   [
     'a host and a port taken from the request',
     { source: '/svc/:host/:port/:path(.*)', destination: 'https://:host::port/:path' },
     'https://example.com/svc/cdn.example.com/8443/logo.png',
-    'https://cdn.example.com:8443/logo.png',
   ],
+  [
+    'a port taken from the request',
+    { source: '/svc/:port/:path(.*)', destination: 'https://cdn.example.com::port/:path' },
+    'https://example.com/svc/8443/logo.png',
+  ],
+  [
+    'a host taken from the request after a scheme-relative start',
+    { source: '/proxy/:host/:path(.*)', destination: '//:host/:path' },
+    'https://example.com/proxy/cdn.example.com/logo.png',
+  ],
+  [
+    'a scheme taken from the request',
+    { source: '/go/:scheme/:path(.*)', destination: ':scheme://backend.test/:path' },
+    'https://example.com/go/https/logo.png',
+  ],
+  [
+    'a host taken from the request behind a scheme written without slashes',
+    { source: '/go/:host', destination: 'http:/:host/index.html' },
+    'https://example.com/go/cdn.example.com',
+  ],
+];
+
+const NOT_WEB_REFUSALS: [string, string][] = [
+  ['ftp', 'ftp://files.example.com/pub'],
+  ['file', 'file:///etc/passwd'],
+  ['ws', 'ws://backend.test/socket'],
+  ['mailto', 'mailto:someone@example.test'],
+  ['javascript', 'javascript:alert(1)'],
+  ['data', 'data:text/plain,hello'],
 ];
 
 describe('rules that would leave the visitor site', () => {
@@ -508,6 +572,63 @@ describe('rules that would leave the visitor site', () => {
     await handleRules(new Request(url), [rule], false);
 
     expect(origin.mock.calls.map(([target]) => target)).toEqual([fetched]);
+  });
+
+  it.each(REQUEST_HOST_REFUSALS)('refuses a rewrite with %s', async (_name, rule, url) => {
+    const origin = stubOrigin();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await handleRules(new Request(url), [rule], false);
+
+    expect(response).toBeNull();
+    expect(origin).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      [`Route rules: refused rewrite "${rule.source}": its destination takes its scheme or host from the request`],
+    ]);
+  });
+
+  it.each(NOT_WEB_REFUSALS)('refuses a rewrite to a %s destination', async (_name, destination) => {
+    const origin = stubOrigin();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await handleRules(
+      new Request('https://example.com/old'),
+      [{ source: '/old', destination }],
+      false,
+    );
+
+    expect(response).toBeNull();
+    expect(origin).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      ['Route rules: refused rewrite "/old": its destination is not an http or https url'],
+    ]);
+  });
+
+  it('does not hand a request refused for its host to a later rule', async () => {
+    const origin = stubOrigin();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const rules: RouteRule[] = [
+      { source: '/proxy/:host/:path(.*)', destination: 'https://:host/:path' },
+      { source: '/proxy/:rest(.*)', destination: 'https://api.partner.com/:rest' },
+    ];
+
+    const response = await handleRules(new Request('https://example.com/proxy/cdn.example.com/a'), rules, false);
+
+    expect(response).toBeNull();
+    expect(origin).not.toHaveBeenCalled();
+  });
+
+  it('keeps redirecting to a destination whose host is captured', async () => {
+    const rule: RouteRule = {
+      source: '/t/:tenant/:p(.*)',
+      destination: 'https://:tenant.customer.com/:p',
+      statusCode: 302,
+    };
+
+    const response = await handleRules(new Request('https://example.com/t/eu/a'), [rule], true);
+
+    expect(response?.status).toBe(302);
+    expect(response?.headers.get('Location')).toBe('https://eu.customer.com/a');
   });
 
   it('keeps redirecting to another host whatever the captured value', async () => {
