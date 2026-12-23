@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import { UsageError } from '../core/errors';
+import { STDIN_PATH } from './variable.secrets';
 import { DotenvLineError, parseDotenv } from './variable.dotenv';
 import type { ParsedDotenv } from './variable.dotenv';
 
@@ -42,7 +43,7 @@ function folderError(path: string): UsageError {
 }
 
 export function refuseFolders(paths: string[], io: FolderCheck): void {
-  const folder = paths.find((path) => io.isFolder?.(path) === true);
+  const folder = paths.find((path) => path !== STDIN_PATH && io.isFolder?.(path) === true);
 
   if (folder !== undefined) {
     throw folderError(folder);
@@ -83,6 +84,12 @@ export async function readEnvFiles(paths: string[], reader: EnvFileReader): Prom
   return sources;
 }
 
-export function detectEnvFile(dataDir: string, exists: (path: string) => boolean): string | undefined {
-  return AUTO_DETECTED_FILES.map((name) => join(dataDir, name)).find((path) => exists(path));
+export function detectEnvFile(
+  dataDir: string,
+  exists: (path: string) => boolean,
+  isFolder?: (path: string) => boolean,
+): string | undefined {
+  return AUTO_DETECTED_FILES.map((name) => join(dataDir, name)).find(
+    (path) => exists(path) && isFolder?.(path) !== true,
+  );
 }

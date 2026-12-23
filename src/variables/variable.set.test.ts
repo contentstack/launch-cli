@@ -350,6 +350,7 @@ function secretSetter(run: SecretRun = {}) {
       return files[path];
     },
     exists: (path: string) => path in files,
+    isFolder: (path: string) => run.folders?.includes(path) === true,
     readStdin: async () => {
       reads.dotenvStdin += 1;
       events.push('read stdin');
@@ -1923,7 +1924,7 @@ describe('variable setter with --secret', () => {
 
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as UsageError).message).toBe('--dotenv site-folder is a folder. Pass the path to a dotenv file.');
-    expect(wire(events)).toEqual(['get environment', 'list secrets', 'read:site-folder']);
+    expect(wire(events)).toEqual([]);
   });
 });
 

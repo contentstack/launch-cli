@@ -129,6 +129,19 @@ describe('variable files', () => {
     expect(asked).toEqual(['site-folder']);
   });
 
+  it('never treats a dash as a folder, because it names standard input', () => {
+    const asked: string[] = [];
+    const io = {
+      isFolder: (path: string) => {
+        asked.push(path);
+        return true;
+      },
+    };
+
+    expect(() => refuseFolders(['-'], io)).not.toThrow();
+    expect(asked).toEqual([]);
+  });
+
   it('lets a path that is not a folder pass, and passes every path when the reader cannot tell', () => {
     expect(() => refuseFolders(['prod.env'], { isFolder: () => false })).not.toThrow();
     expect(() => refuseFolders(['site-folder'], {})).not.toThrow();
@@ -152,6 +165,13 @@ describe('variable files', () => {
 
   it('falls back to .env when there is no .env.local', () => {
     expect(detectEnvFile('/work', (path) => path === '/work/.env')).toBe('/work/.env');
+  });
+
+  it('skips a folder when it is told which paths are folders', () => {
+    const exists = () => true;
+
+    expect(detectEnvFile('/work', exists, (path) => path === '/work/.env.local')).toBe('/work/.env');
+    expect(detectEnvFile('/work', exists, () => true)).toBeUndefined();
   });
 
   it('finds nothing when neither file is there', () => {

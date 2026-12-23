@@ -104,7 +104,7 @@ export async function chooseSources(
   stack: StackImporter,
   prompt: ChooserPrompt,
 ): Promise<ChosenSources | undefined> {
-  const detected = detectEnvFile(dataDir, io.exists);
+  const detected = detectEnvFile(dataDir, io.exists, io.isFolder);
   const fileName = detected === undefined ? FILE_CHOICE : `${FILE_CHOICE} (${basename(detected)} found)`;
   const choices = [
     { name: STACK_CHOICE, value: STACK_CHOICE },
