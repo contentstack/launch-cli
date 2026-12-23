@@ -339,6 +339,23 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(scope.isDone()).toBe(false);
   });
 
+  it.each([
+    ['a folder', () => mkdtempSync(join(workDir, 'site-')), (path: string) => `--dotenv ${path} is a folder. Pass the path to a dotenv file.`],
+    ['a path that does not exist', () => join(workDir, 'missing.env'), (path: string) => `--dotenv ${path} was not found.`],
+  ])('exits 2 with one error line for --dotenv naming %s, sending no request', async (_name, makePath, wording) => {
+    const sent = wire();
+    const scope = patchEndpoint(sent);
+    const path = makePath();
+
+    const { error, stderr } = await runCommand(['launch:variables:set', ...SCOPE, '--dotenv', path, '--data-dir', workDir], config);
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stderr).toBe(`error: ${wording(path)}\n`);
+    expect(stderr).not.toContain('EISDIR');
+    expect(sent.order).toEqual([]);
+    expect(scope.isDone()).toBe(false);
+  });
+
   it('auto-detects .env.local under --data-dir with no source flag and names the file it chose', async () => {
     const sent = wire();
     patchEndpoint(sent);

@@ -259,6 +259,7 @@ const CONCURRENT_UPDATE_CODE = 'launch.ENVIRONMENT.ENVIRONMENT_VARIABLES.CONCURR
 
 interface SecretRun {
   files?: Record<string, string>;
+  folders?: string[];
   terminal?: Record<string, unknown>;
   heldVariables?: (string | undefined | { key: string; value: string | null })[];
   heldSecrets?: (string | undefined)[];
@@ -340,6 +341,9 @@ function secretSetter(run: SecretRun = {}) {
   const io = {
     readFile: async (path: string) => {
       events.push(`read:${path}`);
+      if (run.folders?.includes(path)) {
+        throw Object.assign(new Error('EISDIR'), { code: 'EISDIR' });
+      }
       if (!(path in files)) {
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
       }
@@ -1909,6 +1913,18 @@ describe('variable setter with --secret', () => {
     ).rejects.toThrow('--dotenv missing.env was not found.');
     expect(wire(events)).toEqual(['get environment', 'list secrets', 'read:missing.env']);
   });
+
+  it('reports a --dotenv folder as a usage error before any write', async () => {
+    const { setter, events } = secretSetter({ terminal: {}, folders: ['site-folder'] });
+
+    const failure = await setter
+      .set({ ...SCOPE, ...NO_SOURCES, envFiles: ['site-folder'], secrets: ['STRIPE_KEY'] })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('--dotenv site-folder is a folder. Pass the path to a dotenv file.');
+    expect(wire(events)).toEqual(['get environment', 'list secrets', 'read:site-folder']);
+  });
 });
 
 describe('default variable io', () => {
@@ -1939,6 +1955,16 @@ describe('default variable io', () => {
 
     expect(DEFAULT_VARIABLE_IO.exists(path)).toBe(true);
     expect(DEFAULT_VARIABLE_IO.exists(join(directory, 'missing.env'))).toBe(false);
+  });
+
+  it('reports a folder as a folder and a file, a missing path and a dash as not', () => {
+    const path = join(directory, 'a.env');
+    writeFileSync(path, 'A=1');
+
+    expect(DEFAULT_VARIABLE_IO.isFolder?.(directory)).toBe(true);
+    expect(DEFAULT_VARIABLE_IO.isFolder?.(path)).toBe(false);
+    expect(DEFAULT_VARIABLE_IO.isFolder?.(join(directory, 'missing.env'))).toBe(false);
+    expect(DEFAULT_VARIABLE_IO.isFolder?.('-')).toBe(false);
   });
 
   it('reads everything piped on standard input', async () => {

@@ -15,6 +15,10 @@ export interface EnvFileReader {
   labelOf?(path: string): string | undefined;
 }
 
+export interface FolderCheck {
+  isFolder?(path: string): boolean;
+}
+
 export interface EnvFileSource extends ParsedDotenv {
   label: string;
 }
@@ -33,12 +37,28 @@ function parseSource(label: string, text: string): EnvFileSource {
   }
 }
 
+function folderError(path: string): UsageError {
+  return new UsageError(`--dotenv ${path} is a folder. Pass the path to a dotenv file.`);
+}
+
+export function refuseFolders(paths: string[], io: FolderCheck): void {
+  const folder = paths.find((path) => io.isFolder?.(path) === true);
+
+  if (folder !== undefined) {
+    throw folderError(folder);
+  }
+}
+
 async function readText(path: string, reader: EnvFileReader): Promise<string> {
   try {
     return await reader.readFile(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new UsageError(`--dotenv ${path} was not found.`);
+    }
+
+    if ((error as NodeJS.ErrnoException).code === 'EISDIR') {
+      throw folderError(path);
     }
 
     throw error;
