@@ -182,13 +182,14 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
         fillParams(destination.slice(authority.length), params, (value) => value),
         ruleOrigin,
       );
-      if (target.origin !== ruleOrigin || (target.protocol !== 'http:' && target.protocol !== 'https:')) {
+      const href = target.href;
+      if (!href.startsWith(`${ruleOrigin}/`)) {
         return refuse(rule.source, 'takes its scheme or host from the request');
       }
 
       const rewritten = new Request(request);
       setHeaders(rewritten.headers, rule.request);
-      const fetched = await fetch(target.href, rewritten);
+      const fetched = await fetch(href, rewritten);
       const answer = new Response(fetched.body, fetched);
       setHeaders(answer.headers, rule.response);
 
