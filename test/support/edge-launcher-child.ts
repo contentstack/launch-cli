@@ -11,6 +11,12 @@ export interface LauncherScenarios {
   notAResponse: unknown;
 }
 
+export interface RouterScenarios {
+  redirect: { status: number; location: string | null; moved: string | null };
+  rewrite: { status: number; body: string; rewritten: string | null; fetched: string; sent: string | null };
+  unmatched: { body: string; connectingIp: string | null };
+}
+
 const BUNDLE_SOURCE = `
 export default async function (request, context) {
   const pathname = new URL(request.url).pathname;
@@ -93,4 +99,70 @@ export const EXPECTED_LAUNCHER_SCENARIOS: LauncherScenarios = {
   streamVaryOnlyAcceptEncoding: { contentEncoding: 'identity', vary: null },
   forwarded: { forwardedFor: '203.0.113.7, 127.0.0.1', cfSeen: false },
   notAResponse: { not: 'a response' },
+};
+
+const ROUTER_RUN_SOURCE = `
+import router from './router.mjs';
+
+const fetched = [];
+globalThis.fetch = async (url, request) => {
+  fetched.push({ url, value: request.headers.get('x-rule-header') });
+  return new Response('from origin', { status: 203 });
+};
+
+const env = {
+  LAUNCH_RULES: {
+    redirects: [{ source: '/old/:slug', destination: '/new/:slug', statusCode: 301, response: { headers: { 'x-moved': '1' } } }],
+    rewrites: [
+      {
+        source: '/api/:path(.*)',
+        destination: 'https://api.example.test/:path',
+        request: { headers: { 'x-rule-header': 'from-rule' } },
+        response: { headers: { 'x-rewritten': 'yes' } },
+      },
+    ],
+  },
+  USER_WORKER: { fetch: async (request) => new Response('user ' + request.headers.get('cf-connecting-ip')) },
+};
+const origin = 'http://localhost:3000';
+
+const redirect = await router.fetch(new Request(origin + '/old/page'), env);
+const rewrite = await router.fetch(new Request(origin + '/api/v1/items'), env);
+const unmatched = await router.fetch(new Request(origin + '/elsewhere'), env);
+
+console.log(JSON.stringify({
+  redirect: { status: redirect.status, location: redirect.headers.get('Location'), moved: redirect.headers.get('x-moved') },
+  rewrite: {
+    status: rewrite.status,
+    body: await rewrite.text(),
+    rewritten: rewrite.headers.get('x-rewritten'),
+    fetched: fetched[0].url,
+    sent: fetched[0].value,
+  },
+  unmatched: { body: await unmatched.text(), connectingIp: unmatched.headers.get('cf-connecting-ip') },
+}));
+`;
+
+export function runGeneratedRouter(routerSource: string): RouterScenarios {
+  const workspace = mkdtempSync(join(tmpdir(), 'launch-edge-router-'));
+  try {
+    writeFileSync(join(workspace, 'router.mjs'), routerSource);
+    writeFileSync(join(workspace, 'run.mjs'), ROUTER_RUN_SOURCE);
+
+    return JSON.parse(execFileSync(process.execPath, [join(workspace, 'run.mjs')], { encoding: 'utf8' }));
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
+
+export const EXPECTED_ROUTER_SCENARIOS: RouterScenarios = {
+  redirect: { status: 301, location: 'http://localhost:3000/new/page', moved: '1' },
+  rewrite: {
+    status: 203,
+    body: 'from origin',
+    rewritten: 'yes',
+    fetched: 'https://api.example.test/v1/items',
+    sent: 'from-rule',
+  },
+  unmatched: { body: 'user 127.0.0.1', connectingIp: null },
 };

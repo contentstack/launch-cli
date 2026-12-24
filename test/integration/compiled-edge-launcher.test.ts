@@ -4,24 +4,32 @@ import { join, resolve as resolvePath } from 'node:path';
 
 import * as ts from 'typescript';
 
-import { EXPECTED_LAUNCHER_SCENARIOS, runGeneratedLauncher } from '../support/edge-launcher-child';
+import {
+  EXPECTED_LAUNCHER_SCENARIOS,
+  EXPECTED_ROUTER_SCENARIOS,
+  runGeneratedLauncher,
+  runGeneratedRouter,
+} from '../support/edge-launcher-child';
 
 const projectRoot = resolvePath(__dirname, '..', '..');
-const sourcePath = join(projectRoot, 'src', 'functions', 'edge', 'edge-launcher.ts');
+const sourceDirectory = join(projectRoot, 'src', 'functions', 'edge');
 const tempDirs: string[] = [];
 
-function compileLauncher(): string {
+function compile(...names: string[]): string {
   const tsconfigText = readFileSync(join(projectRoot, 'tsconfig.json'), 'utf8');
   const tsconfig = ts.parseConfigFileTextToJson(join(projectRoot, 'tsconfig.json'), tsconfigText);
   const { options } = ts.convertCompilerOptionsFromJson(tsconfig.config.compilerOptions, projectRoot);
-  const emitted = ts.transpileModule(readFileSync(sourcePath, 'utf8'), { compilerOptions: options });
 
-  const dir = mkdtempSync(join(projectRoot, '.compiled-loader-edge-launcher-'));
+  const dir = mkdtempSync(join(projectRoot, '.compiled-loader-edge-'));
   tempDirs.push(dir);
-  const outputPath = join(dir, 'edge-launcher.js');
-  writeFileSync(outputPath, emitted.outputText);
+  for (const name of names) {
+    const emitted = ts.transpileModule(readFileSync(join(sourceDirectory, `${name}.ts`), 'utf8'), {
+      compilerOptions: options,
+    });
+    writeFileSync(join(dir, `${name}.js`), emitted.outputText);
+  }
 
-  return outputPath;
+  return join(dir, `${names[0]}.js`);
 }
 
 afterEach(() => {
@@ -31,12 +39,20 @@ afterEach(() => {
   tempDirs.length = 0;
 });
 
-describe('compiled edgeLauncherSource', () => {
-  it('builds a module that runs every launcher behaviour when the launcher is the commonjs build output', () => {
-    const { edgeLauncherSource } = createRequire(__filename)(compileLauncher()) as {
+describe('compiled edge sources', () => {
+  it('builds a launcher module that runs every launcher behaviour when the launcher is the commonjs build output', () => {
+    const { edgeLauncherSource } = createRequire(__filename)(compile('edge-launcher')) as {
       edgeLauncherSource(bundleSpecifier: string): string;
     };
 
     expect(runGeneratedLauncher(edgeLauncherSource('./bundle.mjs'))).toEqual(EXPECTED_LAUNCHER_SCENARIOS);
+  });
+
+  it('builds a router module that redirects, rewrites and hands an unmatched request on when the router is the commonjs build output', () => {
+    const { edgeRouterSource } = createRequire(__filename)(compile('edge-router', 'route-rules')) as {
+      edgeRouterSource(): string;
+    };
+
+    expect(runGeneratedRouter(edgeRouterSource())).toEqual(EXPECTED_ROUTER_SCENARIOS);
   });
 });

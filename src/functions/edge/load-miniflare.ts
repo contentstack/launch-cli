@@ -2,6 +2,7 @@ import type { Network } from './edge-router';
 
 export interface EdgeMiniflare {
   readonly ready: Promise<URL>;
+  setOptions(options: Record<string, unknown>): Promise<void>;
   dispose(): Promise<void>;
 }
 

@@ -1,11 +1,20 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import fs, {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import { join, sep } from 'node:path';
 
 import { serveEdge } from './edge-runtime';
 import { edgeRouterSource } from './edge-router';
 import { edgeLauncherSource } from './edge-launcher';
-import { EdgeBundleError, EdgeRuntimeUnavailableError, PortInUseError } from '../function.errors';
+import { EdgeBundleError, EdgeRuntimeUnavailableError, LaunchJsonError, PortInUseError } from '../function.errors';
 import { loadMiniflare } from './load-miniflare';
 import { assertLoopbackPortFree } from '../loopback-port';
 
@@ -29,7 +38,7 @@ interface WorkerOptions {
   modulesRoot: string;
   modules: { type: string; path: string; contents?: string }[];
   serviceBindings?: Record<string, string>;
-  bindings?: Record<string, string>;
+  bindings?: Record<string, unknown>;
   outboundService?: (request: Request) => Promise<Response>;
 }
 
@@ -46,9 +55,11 @@ class FakeMiniflare {
   static instances: FakeMiniflare[] = [];
   static ready: () => Promise<URL> = async () => new URL('http://127.0.0.1:3000/');
   static dispose: () => Promise<void> = async () => undefined;
+  static setOptions: (options: RecordedOptions) => Promise<void> = async () => undefined;
   readonly ready: Promise<URL>;
   readonly temporaryDirectory = os.tmpdir();
   readonly dispose = jest.fn(() => FakeMiniflare.dispose());
+  readonly setOptions = jest.fn((options: RecordedOptions) => FakeMiniflare.setOptions(options));
 
   constructor(readonly options: RecordedOptions) {
     process.on('SIGINT', ownSignalExit);
@@ -76,6 +87,9 @@ let temporaryRoot: string;
 let projectDirectory: string;
 let stdout: string[];
 let stderr: string[];
+let watchListener: (event: string, fileName: string | null) => void;
+let watchFailure: (error: Error) => void;
+const watcherClose = jest.fn();
 
 function pretend(platform: NodeJS.Platform, arch: string): void {
   Object.defineProperty(process, 'platform', { ...realPlatform, value: platform });
@@ -93,6 +107,10 @@ function foldersUnderTemporaryRoot(): string[] {
 
 function recordedOptions(): RecordedOptions {
   return FakeMiniflare.instances[0].options;
+}
+
+function routerWorker(): WorkerOptions {
+  return recordedOptions().workers[0];
 }
 
 function userWorker(): WorkerOptions {
@@ -122,6 +140,16 @@ beforeEach(() => {
   FakeMiniflare.instances = [];
   FakeMiniflare.ready = async () => new URL('http://127.0.0.1:3000/');
   FakeMiniflare.dispose = async () => undefined;
+  FakeMiniflare.setOptions = async () => undefined;
+  jest.spyOn(fs, 'watch').mockImplementation(((_directory: string, listener: typeof watchListener) => {
+    watchListener = listener;
+    return {
+      close: watcherClose,
+      on: (_event: string, handler: typeof watchFailure) => {
+        watchFailure = handler;
+      },
+    };
+  }) as never);
   networkRequests.length = 0;
   (loadMiniflare as jest.Mock).mockResolvedValue({
     Miniflare: FakeMiniflare,
@@ -134,6 +162,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
+  process.exitCode = undefined;
   process.off('SIGINT', ownSignalExit);
   process.off('SIGTERM', ownSignalExit);
   process.off('SIGHUP', ownSignalExit);
@@ -143,6 +173,285 @@ afterEach(() => {
 });
 
 describe('edge runtime', () => {
+  it('refuses to start on an invalid launch.json, creating no Miniflare and leaving no temporary folder', async () => {
+    writeEdgeFunction('export default function handler() { return new Response("hi"); }');
+    writeFileSync(join(projectDirectory, 'launch.json'), '{ not json');
+
+    const failure = await serveEdge({ projectDirectory, port: 3000 }).catch((error: Error) => error);
+
+    expect(failure).toEqual(new LaunchJsonError('Error while parsing launch.json data'));
+    expect(FakeMiniflare.instances).toEqual([]);
+    expect(foldersUnderTemporaryRoot()).toEqual([]);
+    expect(stdout).toEqual([]);
+    expect(watcherClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches launch.json in the project and, 200 ms after a save, gives Miniflare the new rules and prints the counts', async () => {
+    writeEdgeFunction('export default function handler() { return new Response("hi"); }');
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+    writeFileSync(
+      join(projectDirectory, 'launch.json'),
+      JSON.stringify({
+        redirects: [{ source: '/a', destination: '/b' }],
+        rewrites: [
+          { source: '/c', destination: '/d' },
+          { source: '/e', destination: '/f' },
+        ],
+      }),
+    );
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(199);
+    const early = FakeMiniflare.instances[0].setOptions.mock.calls.length;
+    await jest.advanceTimersByTimeAsync(1);
+
+    const [options] = FakeMiniflare.instances[0].setOptions.mock.calls[0];
+    expect(jest.mocked(fs.watch).mock.calls[0][0]).toBe(projectDirectory);
+    expect(early).toBe(0);
+    expect(options).toMatchObject({ host: '127.0.0.1', port: 54123, cf: false });
+    expect(options.workers[0].bindings).toEqual({
+      LAUNCH_RULES: {
+        redirects: [{ source: '/a', destination: '/b', statusCode: 308 }],
+        rewrites: [
+          { source: '/c', destination: '/d' },
+          { source: '/e', destination: '/f' },
+        ],
+      },
+    });
+    expect(options.workers[0].outboundService).toBe(routerWorker().outboundService);
+    expect(options.workers[1].name).toBe('user');
+    expect(stdout).toEqual(['Serving on http://localhost:54123', 'Reloaded launch.json (1 redirects, 2 rewrites)']);
+    await server.stop();
+  });
+
+  it('reloads once for a burst of saves and ignores changes to other files', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(150);
+    watchListener('rename', 'launch.json');
+    watchListener('change', 'package.json');
+    await jest.advanceTimersByTimeAsync(150);
+    const midway = FakeMiniflare.instances[0].setOptions.mock.calls.length;
+    await jest.advanceTimersByTimeAsync(50);
+
+    expect(midway).toBe(0);
+    expect(FakeMiniflare.instances[0].setOptions).toHaveBeenCalledTimes(1);
+    expect(stdout).toEqual(['Serving on http://localhost:54123', 'Reloaded launch.json (0 redirects, 0 rewrites)']);
+    await server.stop();
+  });
+
+  it('prints the error for an invalid edit and keeps the last valid rules for the next reload', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+    writeFileSync(join(projectDirectory, 'launch.json'), '{ not json');
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+    writeFileSync(
+      join(projectDirectory, 'launch.json'),
+      JSON.stringify({ redirects: [{ source: '/a', destination: '/b' }] }),
+    );
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+
+    const { setOptions } = FakeMiniflare.instances[0];
+    expect(stderr).toEqual(['launch.json error: Error while parsing launch.json data']);
+    expect(setOptions).toHaveBeenCalledTimes(1);
+    expect(stdout).toEqual(['Serving on http://localhost:54123', 'Reloaded launch.json (1 redirects, 0 rewrites)']);
+    await server.stop();
+  });
+
+  it('puts the last good rules back and keeps serving when Miniflare rejects the new options and has disposed the old runtime', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    let disposed = false;
+    FakeMiniflare.setOptions = async (options) => {
+      const rules = options.workers[0].bindings?.LAUNCH_RULES as { redirects: unknown[] };
+      if (rules.redirects.length > 0) {
+        disposed = true;
+        throw new Error('workerd refused the update');
+      }
+      disposed = false;
+    };
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+    writeFileSync(
+      join(projectDirectory, 'launch.json'),
+      JSON.stringify({ redirects: [{ source: '/a', destination: '/b' }] }),
+    );
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+
+    const { setOptions } = FakeMiniflare.instances[0];
+    const restored = setOptions.mock.calls[1][0].workers[0].bindings;
+    expect(setOptions).toHaveBeenCalledTimes(2);
+    expect(restored).toEqual({ LAUNCH_RULES: { redirects: [], rewrites: [] } });
+    expect(disposed).toBe(false);
+    expect(stderr).toEqual(['workerd refused the update']);
+    expect(stdout).toEqual(['Serving on http://localhost:54123']);
+    expect(process.exitCode).toBeUndefined();
+    await server.stop();
+  });
+
+  it('restores the rules of the last successful reload, not the ones it started with', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+    writeFileSync(
+      join(projectDirectory, 'launch.json'),
+      JSON.stringify({ redirects: [{ source: '/a', destination: '/b' }] }),
+    );
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+    FakeMiniflare.setOptions = async (options) => {
+      if ((options.workers[0].bindings?.LAUNCH_RULES as { rewrites: unknown[] }).rewrites.length > 0) {
+        throw new Error('workerd refused the update');
+      }
+    };
+    writeFileSync(
+      join(projectDirectory, 'launch.json'),
+      JSON.stringify({ rewrites: [{ source: '/c', destination: '/d' }] }),
+    );
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+
+    const { setOptions } = FakeMiniflare.instances[0];
+    expect(setOptions).toHaveBeenCalledTimes(3);
+    expect(setOptions.mock.calls[2][0].workers[0].bindings).toEqual({
+      LAUNCH_RULES: { redirects: [{ source: '/a', destination: '/b', statusCode: 308 }], rewrites: [] },
+    });
+    await server.stop();
+  });
+
+  it('prints both errors, disposes Miniflare and exits with code 1 when the last good rules are rejected too', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    FakeMiniflare.setOptions = async () => {
+      throw new Error('workerd is gone');
+    };
+    jest.useFakeTimers();
+
+    watchListener('change', 'launch.json');
+    await jest.advanceTimersByTimeAsync(200);
+
+    expect(FakeMiniflare.instances[0].setOptions).toHaveBeenCalledTimes(2);
+    expect(stderr).toEqual(['workerd is gone', 'workerd is gone']);
+    expect(FakeMiniflare.instances[0].dispose).toHaveBeenCalledTimes(1);
+    expect(watcherClose).toHaveBeenCalledTimes(1);
+    expect(foldersUnderTemporaryRoot()).toEqual([]);
+    expect(process.exitCode).toBe(1);
+    await server.stop();
+  });
+
+  it('keeps serving without live reload and prints one line when the launch.json watcher cannot start', async () => {
+    jest.mocked(fs.watch).mockImplementation(() => {
+      throw new Error('ENOSPC: no watchers left');
+    });
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+
+    const server = await serveEdge({ projectDirectory, port: 0 });
+
+    expect(stderr).toEqual(['Live reload of launch.json is off: ENOSPC: no watchers left']);
+    expect(stdout).toEqual(['Serving on http://localhost:54123']);
+    await server.stop();
+  });
+
+  it('still refuses an invalid launch.json when the launch.json watcher cannot start', async () => {
+    jest.mocked(fs.watch).mockImplementation(() => {
+      throw new Error('ENOSPC: no watchers left');
+    });
+    writeFileSync(join(projectDirectory, 'launch.json'), '{ not json');
+
+    const failure = await serveEdge({ projectDirectory, port: 3000 }).catch((error: Error) => error);
+
+    expect(failure).toEqual(new LaunchJsonError('Error while parsing launch.json data'));
+    expect(FakeMiniflare.instances).toEqual([]);
+    expect(watcherClose).not.toHaveBeenCalled();
+  });
+
+  it('prints the watcher error and closes the watcher without stopping the server', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+
+    watchFailure(new Error('EPERM: watch failed'));
+
+    expect(stderr).toEqual(['EPERM: watch failed']);
+    expect(watcherClose).toHaveBeenCalledTimes(1);
+    expect(FakeMiniflare.instances[0].dispose).not.toHaveBeenCalled();
+    await server.stop();
+  });
+
+  it('installs the watcher before booting and reloads once after start for a save made while booting', async () => {
+    writeEdgeFunction('export default function handler() { return new Response("hi"); }');
+    FakeMiniflare.ready = async () => {
+      watchListener('change', 'launch.json');
+      watchListener('rename', 'launch.json');
+      watchListener('change', 'package.json');
+      writeFileSync(
+        join(projectDirectory, 'launch.json'),
+        JSON.stringify({ rewrites: [{ source: '/c', destination: '/d' }] }),
+      );
+      return new URL('http://127.0.0.1:54123/');
+    };
+
+    const server = await serveEdge({ projectDirectory, port: 0 });
+
+    const { setOptions } = FakeMiniflare.instances[0];
+    expect(setOptions).toHaveBeenCalledTimes(1);
+    expect(setOptions.mock.calls[0][0].workers[0].bindings).toEqual({
+      LAUNCH_RULES: { redirects: [], rewrites: [{ source: '/c', destination: '/d' }] },
+    });
+    expect(stdout).toEqual(['Serving on http://localhost:54123', 'Reloaded launch.json (0 redirects, 1 rewrites)']);
+    await server.stop();
+  });
+
+  it('does not reload after start for a change to another file made while booting', async () => {
+    FakeMiniflare.ready = async () => {
+      watchListener('change', 'package.json');
+      return new URL('http://127.0.0.1:54123/');
+    };
+
+    const server = await serveEdge({ projectDirectory, port: 0 });
+
+    expect(FakeMiniflare.instances[0].setOptions).not.toHaveBeenCalled();
+    await server.stop();
+  });
+
+  it('stops watching launch.json and drops a pending reload when it stops', async () => {
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    jest.useFakeTimers();
+    watchListener('change', 'launch.json');
+
+    await server.stop();
+    await jest.advanceTimersByTimeAsync(200);
+
+    expect(watcherClose).toHaveBeenCalledTimes(1);
+    expect(FakeMiniflare.instances[0].setOptions).not.toHaveBeenCalled();
+    expect(stdout).toEqual(['Serving on http://localhost:54123']);
+  });
+
+  it('hands the router the rules from launch.json as a binding, next to the edge function', async () => {
+    writeEdgeFunction('export default function handler() { return new Response("hi"); }');
+    const launchJson = { redirects: [{ source: '/old', destination: '/new', statusCode: 301 }], rewrites: [] };
+    writeFileSync(join(projectDirectory, 'launch.json'), JSON.stringify(launchJson));
+
+    const server = await serveEdge({ projectDirectory, port: 3000 });
+
+    expect(routerWorker().bindings).toEqual({
+      LAUNCH_RULES: { redirects: [{ source: '/old', destination: '/new', statusCode: 301 }], rewrites: [] },
+    });
+    expect(userWorker().bindings).toEqual({ HTTPStreamingEnabled: 'true' });
+    await server.stop();
+  });
+
   it('starts Miniflare on the loopback address and port, then prints where it serves', async () => {
     writeEdgeFunction('export default function handler() { return new Response("hi"); }');
 
@@ -229,6 +538,34 @@ describe('edge runtime', () => {
     expect(await own.text()).toBe('No origin. Run with --origin <url> or without --type to reach your app.');
     expect(other).toBe(networkResponse);
     expect(networkRequests).toEqual([external]);
+    await server.stop();
+  });
+
+  it('gives the router the same outbound rule as the user worker, so a rewrite never loops into the edge', async () => {
+    writeEdgeFunction('export default function handler() { return new Response("hi"); }');
+    FakeMiniflare.ready = async () => new URL('http://127.0.0.1:54123/');
+    const server = await serveEdge({ projectDirectory, port: 0 });
+    const router = recordedOptions().workers[0];
+    const outbound = router.outboundService as (request: Request) => Promise<Response>;
+    const external = new Request('https://api.example.test/v1?q=1', { method: 'POST', body: 'x' });
+
+    const own = await outbound(new Request('http://127.0.0.1:54123/page'));
+    const other = await outbound(external);
+
+    expect(own.status).toBe(502);
+    expect(await own.text()).toBe('No origin. Run with --origin <url> or without --type to reach your app.');
+    expect(other).toBe(networkResponse);
+    expect(networkRequests).toEqual([external]);
+    await server.stop();
+  });
+
+  it('gives the router an outbound service when the project has no edge function', async () => {
+    const server = await serveEdge({ projectDirectory, port: 3000 });
+    const outbound = recordedOptions().workers[0].outboundService as (request: Request) => Promise<Response>;
+
+    const own = await outbound(new Request('http://localhost:3000/page'));
+
+    expect(own.status).toBe(502);
     await server.stop();
   });
 
