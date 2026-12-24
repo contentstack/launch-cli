@@ -7,6 +7,7 @@ import { collectVariables } from './variable.sources';
 function fakes(
   options: {
     files?: Record<string, string>;
+    folders?: string[];
     stdin?: string;
     answers?: string[];
     isTTY?: boolean;
@@ -61,7 +62,8 @@ function fakes(
 
         return files[path];
       },
-      exists: (path: string) => path in files,
+      exists: (path: string) => path in files || (options.folders ?? []).includes(path),
+      isFolder: (path: string) => (options.folders ?? []).includes(path),
       readStdin: async () => {
         stdinReads.push(1);
         return options.stdin ?? '';
@@ -124,6 +126,26 @@ describe('variable sources', () => {
     expect(printed).toContain('Using variables from /work/.env.local.');
     expect(merged.variables).toEqual([{ key: 'A', value: '1' }]);
     expect(merged.added).toEqual([{ label: '/work/.env.local', count: 1 }]);
+  });
+
+  it('skips a folder named .env.local and auto-detects the .env file beside it', async () => {
+    const { context, reads, printed } = fakes({ files: { '/work/.env': 'B=2' }, folders: ['/work/.env.local'] });
+
+    await collectVariables({ vars: undefined, envFiles: undefined, autoDetect: true }, context);
+
+    expect(reads).toEqual(['/work/.env']);
+    expect(printed).toContain('Using variables from /work/.env.');
+    expect(printed).not.toContain('Using variables from /work/.env.local.');
+  });
+
+  it('finds nothing to auto-detect when the only .env is a folder, naming no file', async () => {
+    const { context, reads, printed } = fakes({ folders: ['/work/.env'] });
+
+    await expect(collectVariables({ vars: undefined, envFiles: undefined, autoDetect: true }, context)).rejects.toThrow(
+      new UsageError('No variables to set. Pass --var, --dotenv or --from-stack.'),
+    );
+    expect(reads).toEqual([]);
+    expect(printed).toEqual([]);
   });
 
   it('falls back to .env and names it', async () => {

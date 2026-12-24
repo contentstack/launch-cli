@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -339,6 +339,23 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(scope.isDone()).toBe(false);
   });
 
+  it.each([
+    ['a folder', () => mkdtempSync(join(workDir, 'site-')), (path: string) => `--dotenv ${path} is a folder. Pass the path to a dotenv file.`],
+    ['a path that does not exist', () => join(workDir, 'missing.env'), (path: string) => `--dotenv ${path} was not found.`],
+  ])('exits 2 with one error line for --dotenv naming %s, sending no request', async (_name, makePath, wording) => {
+    const sent = wire();
+    const scope = patchEndpoint(sent);
+    const path = makePath();
+
+    const { error, stderr } = await runCommand(['launch:variables:set', ...SCOPE, '--dotenv', path, '--data-dir', workDir], config);
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stderr).toBe(`error: ${wording(path)}\n`);
+    expect(stderr).not.toContain('EISDIR');
+    expect(sent.order).toEqual([]);
+    expect(scope.isDone()).toBe(false);
+  });
+
   it('auto-detects .env.local under --data-dir with no source flag and names the file it chose', async () => {
     const sent = wire();
     patchEndpoint(sent);
@@ -350,6 +367,34 @@ describe('integration: launch:variables:set and :unset driven through oclif runC
     expect(error).toBeUndefined();
     expect(stdout).toContain(`Using variables from ${join(workDir, '.env.local')}.`);
     expect(sent.patch).toEqual([{ set: [{ key: 'LOCAL', value: '1' }] }]);
+  });
+
+  it('skips a folder named .env.local when auto-detecting and uses the .env file beside it', async () => {
+    const sent = wire();
+    patchEndpoint(sent);
+    mkdirSync(join(workDir, '.env.local'));
+    writeFileSync(join(workDir, '.env'), 'OTHER=2\n');
+
+    const { error, stdout } = await runCommand(['launch:variables:set', ...SCOPE, '--data-dir', workDir], config);
+
+    expect(error).toBeUndefined();
+    expect(stdout).toContain(`Using variables from ${join(workDir, '.env')}.`);
+    expect(stdout).not.toContain(`Using variables from ${join(workDir, '.env.local')}.`);
+    expect(sent.patch).toEqual([{ set: [{ key: 'OTHER', value: '2' }] }]);
+  });
+
+  it('exits 2 saying nothing was detected when the only .env under --data-dir is a folder, sending no request', async () => {
+    const sent = wire();
+    const scope = patchEndpoint(sent);
+    mkdirSync(join(workDir, '.env'));
+
+    const { error, stdout } = await runCommand(['launch:variables:set', ...SCOPE, '--data-dir', workDir], config);
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(error?.message).toBe('No variables to set. Pass --var, --dotenv or --from-stack.');
+    expect(stdout).not.toContain('Using variables from');
+    expect(sent.order).toEqual([]);
+    expect(scope.isDone()).toBe(false);
   });
 
   it('exits 2 naming --var, --dotenv and --from-stack when nothing is given and nothing is detected, sending no request', async () => {

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -14,6 +14,7 @@ import open from 'open';
 import { DEPLOYMENT_LOG_LOOKBACK_MS } from '../../src/deployments/deployment.log-tail';
 import * as watcher from '../../src/deployments/deployment.watcher';
 import { terminalUx } from '../../src/core/terminal-ux';
+import { DEFAULT_VARIABLE_IO } from '../../src/variables/variable.io';
 import { gluedValue } from '../support/glued-value';
 import { keyEqualsValue } from '../support/key-value';
 import { CTRL_C, answerPrompts, onTerminal } from '../support/terminal';
@@ -558,6 +559,46 @@ describe('integration: launch:projects:create on the wire', () => {
     expect(onWire).toEqual([]);
   });
 
+  it('exits 2 naming a --dotenv folder before anything is uploaded or created', async () => {
+    const folder = mkdtempSync(join(dataDir, 'vars-'));
+    const signed = hub().get('/manage/projects/upload/signed_url').query({}).reply(200, awsSignedUpload());
+    const create = hub().post('/manage/projects').query({}).reply(201, { project: CREATED_PROJECT });
+
+    const { error, stderr } = await runCommand(
+      [
+        'launch:projects:create',
+        '--org',
+        ORG_UID,
+        '--type',
+        'FileUpload',
+        '--name',
+        '"My Site"',
+        '--env-name',
+        'Default',
+        '--framework',
+        'Other',
+        '--build-cmd',
+        '"npm run build"',
+        '--output-dir',
+        './',
+        '--res-mode',
+        'buffered',
+        '--dotenv',
+        folder,
+        '--data-dir',
+        dataDir,
+      ],
+      config,
+    );
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stderr).toBe(`error: --dotenv ${folder} is a folder. Pass the path to a dotenv file.\n`);
+    expect(signed.isDone()).toBe(false);
+    expect(create.isDone()).toBe(false);
+    expect(onWire).toEqual([]);
+    expect(existsSync(join(dataDir, '.cs-launch.json'))).toBe(false);
+  });
+
   it('asks on a terminal in the pinned order: type, organization, project name, environment name, then the build and Contentstack Authentication', async () => {
     const prompts = answerPrompts({
       'Choose a project type': 'FileUpload',
@@ -873,6 +914,37 @@ describe('integration: launch:projects:create on the wire', () => {
     expect(stdout).toContain('3 variables ready to set');
     expect(stdout).not.toContain('never-printed-typed');
     expect(onWire).toEqual([]);
+  });
+
+  it('reads the --dotenv file once, so a file that can be read only once still supplies its variables', async () => {
+    let body: { environment?: { environmentVariables?: unknown } } | undefined;
+    stubGitLookups();
+    const file = join(dataDir, 'once.env');
+    writeFileSync(file, 'API_URL=from-file\nFROM_FILE=1\n');
+    const readFile = DEFAULT_VARIABLE_IO.readFile;
+    const reads: string[] = [];
+    jest.spyOn(DEFAULT_VARIABLE_IO, 'readFile').mockImplementation(async (path) => {
+      reads.push(path);
+      return reads.length === 1 ? readFile(path) : '';
+    });
+    const create = hub()
+      .post('/manage/projects', (sent: typeof body) => {
+        body = sent;
+        return true;
+      })
+      .query({})
+      .reply(201, { project: CREATED_PROJECT });
+    stubFollowUp('LIVE');
+
+    const { error } = await runCommand([...gitFlags(), '--dotenv', file], config);
+
+    expect(error).toBeUndefined();
+    expect(create.isDone()).toBe(true);
+    expect(reads).toEqual([file]);
+    expect(body?.environment?.environmentVariables).toEqual([
+      { key: 'API_URL', value: 'from-file' },
+      { key: 'FROM_FILE', value: '1' },
+    ]);
   });
 
   it('imports a stack through --from-stack and --alias into the create body without printing the token', async () => {
