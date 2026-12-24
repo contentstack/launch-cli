@@ -24,6 +24,7 @@ export interface VariableContext {
   readFile(path: string): Promise<string>;
   labelOf?(path: string): string | undefined;
   exists(path: string): boolean;
+  isFolder?(path: string): boolean;
   readStdin(onFirstChunk?: () => void): Promise<string>;
 }
 
@@ -56,7 +57,7 @@ async function fileSources(
     return readEnvFiles(named, reader);
   }
 
-  const detected = detectEnvFile(context.dataDir, context.exists);
+  const detected = detectEnvFile(context.dataDir, context.exists, context.isFolder);
 
   if (detected === undefined) {
     throw new UsageError('No variables to set. Pass --var, --dotenv or --from-stack.');

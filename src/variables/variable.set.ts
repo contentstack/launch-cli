@@ -6,7 +6,7 @@ import type { ServiceContext } from '../core/service-context';
 import type { EnvironmentParams } from '../environments/environments.api';
 import type { EnvironmentVariableInput } from '../environments/types';
 import { chooseSources } from './variable.chooser';
-import { STDIN_LABEL } from './variable.files';
+import { STDIN_LABEL, refuseFolders } from './variable.files';
 import { DEFAULT_VARIABLE_IO, given } from './variable.io';
 import type { VariableIo } from './variable.io';
 import type { MergedVariables } from './variable.merge';
@@ -218,6 +218,7 @@ export class VariableSetter {
     const scope = { org: request.org, project: request.project, environment: request.environment };
     const assignments = (request.vars ?? []).map(parseAssignment);
 
+    refuseFolders(request.envFiles ?? [], this.io);
     assertDistinctSecrets(keys);
     assertNotAlsoVariable(assignments, keys);
     assertNoBareVariables(assignments, this.services);

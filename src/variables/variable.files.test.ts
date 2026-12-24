@@ -1,5 +1,5 @@
 import { UsageError } from '../core/errors';
-import { detectEnvFile, readEnvFiles } from './variable.files';
+import { detectEnvFile, readEnvFiles, refuseFolders } from './variable.files';
 
 function deps(files: Record<string, string>, stdin = '') {
   const read: string[] = [];
@@ -60,6 +60,17 @@ describe('variable files', () => {
     await expect(readEnvFiles(['missing.env'], reader)).rejects.toThrow('--dotenv missing.env was not found.');
   });
 
+  it('names a folder passed as the path as a usage error without the runtime error text', async () => {
+    const folder = Object.assign(new Error('EISDIR: illegal operation on a directory, read'), { code: 'EISDIR' });
+    const reader = { readFile: async () => Promise.reject(folder) };
+
+    const failure = await readEnvFiles(['site-folder'], reader).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as UsageError).message).toBe('--dotenv site-folder is a folder. Pass the path to a dotenv file.');
+    expect((failure as UsageError).message).not.toContain('EISDIR');
+  });
+
   it.each([[['bad.env'], 'The dotenv file bad.env has an invalid format. Check that each line is KEY=value.']])('refuses a malformed line as a usage error naming where it is (%p)', async (paths, message) => {
     const { reader } = deps({ 'bad.env': 'A=1\nAPI_URL https://x' }, 'A=1\nAPI_URL https://x');
 
@@ -103,6 +114,40 @@ describe('variable files', () => {
     ).rejects.toBe(failure);
   });
 
+  it('refuses a path its reader reports as a folder, naming it, without reading any file', () => {
+    const asked: string[] = [];
+    const io = {
+      isFolder: (path: string) => {
+        asked.push(path);
+        return path === 'site-folder';
+      },
+    };
+
+    expect(() => refuseFolders(['site-folder'], io)).toThrow(
+      new UsageError('--dotenv site-folder is a folder. Pass the path to a dotenv file.'),
+    );
+    expect(asked).toEqual(['site-folder']);
+  });
+
+  it('never treats a dash as a folder, because it names standard input', () => {
+    const asked: string[] = [];
+    const io = {
+      isFolder: (path: string) => {
+        asked.push(path);
+        return true;
+      },
+    };
+
+    expect(() => refuseFolders(['-'], io)).not.toThrow();
+    expect(asked).toEqual([]);
+  });
+
+  it('lets a path that is not a folder pass, and passes every path when the reader cannot tell', () => {
+    expect(() => refuseFolders(['prod.env'], { isFolder: () => false })).not.toThrow();
+    expect(() => refuseFolders(['site-folder'], {})).not.toThrow();
+    expect(() => refuseFolders([], { isFolder: () => true })).not.toThrow();
+  });
+
   it('returns no sources for no paths', async () => {
     expect(await readEnvFiles([], deps({}).reader)).toEqual([]);
   });
@@ -120,6 +165,13 @@ describe('variable files', () => {
 
   it('falls back to .env when there is no .env.local', () => {
     expect(detectEnvFile('/work', (path) => path === '/work/.env')).toBe('/work/.env');
+  });
+
+  it('skips a folder when it is told which paths are folders', () => {
+    const exists = () => true;
+
+    expect(detectEnvFile('/work', exists, (path) => path === '/work/.env.local')).toBe('/work/.env');
+    expect(detectEnvFile('/work', exists, () => true)).toBeUndefined();
   });
 
   it('finds nothing when neither file is there', () => {

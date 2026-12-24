@@ -13,6 +13,7 @@ import open from 'open';
 import { terminalUx } from '../../src/core/terminal-ux';
 import * as watcher from '../../src/deployments/deployment.watcher';
 import { DEFAULT_SECRET_IO } from '../../src/secrets/secret.value';
+import { DEFAULT_VARIABLE_IO } from '../../src/variables/variable.io';
 import { gluedValue } from '../support/glued-value';
 import { keyEqualsValue } from '../support/key-value';
 import { loadCliConfig, routeConsoleLogToStdout } from '../support/oclif';
@@ -208,6 +209,65 @@ describe('integration: launch:env:create on the wire', () => {
     expect(stdout).toContain('✔ Deployment is live.\nDeployment URL: https://production.example.test');
     expect(stdout).not.toContain('│');
     expect(onWire).toEqual([]);
+  });
+
+  it('exits 2 naming a --dotenv folder on a FileUpload project before anything is uploaded or created', async () => {
+    const site = mkdtempSync(join(tmpdir(), 'launch-env-create-'));
+    const folder = mkdtempSync(join(site, 'vars-'));
+    const sent: unknown[] = [];
+    writeFileSync(join(site, 'index.html'), randomBytes(4096));
+    projectOwnership(LAUNCH_HUB_URL, ORG_UID, PROJECT_UID);
+    hub()
+      .get(`/manage/projects/${PROJECT_UID}`)
+      .reply(200, { project: { ...projectFixture.project, projectType: 'FILEUPLOAD' } });
+    const signed = hub().get(`${ENV_PATH}/upload/signed_url`).query({}).reply(200, {});
+    const create = hub()
+      .post(ENV_PATH, (body: unknown) => {
+        sent.push(body);
+        return true;
+      })
+      .reply(201, { environment: { uid: ENV_UID, name: 'production' } });
+
+    const { error, stderr } = await runCommand(
+      [...withDataDir(GITHUB_ARGS, site), '--dotenv', folder],
+      config,
+    );
+    rmSync(site, { recursive: true, force: true });
+
+    expect(error?.oclif?.exit).toBe(2);
+    expect(stderr).toBe(`error: --dotenv ${folder} is a folder. Pass the path to a dotenv file.\n`);
+    expect(signed.isDone()).toBe(false);
+    expect(create.isDone()).toBe(false);
+    expect(sent).toEqual([]);
+    expect(onWire).toEqual([]);
+  });
+
+  it('reads the --dotenv file once, so a file that can be read only once still supplies its variables', async () => {
+    const file = join(DATA_DIR, `env-create-${randomBytes(4).toString('hex')}.env`);
+    writeFileSync(file, 'API_URL=from-file\nFROM_FILE=1\n');
+    const readFile = DEFAULT_VARIABLE_IO.readFile;
+    const reads: string[] = [];
+    jest.spyOn(DEFAULT_VARIABLE_IO, 'readFile').mockImplementation(async (path) => {
+      reads.push(path);
+      return reads.length === 1 ? readFile(path) : '';
+    });
+    const sent: unknown[] = [];
+    stubCreate(sent);
+    stubFollowUp('LIVE');
+
+    const { error } = await runCommand([...GITHUB_ARGS, '--dotenv', file], config);
+    rmSync(file, { force: true });
+
+    expect(error).toBeUndefined();
+    expect(reads).toEqual([file]);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        environmentVariables: [
+          { key: 'API_URL', value: 'from-file' },
+          { key: 'FROM_FILE', value: '1' },
+        ],
+      }),
+    ]);
   });
 
   it('hands over the deployment url in a warning when the browser cannot be opened after the deployment is live', async () => {

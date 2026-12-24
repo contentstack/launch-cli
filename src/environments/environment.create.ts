@@ -8,6 +8,7 @@ import { asSentence, messageOf } from '../core/values';
 import { askBranch } from '../git/git.prompt';
 import { LaunchApiError } from '../transport/errors';
 import { FolderUploader } from '../uploads/upload.folder';
+import { refuseFolders } from '../variables/variable.files';
 import { DEFAULT_SECRET_INTAKE_IO, prepareSecretInput } from '../variables/variable.secret-intake';
 import type { SecretIntakeIo } from '../variables/variable.secret-intake';
 import { EnvironmentBuilder } from './environment.builder';
@@ -66,6 +67,9 @@ export class EnvironmentCreator {
 
   async create(given: EnvironmentCreateRequest): Promise<void> {
     const { org, project } = given;
+
+    refuseFolders(given.envFiles ?? [], this.io.variables);
+
     const variableIo = await prepareSecretInput(given, this.services, this.io, 'launch:env:create');
     const current = await this.services.api.projects.get({ org, project });
     const request = withoutRepositoryFlags(
