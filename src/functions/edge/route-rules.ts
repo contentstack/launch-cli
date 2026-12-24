@@ -58,15 +58,37 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
     return found ? found[0] : '';
   }
 
+  function schemeOf(authority: string, requestUrl: URL): string {
+    const written = authority.slice(0, authority.indexOf('//')).toLowerCase();
+    const scheme = written === '' ? requestUrl.protocol : written;
+    if (scheme === 'https:') {
+      return 'https:';
+    }
+
+    if (scheme === 'http:') {
+      return 'http:';
+    }
+
+    return '';
+  }
+
+  function hostOf(authority: string): string {
+    return authority.slice(authority.indexOf('//') + 2);
+  }
+
   function refusalOf(destination: string, params: Record<string, string>, requestUrl: URL, newUrl: URL): string | null {
     const authority = authorityOf(destination);
     if (authority !== '' && fillParams(authority, params, () => PARAM_PLACEHOLDER) !== authority) {
       return 'takes its scheme or host from the request';
     }
 
-    const protocol = authority === '' ? newUrl.protocol : new URL(authority, requestUrl).protocol;
+    const protocol = authority === '' ? newUrl.protocol : schemeOf(authority, requestUrl);
     if (protocol !== 'http:' && protocol !== 'https:') {
       return 'is not an http or https url';
+    }
+
+    if (hostOf(authority).includes('@')) {
+      return 'names a user in its host';
     }
 
     if (authority === '' && newUrl.origin !== requestUrl.origin) {
@@ -76,15 +98,10 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
     return null;
   }
 
-  function targetOf(destination: string, params: Record<string, string>, requestUrl: URL, newUrl: URL): URL {
-    const authority = authorityOf(destination);
-    if (authority === '') {
-      return newUrl;
-    }
+  function refuse(source: string, reason: string): null {
+    console.warn(`Route rules: refused rewrite "${source}": its destination ${reason}`);
 
-    return new URL(
-      new URL(authority, requestUrl).origin + fillParams(destination.slice(authority.length), params, (value) => value),
-    );
+    return null;
   }
 
   function pathNameOf(source: string): string {
@@ -148,14 +165,25 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
 
       const reason = refusalOf(destination, params, requestUrl, newUrl);
       if (reason !== null) {
-        console.warn(`Route rules: refused rewrite "${rule.source}": its destination ${reason}`);
-
-        return null;
+        return refuse(rule.source, reason);
       }
 
-      const target = targetOf(destination, params, requestUrl, newUrl);
-      if (target.origin === requestUrl.origin) {
+      const authority = authorityOf(destination);
+      if (authority === '') {
         return new Response(NO_ORIGIN_MESSAGE, { status: 502 });
+      }
+
+      const ruleOrigin = new URL(`${schemeOf(authority, requestUrl)}//${hostOf(authority)}`).origin;
+      if (ruleOrigin === requestUrl.origin) {
+        return new Response(NO_ORIGIN_MESSAGE, { status: 502 });
+      }
+
+      const target = new URL(
+        fillParams(destination.slice(authority.length), params, (value) => value),
+        ruleOrigin,
+      );
+      if (target.origin !== ruleOrigin || (target.protocol !== 'http:' && target.protocol !== 'https:')) {
+        return refuse(rule.source, 'takes its scheme or host from the request');
       }
 
       const rewritten = new Request(request);

@@ -378,10 +378,22 @@ const REFUSED_REWRITE_CASES: [string, RouteRule, string][] = [
 
 const HOST_CASES: [string, RouteRule, string, string][] = [
   [
-    'a destination naming another host whatever the captured value',
-    { source: '/api/external/:path(.*)', destination: 'https://api.partner.com/:path' },
-    'https://example.com/api/external//attacker.example/collect',
-    'https://api.partner.com//attacker.example/collect',
+    'a captured value holding a double slash inside the path',
+    { source: '/f/:path(.*)', destination: 'https://api.partner.com/files/:path' },
+    'https://example.com/f//attacker.example/collect',
+    'https://api.partner.com/files//attacker.example/collect',
+  ],
+  [
+    'a captured value starting with an at sign inside the path',
+    { source: '/f/:path(.*)', destination: 'https://api.partner.com/files/:path' },
+    'https://example.com/f/@attacker.example',
+    'https://api.partner.com/files/@attacker.example',
+  ],
+  [
+    'a scheme-relative destination on a plain http request',
+    { source: '/old', destination: '//backend.test:8080/new?a=1#top' },
+    'http://example.com/old',
+    'http://backend.test:8080/new?a=1#top',
   ],
   [
     'a captured value with an at sign after a static host',
@@ -453,6 +465,16 @@ const REQUEST_HOST_REFUSALS: [string, RouteRule, string][] = [
     'https://example.com/proxy/cdn.example.com/logo.png',
   ],
   [
+    'a captured value starting with a slash after a static host',
+    { source: '/api/external/:path(.*)', destination: 'https://api.partner.com/:path' },
+    'https://example.com/api/external//attacker.example/collect',
+  ],
+  [
+    'a captured value starting with a slash after a static scheme-relative host',
+    { source: '/api/external/:path(.*)', destination: '//api.partner.com/:path' },
+    'https://example.com/api/external//attacker.example/collect',
+  ],
+  [
     'a scheme taken from the request',
     { source: '/go/:scheme/:path(.*)', destination: ':scheme://backend.test/:path' },
     'https://example.com/go/https/logo.png',
@@ -462,6 +484,13 @@ const REQUEST_HOST_REFUSALS: [string, RouteRule, string][] = [
     { source: '/go/:host', destination: 'http:/:host/index.html' },
     'https://example.com/go/cdn.example.com',
   ],
+];
+
+const USERINFO_REFUSALS: [string, string][] = [
+  ['a user before an absolute host', 'https://user@backend.test/x'],
+  ['a user before a scheme-relative host', '//user@backend.test/x'],
+  ['a second host hidden behind a user', 'https://api.partner.com@attacker.example/x'],
+  ['an empty user', 'https://@backend.test/x'],
 ];
 
 const NOT_WEB_REFUSALS: [string, string][] = [
@@ -601,6 +630,51 @@ describe('rules that would leave the visitor site', () => {
     expect(origin).not.toHaveBeenCalled();
     expect(warn.mock.calls).toEqual([
       ['Route rules: refused rewrite "/old": its destination is not an http or https url'],
+    ]);
+  });
+
+  it.each(USERINFO_REFUSALS)('refuses a rewrite with %s', async (_name, destination) => {
+    const origin = stubOrigin();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await handleRules(
+      new Request('https://example.com/old'),
+      [{ source: '/old', destination }],
+      false,
+    );
+
+    expect(response).toBeNull();
+    expect(origin).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      ['Route rules: refused rewrite "/old": its destination names a user in its host'],
+    ]);
+  });
+
+  it('refuses a scheme-relative destination when the request is not on http or https', async () => {
+    const origin = stubOrigin();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await handleRules(
+      new Request('ftp://example.com/old'),
+      [{ source: '/old', destination: '//backend.test/new' }],
+      false,
+    );
+
+    expect(response).toBeNull();
+    expect(origin).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      ['Route rules: refused rewrite "/old": its destination is not an http or https url'],
+    ]);
+  });
+
+  it('fetches the href built from the origin written in the rule, never a captured value in front of it', async () => {
+    const origin = stubOrigin();
+    const rule: RouteRule = { source: '/go/:path(.*)', destination: 'https://backend.test:8443/base/:path' };
+
+    await handleRules(new Request('https://example.com/go/a@evil.test/b//evil.test?x=@evil.test'), [rule], false);
+
+    expect(origin.mock.calls.map(([target]) => target)).toEqual([
+      'https://backend.test:8443/base/a@evil.test/b//evil.test?x=@evil.test',
     ]);
   });
 
