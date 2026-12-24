@@ -19,6 +19,7 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
   const REGEX_CHARACTERS = /[*?()]/;
   const PARAM_PLACEHOLDER = 'launch-param-placeholder';
   const AUTHORITY = /^([^/?#]*:)?\/\/[^/?#]*/;
+  const REMAINDER = /^([^?#]*)(\?[^#]*|)([^]*)$/;
   const NO_ORIGIN_MESSAGE = 'No origin. Run with --origin <url> or without --type to reach your app.';
 
   function fillParams(destination: string, params: Record<string, string>, valueOf: (value: string) => string): string {
@@ -178,18 +179,16 @@ export function createRouteRules(library: PathToRegexpLibrary): HandleRules {
         return new Response(NO_ORIGIN_MESSAGE, { status: 502 });
       }
 
-      const target = new URL(
-        fillParams(destination.slice(authority.length), params, (value) => value),
-        ruleOrigin,
-      );
-      const href = target.href;
-      if (!href.startsWith(`${ruleOrigin}/`)) {
-        return refuse(rule.source, 'takes its scheme or host from the request');
-      }
+      const remainder = fillParams(destination.slice(authority.length), params, (value) => value);
+      const parts = REMAINDER.exec(remainder) as RegExpExecArray;
+      const target = new URL(ruleOrigin);
+      target.pathname = parts[1];
+      target.search = parts[2];
+      target.hash = parts[3];
 
       const rewritten = new Request(request);
       setHeaders(rewritten.headers, rule.request);
-      const fetched = await fetch(href, rewritten);
+      const fetched = await fetch(target.href, rewritten);
       const answer = new Response(fetched.body, fetched);
       setHeaders(answer.headers, rule.response);
 

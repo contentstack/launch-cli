@@ -402,6 +402,36 @@ const HOST_CASES: [string, RouteRule, string, string][] = [
     'https://api.partner.com/x@attacker.example',
   ],
   [
+    'a captured value starting with a slash after a static host',
+    { source: '/api/external/:path(.*)', destination: 'https://api.partner.com/:path' },
+    'https://example.com/api/external//attacker.example/collect',
+    'https://api.partner.com//attacker.example/collect',
+  ],
+  [
+    'a captured value starting with a slash after a static scheme-relative host',
+    { source: '/api/external/:path(.*)', destination: '//api.partner.com/:path' },
+    'https://example.com/api/external//attacker.example/collect',
+    'https://api.partner.com//attacker.example/collect',
+  ],
+  [
+    'a captured value with an at sign at the start of the path',
+    { source: '/api/:path(.*)', destination: 'https://api.partner.com/:path' },
+    'https://example.com/api/@evil.test/x',
+    'https://api.partner.com/@evil.test/x',
+  ],
+  [
+    'a captured query',
+    { source: '/search:query(\\?.*)', destination: 'https://backend.test/find:query' },
+    'https://example.com/search?a=1&b=2',
+    'https://backend.test/find?a=1&b=2',
+  ],
+  [
+    'a destination with no path',
+    { source: '/old', destination: 'https://backend.test' },
+    'https://example.com/old',
+    'https://backend.test/',
+  ],
+  [
     'a captured value in the query',
     { source: '/find/:term', destination: 'https://backend.test/search?term=:term' },
     'https://example.com/find/shoes',
@@ -463,16 +493,6 @@ const REQUEST_HOST_REFUSALS: [string, RouteRule, string][] = [
     'a host taken from the request after a scheme-relative start',
     { source: '/proxy/:host/:path(.*)', destination: '//:host/:path' },
     'https://example.com/proxy/cdn.example.com/logo.png',
-  ],
-  [
-    'a captured value starting with a slash after a static host',
-    { source: '/api/external/:path(.*)', destination: 'https://api.partner.com/:path' },
-    'https://example.com/api/external//attacker.example/collect',
-  ],
-  [
-    'a captured value starting with a slash after a static scheme-relative host',
-    { source: '/api/external/:path(.*)', destination: '//api.partner.com/:path' },
-    'https://example.com/api/external//attacker.example/collect',
   ],
   [
     'a scheme taken from the request',
