@@ -1710,10 +1710,12 @@ describe('variable setter with --secret', () => {
     expect(refused.patches).toEqual([]);
   });
 
-  it('allows keys and values of exactly 14 KB and refuses one byte more, naming no value', async () => {
+  it('allows a request that counts 14335 bytes with 4 per entry and refuses one that counts 14336, naming no value', async () => {
     const first = 'x'.repeat(7000);
     const room =
       14 * 1024 -
+      1 -
+      3 * 4 -
       Buffer.byteLength('A') -
       Buffer.byteLength('1') -
       Buffer.byteLength('STRIPE_KEY') -
@@ -1733,8 +1735,8 @@ describe('variable setter with --secret', () => {
     expect(allowed.patches).toHaveLength(1);
     expect(failure).toBeInstanceOf(UsageError);
     expect((failure as Error).message).toBe(
-      'This request is 14337 bytes of keys and values, and one request is limited to 14336 bytes (14 KB). ' +
-        'Nothing was changed.',
+      'This request counts 14336 bytes, which includes 4 bytes for each entry, ' +
+        'and one request must stay under 14336 bytes (14 KB). Nothing was changed.',
     );
     expect((failure as Error).message).not.toContain('xxxx');
     expect((failure as Error).message).not.toContain('yyyy');
@@ -1742,7 +1744,7 @@ describe('variable setter with --secret', () => {
   });
 
   it('measures the limit in UTF-8 bytes, not characters', async () => {
-    const value = 'é'.repeat(7168);
+    const value = 'é'.repeat(7166);
     const { setter, patches } = secretSetter({ terminal: { 'Value for K': value } });
 
     await expect(setter.set({ ...SCOPE, ...NO_SOURCES, secrets: ['K'] })).rejects.toThrow('14337 bytes');

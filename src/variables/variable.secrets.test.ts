@@ -409,31 +409,46 @@ describe('assertEntryLimit', () => {
 });
 
 describe('assertByteLimit', () => {
+  const ENTRY_OVERHEAD = 4;
+
   function entryOfBytes(bytes: number): { key: string; value: string } {
     return { key: 'K', value: 'v'.repeat(bytes - 1) };
   }
 
-  it('accepts a request of exactly 14336 bytes of keys and values', () => {
-    expect(MAX_BYTES).toBe(14336);
-    expect(caught(() => assertByteLimit([entryOfBytes(MAX_BYTES)]))).toBeUndefined();
-  });
+  function refusalFor(total: number): string {
+    return (
+      `This request counts ${total} bytes, which includes ${ENTRY_OVERHEAD} bytes for each entry, ` +
+      `and one request must stay under ${MAX_BYTES} bytes (14 KB). Nothing was changed.`
+    );
+  }
 
-  it('refuses a request one byte over the limit and says how large it is', () => {
-    const error = caught(() => assertByteLimit([entryOfBytes(MAX_BYTES + 1)])) as UsageError;
+  it('allows a request that counts 14335 bytes and refuses one that counts exactly 14336', () => {
+    expect(MAX_BYTES).toBe(14336);
+    expect(caught(() => assertByteLimit([entryOfBytes(MAX_BYTES - ENTRY_OVERHEAD - 1)]))).toBeUndefined();
+
+    const error = caught(() => assertByteLimit([entryOfBytes(MAX_BYTES - ENTRY_OVERHEAD)])) as UsageError;
 
     expect(error).toBeInstanceOf(UsageError);
     expect(error.exitCode).toBe(2);
-    expect(error.message).toBe(
-      'This request is 14337 bytes of keys and values, and one request is limited to 14336 bytes (14 KB). ' +
-        'Nothing was changed.',
-    );
+    expect(error.message).toBe(refusalFor(14336));
   });
 
-  it('adds the keys and the values of every entry', () => {
-    const half = MAX_BYTES / 2;
+  it('says the counted total, one byte further over, in the refusal', () => {
+    const error = caught(() => assertByteLimit([entryOfBytes(MAX_BYTES - ENTRY_OVERHEAD + 1)])) as UsageError;
 
-    expect(caught(() => assertByteLimit([entryOfBytes(half), entryOfBytes(half)]))).toBeUndefined();
-    expect(caught(() => assertByteLimit([entryOfBytes(half), entryOfBytes(half + 1)]))).toBeInstanceOf(UsageError);
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toBe(refusalFor(14337));
+  });
+
+  it('adds 4 bytes for each of several entries on top of their own bytes', () => {
+    const allowed = [entryOfBytes(7000), entryOfBytes(7327)];
+    const atLimit = [entryOfBytes(7000), entryOfBytes(7328)];
+    const overLimit = [entryOfBytes(7000), entryOfBytes(7329)];
+
+    expect(caught(() => assertByteLimit(allowed))).toBeUndefined();
+    expect((caught(() => assertByteLimit(atLimit)) as UsageError).message).toBe(refusalFor(14336));
+    expect((caught(() => assertByteLimit(overLimit)) as UsageError).message).toBe(refusalFor(14337));
   });
 
   it('counts UTF-8 bytes, not characters', () => {
@@ -443,7 +458,7 @@ describe('assertByteLimit', () => {
     expect(caught(() => assertByteLimit([multibyte]))).toBeInstanceOf(UsageError);
   });
 
-  it('never echoes a value in its refusal', () => {
+  it('never echoes a name or a value in its refusal', () => {
     const value = `${randomUUID()}${'x'.repeat(MAX_BYTES)}`;
     const error = caught(() => assertByteLimit([{ key: 'STRIPE_KEY', value }])) as UsageError;
 
