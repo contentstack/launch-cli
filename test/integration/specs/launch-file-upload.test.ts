@@ -378,6 +378,8 @@ describe('launch (FileUpload provider)', () => {
     prompts.script([]);
   };
 
+  const PROJECT_FILE_NAMES = ['package.json', 'public/index.html'];
+
   const filesOf = (paths: string[], overrides: Record<string, string> = {}) =>
     Object.fromEntries(paths.map((path) => [path, overrides[path] ?? `placeholder ${path}`]));
 
@@ -408,6 +410,55 @@ describe('launch (FileUpload provider)', () => {
     expect(result.output).not.toContain('.aws/credentials');
     expect(result.output).not.toMatch(/\d+_[\w-]+\.zip/);
     expect(result.output).not.toContain('literal auth token');
+  });
+
+  it('leaves the remaining CL-9562 entries out of the zip when they sit in nested folders (CL-9617)', async () => {
+    const nestedLeftOut = [
+      'apps/web/.docker/config.json',
+      'apps/web/.terraform/state.json',
+      'apps/web/.netrc',
+      'apps/web/.git-credentials',
+      'apps/web/.htpasswd',
+      'apps/web/.ssh/id_rsa',
+      'apps/web/.wrangler/state.json',
+      'apps/web/.firebaserc',
+      'apps/web/cypress.env.json',
+      'apps/web/.dev.vars',
+      'apps/web/.env.production.local',
+      'apps/web/terraform.tfstate.backup',
+      'apps/web/prod.tfvars',
+      'apps/web/.svn/entries',
+      'apps/web/CVS/Root',
+      'apps/web/.DS_Store',
+    ];
+    const nestedKept = [
+      'apps/web/.npmrc',
+      'apps/web/.yarnrc',
+      'apps/web/bunfig.toml',
+      'apps/web/.gitignore',
+      'apps/web/.pnpmfile.cjs',
+      'apps/web/docker/config.json',
+      'apps/web/venv-setup/README.md',
+    ];
+    await startRedeployLatestSession(
+      filesOf([...PROJECT_FILE_NAMES, ...nestedKept, ...nestedLeftOut], {
+        'package.json': JSON.stringify({ name: 'integration-project', version: '1.0.0' }),
+      }),
+    );
+
+    const result = await runCommand(Launch, [...session.baseArgs, '--redeploy-latest']);
+
+    expect(result.error).toBeUndefined();
+    expect(result.exitCode).toBe(0);
+    session.api.assertNoUnhandledOperations();
+    prompts.assertScriptFullyConsumed();
+
+    const uploadedFiles = session.api.uploadedZipEntries().filter((entry) => !entry.endsWith('/'));
+    expect(uploadedFiles).toEqual([...PROJECT_FILE_NAMES, ...nestedKept].sort());
+    for (const path of nestedLeftOut) {
+      expect(uploadedFiles).not.toContain(path);
+    }
+    expect(result.output).toContain('were left out of the upload');
   });
 
   it('warns once per file about literal tokens without printing them and still uploads both files', async () => {
